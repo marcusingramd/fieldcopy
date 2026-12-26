@@ -1,0 +1,105 @@
+import { useEffect, useState } from 'react'
+import { Button, Field, Text, Textarea, makeStyles, tokens } from '@fluentui/react-components'
+import { Play20Regular, Stop20Regular } from '@fluentui/react-icons'
+import { Code } from '../components/Code'
+import { play, stop } from '../lib/audio'
+import { DIGITS, LETTERS, PUNCTUATION, decode, encode } from '../lib/morse'
+import { useData } from '../lib/store'
+
+const useStyles = makeStyles({
+  section: { marginBottom: '32px' },
+  heading: { display: 'block', margin: '0 0 12px' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: '8px' },
+  tile: { minWidth: 0, height: '64px', display: 'flex', flexDirection: 'column', gap: '8px' },
+  code: { fontSize: '12px', color: tokens.colorNeutralForeground2 },
+  translator: { display: 'grid', gap: '12px' },
+})
+
+const GROUPS = [
+  { name: 'Letters', chars: LETTERS },
+  { name: 'Numbers', chars: DIGITS },
+  { name: 'Punctuation', chars: PUNCTUATION },
+]
+
+export function Reference() {
+  const s = useStyles()
+  const { settings } = useData()
+  const [text, setText] = useState('')
+  const [morse, setMorse] = useState('')
+  const [playing, setPlaying] = useState(false)
+
+  useEffect(() => stop, [])
+  if (settings.silent && playing) setPlaying(false)
+
+  const toggle = () => {
+    if (playing) stop()
+    else play(text, settings, () => setPlaying(false))
+    setPlaying(!playing)
+  }
+
+  return (
+    <>
+      <section className={s.section}>
+        <Text as="h2" size={500} weight="semibold" className={s.heading}>
+          Translator
+        </Text>
+        <div className={s.translator}>
+          <Field label="Text">
+            <Textarea
+              value={text}
+              onChange={(_, d) => {
+                setText(d.value)
+                setMorse(encode(d.value))
+              }}
+            />
+          </Field>
+          <Field label="Morse">
+            <Textarea
+              value={morse}
+              spellCheck={false}
+              onChange={(_, d) => {
+                setMorse(d.value)
+                setText(decode(d.value))
+              }}
+            />
+          </Field>
+          {!settings.silent && (
+            <div>
+              <Button
+                icon={playing ? <Stop20Regular /> : <Play20Regular />}
+                disabled={!playing && !encode(text)}
+                onClick={toggle}
+              >
+                {playing ? 'Stop' : 'Play'}
+              </Button>
+            </div>
+          )}
+        </div>
+      </section>
+      {GROUPS.map((g) => (
+        <section key={g.name} className={s.section}>
+          <Text as="h2" size={500} weight="semibold" className={s.heading}>
+            {g.name}
+          </Text>
+          <div className={s.grid}>
+            {g.chars.map((c) => (
+              <Button
+                key={c}
+                className={s.tile}
+                onClick={() => {
+                  setPlaying(false)
+                  play(c, settings)
+                }}
+              >
+                <Text size={500} weight="semibold">
+                  {c}
+                </Text>
+                <Code char={c} className={s.code} />
+              </Button>
+            ))}
+          </div>
+        </section>
+      ))}
+    </>
+  )
+}

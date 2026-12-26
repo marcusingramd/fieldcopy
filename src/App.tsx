@@ -1,0 +1,186 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import {
+  FluentProvider,
+  Tab,
+  TabList,
+  Text,
+  makeStyles,
+  tokens,
+  webDarkTheme,
+  webLightTheme,
+} from '@fluentui/react-components'
+import {
+  BookOpen24Regular,
+  Games24Regular,
+  HatGraduation24Regular,
+  Home24Regular,
+  Settings24Regular,
+} from '@fluentui/react-icons'
+import { SilentToggle } from './components/SilentToggle'
+import { stop } from './lib/audio'
+import type { Mode } from './lib/levels'
+import { getData, useData } from './lib/store'
+import { Falling } from './pages/Falling'
+import { Games } from './pages/Games'
+import { Home } from './pages/Home'
+import { Learn } from './pages/Learn'
+import { Reference } from './pages/Reference'
+import { Session } from './pages/Session'
+import { Options } from './pages/Options'
+
+const PAGES = [
+  { id: 'home', name: 'Home', icon: <Home24Regular /> },
+  { id: 'learn', name: 'Learn', icon: <HatGraduation24Regular /> },
+  { id: 'games', name: 'Games', icon: <Games24Regular /> },
+  { id: 'reference', name: 'Reference', icon: <BookOpen24Regular /> },
+  { id: 'options', name: 'Settings', icon: <Settings24Regular /> },
+]
+
+const NARROW = '@media (max-width: 599px)'
+
+const useStyles = makeStyles({
+  root: {
+    minHeight: '100dvh',
+    display: 'flex',
+    flexDirection: 'column',
+    backgroundColor: tokens.colorNeutralBackground1,
+  },
+  header: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: '56px',
+    padding: '0 max(24px, env(safe-area-inset-left))',
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+    [NARROW]: { height: '48px', padding: '0 16px' },
+  },
+  topNav: { marginLeft: 'auto', marginRight: '8px', [NARROW]: { display: 'none' } },
+  bottomNav: {
+    display: 'none',
+    [NARROW]: {
+      display: 'grid',
+      gridTemplateColumns: `repeat(${PAGES.length}, 1fr)`,
+      position: 'fixed',
+      insetInline: 0,
+      bottom: 0,
+      paddingBottom: 'env(safe-area-inset-bottom)',
+      backgroundColor: tokens.colorNeutralBackground1,
+      borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
+    },
+  },
+  bottomTab: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '2px',
+    padding: '8px 0 6px',
+    textDecorationLine: 'none',
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2,
+    '&[aria-current]': {
+      color: tokens.colorBrandForeground1,
+      fontWeight: tokens.fontWeightSemibold,
+    },
+  },
+  main: {
+    flex: 1,
+    width: '100%',
+    maxWidth: '720px',
+    margin: '0 auto',
+    padding: '32px 24px 48px',
+    [NARROW]: { padding: '20px 16px calc(88px + env(safe-area-inset-bottom))' },
+  },
+})
+
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
+
+function useSystemDark() {
+  return useSyncExternalStore(
+    (l) => {
+      darkQuery.addEventListener('change', l)
+      return () => darkQuery.removeEventListener('change', l)
+    },
+    () => darkQuery.matches,
+  )
+}
+
+function pageFromHash(): string {
+  const id = location.hash.slice(1)
+  if (id === 'falling' || PAGES.some((p) => p.id === id)) return id
+  return Object.keys(getData().progress.chars).length ? 'learn' : 'home'
+}
+
+export function App() {
+  const s = useStyles()
+  const { theme } = useData().settings
+  const systemDark = useSystemDark()
+  const dark = theme === 'dark' || (theme === 'system' && systemDark)
+  const [page, setPage] = useState(pageFromHash)
+  const [level, setLevel] = useState<{ mode: Mode; level: number } | null>(null)
+
+  useEffect(() => {
+    const onHash = () => {
+      stop()
+      setLevel(null)
+      setPage(pageFromHash())
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+    document.body.style.backgroundColor = (dark ? webDarkTheme : webLightTheme).colorNeutralBackground1
+  }, [dark])
+
+  return (
+    <FluentProvider theme={dark ? webDarkTheme : webLightTheme}>
+      {level ? (
+        <Session
+          key={`${level.mode}-${level.level}`}
+          {...level}
+          onExit={() => setLevel(null)}
+          onNext={() => setLevel({ ...level, level: level.level + 1 })}
+        />
+      ) : page === 'falling' ? (
+        <Falling onExit={() => (location.hash = 'games')} />
+      ) : (
+        <div className={s.root}>
+          <header className={s.header}>
+            <Text as="h1" size={400} weight="semibold" style={{ margin: 0 }}>
+              Morse Trainer
+            </Text>
+            <TabList
+              className={s.topNav}
+              selectedValue={page}
+              onTabSelect={(_, d) => (location.hash = d.value as string)}
+            >
+              {PAGES.map((p) => (
+                <Tab key={p.id} value={p.id}>
+                  {p.name}
+                </Tab>
+              ))}
+            </TabList>
+            <SilentToggle />
+          </header>
+          <main className={s.main}>
+            {page === 'home' ? <Home /> : null}
+            {page === 'games' ? <Games /> : null}
+            {page === 'learn' ? <Learn onStart={(mode, l) => setLevel({ mode, level: l })} /> : null}
+            {page === 'reference' ? <Reference /> : null}
+            {page === 'options' ? <Options /> : null}
+          </main>
+          <nav className={s.bottomNav}>
+            {PAGES.map((p) => (
+              <a key={p.id} href={`#${p.id}`} className={s.bottomTab} aria-current={p.id === page ? 'page' : undefined}>
+                {p.icon}
+                {p.name}
+              </a>
+            ))}
+          </nav>
+        </div>
+      )}
+    </FluentProvider>
+  )
+}

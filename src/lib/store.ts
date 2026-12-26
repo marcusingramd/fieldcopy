@@ -1,0 +1,142 @@
+import { useSyncExternalStore } from 'react'
+import type { AudioSettings } from './audio'
+import type { Mode } from './levels'
+import { MORSE } from './morse'
+
+export interface Settings extends AudioSettings {
+  theme: 'system' | 'light' | 'dark'
+}
+
+export interface CharStats {
+  seen: number
+  correct: number
+  /** Latest answers, oldest first: 1 correct, 0 wrong. */
+  recent: string
+}
+
+export interface Progress {
+  mode: Mode
+  chars: Record<string, CharStats>
+  /** Best score per level, 0–1. */
+  scores: Record<Mode, Record<number, number>>
+  /** Best game scores. */
+  best: { falling: number }
+}
+
+export interface Data {
+  version: 1
+  settings: Settings
+  progress: Progress
+}
+
+const KEY = 'morse-trainer'
+
+export const DEFAULT_SETTINGS: Settings = {
+  wpm: 20,
+  effectiveWpm: 10,
+  pitch: 600,
+  volume: 70,
+  silent: false,
+  theme: 'system',
+}
+
+const emptyProgress = (): Progress => ({
+  mode: 'simple',
+  chars: {},
+  scores: { simple: {}, koch: {} },
+  best: { falling: 0 },
+})
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+const clamp = (v: unknown, min: number, max: number, fallback: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback
+
+/** Rebuilds data field by field, so a damaged or edited file cannot break the app. */
+function parse(raw: unknown): Data {
+  if (!isObject(raw) || raw.version !== 1 || !isObject(raw.progress)) throw new Error('Not a Morse Trainer backup')
+  const s = isObject(raw.settings) ? raw.settings : {}
+  const p = raw.progress
+  const progress = emptyProgress()
+  if (p.mode === 'koch') progress.mode = 'koch'
+  if (isObject(p.chars)) {
+    for (const [char, stats] of Object.entries(p.chars)) {
+      if (!(char in MORSE) || !isObject(stats)) continue
+      const seen = Math.round(clamp(stats.seen, 0, 1e9, 0))
+      progress.chars[char] = {
+        seen,
+        correct: Math.round(clamp(stats.correct, 0, seen, 0)),
+        recent: typeof stats.recent === 'string' ? stats.recent.replace(/[^01]/g, '').slice(-10) : '',
+      }
+    }
+  }
+  if (isObject(p.scores)) {
+    for (const mode of ['simple', 'koch'] as const) {
+      const scores = p.scores[mode]
+      if (!isObject(scores)) continue
+      for (const [level, score] of Object.entries(scores)) {
+        if (/^\d{1,2}$/.test(level)) progress.scores[mode][Number(level)] = clamp(score, 0, 1, 0)
+      }
+    }
+  }
+  if (isObject(p.best)) progress.best.falling = Math.round(clamp(p.best.falling, 0, 1e6, 0))
+  return {
+    version: 1,
+    settings: {
+      wpm: clamp(s.wpm, 10, 40, DEFAULT_SETTINGS.wpm),
+      effectiveWpm: clamp(s.effectiveWpm, 5, 40, DEFAULT_SETTINGS.effectiveWpm),
+      pitch: clamp(s.pitch, 300, 1000, DEFAULT_SETTINGS.pitch),
+      volume: clamp(s.volume, 0, 100, DEFAULT_SETTINGS.volume),
+      silent: s.silent === true,
+      theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
+    },
+    progress,
+  }
+}
+
+function load(): Data {
+  try {
+    const saved = localStorage.getItem(KEY)
+    if (saved) return parse(JSON.parse(saved))
+  } catch {
+    // Unreadable or blocked storage: start fresh.
+  }
+  return { version: 1, settings: DEFAULT_SETTINGS, progress: emptyProgress() }
+}
+
+let data = load()
+const listeners = new Set<() => void>()
+
+function set(next: Data) {
+  data = next
+  try {
+    localStorage.setItem(KEY, JSON.stringify(data))
+  } catch {
+    // Storage blocked or full: keep going in memory.
+  }
+  listeners.forEach((l) => l())
+}
+
+// Keep other open tabs in step.
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY) return
+  data = load()
+  listeners.forEach((l) => l())
+})
+
+export const getData = () => data
+
+export function useData(): Data {
+  return useSyncExternalStore((l) => {
+    listeners.add(l)
+    return () => listeners.delete(l)
+  }, getData)
+}
+
+export const updateSettings = (patch: Partial<Settings>) => set({ ...data, settings: { ...data.settings, ...patch } })
+
+export const updateProgress = (fn: (p: Progress) => Progress) => set({ ...data, progress: fn(data.progress) })
+
+export const resetProgress = () => set({ ...data, progress: emptyProgress() })
+
+export const importData = (json: string) => set(parse(JSON.parse(json)))
