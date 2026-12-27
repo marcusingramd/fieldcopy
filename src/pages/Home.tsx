@@ -292,7 +292,8 @@ export function Home() {
           <Order mode="koch" />
         </div>
         <p className={s.text}>
-          If you can't use sound, turn on silent mode with the speaker button. The signals are shown on screen instead.
+          If you can't use sound, turn on silent mode with the speaker button. The signals are shown on screen instead,
+          but your answers won't count towards mastery.
         </p>
         <div className={s.pair}>
           <div className={s.panel}>

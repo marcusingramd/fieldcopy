@@ -1,15 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import {
-  FluentProvider,
-  Link,
-  Tab,
-  TabList,
-  Text,
-  makeStyles,
-  tokens,
-  webDarkTheme,
-  webLightTheme,
-} from '@fluentui/react-components'
+import { FluentProvider, Link, Tab, TabList, Text, makeStyles, tokens } from '@fluentui/react-components'
 import {
   BookOpen24Regular,
   Games24Regular,
@@ -17,6 +7,8 @@ import {
   Home24Regular,
   Settings24Regular,
 } from '@fluentui/react-icons'
+import { SilentBanner } from './components/SilentBanner'
+import { themeFor } from './lib/themes'
 import { SilentToggle } from './components/SilentToggle'
 import { stop } from './lib/audio'
 import type { Mode } from './lib/levels'
@@ -124,9 +116,10 @@ function pageFromHash(): string {
 
 export function App() {
   const s = useStyles()
-  const { theme } = useData().settings
+  const { theme, color } = useData().settings
   const systemDark = useSystemDark()
   const dark = theme === 'dark' || (theme === 'system' && systemDark)
+  const activeTheme = themeFor(color, dark)
   const [page, setPage] = useState(pageFromHash)
   const [level, setLevel] = useState<{ mode: Mode; level: number } | null>(null)
 
@@ -143,11 +136,12 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
-    document.body.style.backgroundColor = (dark ? webDarkTheme : webLightTheme).colorNeutralBackground1
-  }, [dark])
+    document.body.style.backgroundColor = activeTheme.colorNeutralBackground1
+  }, [dark, activeTheme])
 
   return (
-    <FluentProvider theme={dark ? webDarkTheme : webLightTheme}>
+    <FluentProvider theme={activeTheme}>
+      <SilentBanner />
       {level ? (
         <Session
           key={`${level.mode}-${level.level}`}

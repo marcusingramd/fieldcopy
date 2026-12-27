@@ -130,7 +130,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
     const ok = typed === prompt.word
     const copied = compare(prompt.word, typed)
     setSubmitted(true)
-    updateProgress((p) => [...prompt.word].reduce((next, char, i) => recordAnswer(next, char, copied[i]), p))
+    updateProgress((p) => [...prompt.word].reduce((next, char, i) => recordAnswer(next, char, copied[i], silent), p))
     if (ok) stop()
     else {
       replay()

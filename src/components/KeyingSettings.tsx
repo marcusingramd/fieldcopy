@@ -99,6 +99,15 @@ export function KeyingSettings() {
         value={keying.wpm}
         onChange={(wpm) => change({ wpm })}
       />
+      <ValueSlider
+        label="Dah length"
+        unit="dits"
+        min={2}
+        max={4}
+        step={0.1}
+        value={keying.dahLength}
+        onChange={(dahLength) => change({ dahLength })}
+      />
     </div>
   )
 }

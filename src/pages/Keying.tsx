@@ -255,7 +255,7 @@ export function Keying({ onExit }: { onExit: () => void }) {
           </Text>
           <Text className={s.body}>
             {keying.type === 'straight'
-              ? 'With a straight key you use one key. Press it briefly for a dit and hold it three times as long for a dah.'
+              ? 'With a straight key you use one key. Press it briefly for a dit and hold it longer for a dah.'
               : 'With paddles you use two keys, one for dits and one for dahs. Hold both to alternate between them.'}
           </Text>
           <KeyingSettings />

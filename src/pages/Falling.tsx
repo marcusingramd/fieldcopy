@@ -169,7 +169,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
       signal.y = 1
       signal.state = 'landed'
       if (!g.missed.includes(signal.char)) g.missed.push(signal.char)
-      updateProgress((p) => recordAnswer(p, signal.char, false))
+      updateProgress((p) => recordAnswer(p, signal.char, false, silent))
       loseLife()
       if (g.lives <= 0) return
     }
@@ -237,7 +237,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
         stop()
         setPlayingId(null)
       }
-      updateProgress((p) => recordAnswer(p, hit.char, true))
+      updateProgress((p) => recordAnswer(p, hit.char, true, silent))
     } else if (lowest()) {
       loseLife()
     }

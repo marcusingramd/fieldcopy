@@ -26,8 +26,12 @@ export function isMastered(progress: Progress, char: string): boolean {
   return [...recent].filter((r) => r === '1').length / recent.length >= PASS
 }
 
-export function recordAnswer(progress: Progress, char: string, correct: boolean): Progress {
+/**
+ * Records an answer. Silent answers only mark the character as met, because mastery means knowing it by ear.
+ */
+export function recordAnswer(progress: Progress, char: string, correct: boolean, silent: boolean): Progress {
   const prev = progress.chars[char] ?? { seen: 0, correct: 0, recent: '' }
+  if (silent) return { ...progress, chars: { ...progress.chars, [char]: prev } }
   return {
     ...progress,
     chars: {
@@ -55,7 +59,7 @@ export function isUnlocked(progress: Progress, mode: Mode, level: number): boole
 /** Characters met so far, or the first level's if there are none. */
 export function knownChars(progress: Progress): string[] {
   const first = [...MODES[progress.mode].levels[0]]
-  const seen = ALL_CHARS.filter((c) => progress.chars[c]?.seen)
+  const seen = ALL_CHARS.filter((c) => progress.chars[c])
   return seen.length >= first.length ? seen : [...new Set([...seen, ...first])]
 }
 

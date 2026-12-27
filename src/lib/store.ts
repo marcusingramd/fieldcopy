@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react'
 import type { AudioSettings } from './audio'
 import type { Mode } from './levels'
 import { MORSE } from './morse'
+import { COLORS, type Color } from './themes'
+import { TONES, type ToneType } from './tone'
 
 export interface KeyBinding {
   /** KeyboardEvent.code, so it follows the physical key. */
@@ -17,11 +19,14 @@ export interface KeyingSettings {
   dit: KeyBinding
   dah: KeyBinding
   wpm: number
+  /** In dits. The textbook length is 3. */
+  dahLength: number
 }
 
 export interface Settings extends AudioSettings {
   keying: KeyingSettings
   theme: 'system' | 'light' | 'dark'
+  color: Color
 }
 
 export interface CharStats {
@@ -55,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   effectiveWpm: 10,
   pitch: 600,
   volume: 70,
+  tone: 'clean',
   silent: false,
   keying: {
     configured: false,
@@ -63,8 +69,10 @@ export const DEFAULT_SETTINGS: Settings = {
     dit: { code: 'BracketLeft', label: '[' },
     dah: { code: 'BracketRight', label: ']' },
     wpm: 12,
+    dahLength: 2.5,
   },
   theme: 'system',
+  color: 'blue',
 }
 
 const emptyProgress = (): Progress => ({
@@ -98,6 +106,7 @@ function parseKeying(raw: unknown): KeyingSettings {
     dit: same ? base.dit : dit,
     dah: same ? base.dah : dah,
     wpm: clamp(raw.wpm, 5, 30, base.wpm),
+    dahLength: clamp(raw.dahLength, 2, 4, base.dahLength),
   }
 }
 
@@ -145,9 +154,11 @@ function parse(raw: unknown): Data {
       effectiveWpm: clamp(s.effectiveWpm, 5, 40, DEFAULT_SETTINGS.effectiveWpm),
       pitch: clamp(s.pitch, 300, 1000, DEFAULT_SETTINGS.pitch),
       volume: clamp(s.volume, 0, 100, DEFAULT_SETTINGS.volume),
+      tone: typeof s.tone === 'string' && Object.hasOwn(TONES, s.tone) ? (s.tone as ToneType) : 'clean',
       silent: s.silent === true,
       keying: parseKeying(s.keying),
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
+      color: typeof s.color === 'string' && Object.hasOwn(COLORS, s.color) ? (s.color as Color) : 'blue',
     },
     progress,
   }

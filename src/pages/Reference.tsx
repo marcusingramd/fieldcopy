@@ -10,8 +10,9 @@ const useStyles = makeStyles({
   section: { marginBottom: '32px' },
   heading: { display: 'block', margin: '0 0 12px' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: '8px' },
-  tile: { minWidth: 0, height: '64px', display: 'flex', flexDirection: 'column', gap: '8px' },
-  code: { fontSize: '12px', color: tokens.colorNeutralForeground2 },
+  tile: { minWidth: 0, paddingInline: '8px', height: '64px', display: 'flex', flexDirection: 'column', gap: '8px' },
+  // The longest signals are 9.5em wide.
+  code: { fontSize: '9px', color: tokens.colorNeutralForeground2 },
   translator: { display: 'grid', gap: '12px' },
 })
 

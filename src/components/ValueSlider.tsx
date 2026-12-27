@@ -32,11 +32,11 @@ export function ValueSlider({ label, unit, min, max, step = 1, value, onChange }
       {/* Counts in steps, because Fluent draws a tick for each one when given `step`. */}
       <Slider
         className={s.slider}
-        min={min / step}
-        max={max / step}
-        value={value / step}
+        min={Math.round(min / step)}
+        max={Math.round(max / step)}
+        value={Math.round(value / step)}
         aria-valuetext={text}
-        onChange={(_, d) => onChange(d.value * step)}
+        onChange={(_, d) => onChange(Number((d.value * step).toFixed(2)))}
       />
     </Field>
   )

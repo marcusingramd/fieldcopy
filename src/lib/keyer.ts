@@ -39,6 +39,10 @@ export class Keyer {
     return 1.2 / getData().settings.keying.wpm
   }
 
+  private get dahLength() {
+    return getData().settings.keying.dahLength
+  }
+
   press(contact: Contact) {
     if (contact === 'straight') {
       if (this.downAt) return
@@ -64,9 +68,10 @@ export class Keyer {
     this.downAt = 0
     sidetoneOff()
     this.unit ||= this.dit
-    const isDah = length >= this.unit * 2
-    const estimate = isDah ? length / 3 : length
-    this.unit = Math.min(this.dit * 2, Math.max(this.dit / 2, this.unit * 0.75 + estimate * 0.25))
+    // The dividing line sits midway, as a ratio, between a dit and a dah.
+    const isDah = length >= this.unit * Math.sqrt(this.dahLength)
+    const estimate = isDah ? length / this.dahLength : length
+    this.unit = Math.min(this.dit * 1.25, Math.max(this.dit / 2, this.unit * 0.75 + estimate * 0.25))
     this.code += isDah ? '-' : '.'
     this.handlers.onSignal(this.code, false)
     this.waitForChar(this.unit)
@@ -87,7 +92,7 @@ export class Keyer {
     this.sending = true
     this.last = element
     this.queued[element] = false
-    const length = element === 'dit' ? this.dit : this.dit * 3
+    const length = element === 'dit' ? this.dit : this.dit * this.dahLength
     sidetoneOn(getData().settings, length)
     this.code += element === 'dit' ? '.' : '-'
     this.handlers.onSignal(this.code, true)

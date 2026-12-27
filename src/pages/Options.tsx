@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Button,
+  ColorSwatch,
+  Field,
+  Select,
+  SwatchPicker,
   Dialog,
   DialogActions,
   DialogBody,
@@ -18,6 +22,8 @@ import {
 } from '@fluentui/react-components'
 import { Play20Regular } from '@fluentui/react-icons'
 import { play, stop } from '../lib/audio'
+import { COLORS, type Color } from '../lib/themes'
+import { TONES, type ToneType } from '../lib/tone'
 import { IOS_INSTALL } from '../components/Notice'
 import { KeyingSettings } from '../components/KeyingSettings'
 import { ValueSlider } from '../components/ValueSlider'
@@ -78,6 +84,22 @@ export function Options() {
           onChange={(_, d) => setSilent(d.checked)}
           style={{ marginLeft: -8 }}
         />
+        <Field label="Tone" hint={TONES[settings.tone].text}>
+          <Select
+            value={settings.tone}
+            onChange={(_, d) => {
+              const tone = d.value as ToneType
+              updateSettings({ tone })
+              play('R', { ...settings, tone })
+            }}
+          >
+            {Object.entries(TONES).map(([id, { name }]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </Field>
         {SLIDERS.map(({ key, ...range }) => (
           <ValueSlider key={key} {...range} value={settings[key]} onChange={(value) => change(key, value)} />
         ))}
@@ -112,6 +134,19 @@ export function Options() {
           <Radio value="light" label="Light" />
           <Radio value="dark" label="Dark" />
         </RadioGroup>
+        <Field label={`Color: ${COLORS[settings.color].name}`}>
+          <SwatchPicker
+            aria-label="Color"
+            shape="circular"
+            spacing="medium"
+            selectedValue={settings.color}
+            onSelectionChange={(_, d) => updateSettings({ color: d.selectedValue as Color })}
+          >
+            {Object.entries(COLORS).map(([id, { name, swatch }]) => (
+              <ColorSwatch key={id} color={swatch} value={id} aria-label={name} />
+            ))}
+          </SwatchPicker>
+        </Field>
       </section>
 
       <section className={s.section}>
@@ -120,8 +155,8 @@ export function Options() {
         </Text>
         <Text>Stored only on this device.</Text>
         <div className={s.buttons}>
-          <Button onClick={() => void backup()}>Export</Button>
-          <Button onClick={() => file.current?.click()}>Import</Button>
+          <Button onClick={() => void backup()}>Export backup</Button>
+          <Button onClick={() => file.current?.click()}>Import backup</Button>
           <input
             ref={file}
             type="file"
@@ -134,12 +169,14 @@ export function Options() {
           />
           <Dialog>
             <DialogTrigger disableButtonEnhancement>
-              <Button>Reset</Button>
+              <Button>Reset progress</Button>
             </DialogTrigger>
             <DialogSurface>
               <DialogBody>
                 <DialogTitle>Reset progress?</DialogTitle>
-                <DialogContent>This cannot be undone.</DialogContent>
+                <DialogContent>
+                  This deletes your levels, mastery and scores. Your name and settings are kept. You can't undo this.
+                </DialogContent>
                 <DialogActions>
                   <DialogTrigger disableButtonEnhancement>
                     <Button>Cancel</Button>

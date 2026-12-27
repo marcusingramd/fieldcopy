@@ -110,7 +110,7 @@ export function Session({ mode, level, onExit, onNext }: Props) {
     if (step?.kind !== 'prompt' || answer !== null) return
     const ok = char === step.char
     setAnswer(char)
-    updateProgress((p) => recordAnswer(p, step.char, ok))
+    updateProgress((p) => recordAnswer(p, step.char, ok, silent))
     setResults([...results, { char: step.char, correct: ok }])
     if (ok) {
       stop()
