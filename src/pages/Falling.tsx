@@ -282,8 +282,8 @@ export function Falling({ onExit }: { onExit: () => void }) {
             Falling signals
           </Text>
           <Text className={s.body}>
-            Enter each character before its signal lands. A landed signal or a wrong key costs a life.{' '}
-            {!silent && 'Tap a signal to hear it again.'}
+            Type each character before its signal reaches the bottom. You lose a life if you miss one or press the wrong
+            key. {!silent && 'Tap a signal to hear it again.'}
           </Text>
           <Text className={mergeClasses(s.chars, s.muted)}>{pool.join('')}</Text>
           <Button size="large" appearance="primary" autoFocus onClick={start}>

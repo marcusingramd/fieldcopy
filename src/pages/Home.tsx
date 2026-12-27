@@ -14,7 +14,7 @@ const ACTIVITIES: Activity[] = [
   {
     href: '#learn',
     name: 'Learn',
-    text: 'Levels that introduce two to four characters, then test you with 20 prompts. Score 90% to unlock the next.',
+    text: 'Learn a few new characters in each level, then answer 20 prompts. You need 90% to unlock the next level.',
     thumb: <LearnThumb />,
   },
   FALLING,
@@ -23,7 +23,7 @@ const ACTIVITIES: Activity[] = [
   {
     href: '#reference',
     name: 'Reference',
-    text: 'Every character with its signal, and a translator between text and Morse.',
+    text: 'Look up any character, or translate between text and Morse.',
     thumb: <ReferenceThumb />,
   },
 ]
@@ -242,9 +242,9 @@ export function Home() {
       <section className={s.section}>
         {heading('What is Morse code?')}
         <p className={s.text}>
-          Morse code writes letters, numbers and punctuation as short and long signals. A short signal is a dit. A long
-          one is a dah. It was made for the telegraph in the 1840s and is still used on amateur radio, where a simple
-          tone can get through when speech cannot.
+          Morse code is a way of sending letters, numbers and punctuation as short and long signals. The short ones are
+          called dits and the long ones are called dahs. It was developed for the telegraph in the 1840s, and amateur
+          radio operators still use it today.
         </p>
         <div className={s.pair}>
           {symbol('Dit', 'Short', 'E', 1)}
@@ -255,16 +255,16 @@ export function Home() {
       <section className={s.section}>
         {heading('How it works')}
         <p className={s.text}>
-          Rhythm carries the meaning, and every length is measured in dits. A dah lasts 3 dits. The silence is 1 dit
-          within a letter, 3 between letters and 7 between words.
+          Everything is timed in dits. A dah is as long as 3 dits. You leave a gap of 1 dit between the signals in a
+          letter, 3 between letters and 7 between words.
         </p>
         <div className={s.diagram}>
           <Timing word="TEA" lengths />
           {playButton('TEA')}
         </div>
         <p className={s.text}>
-          Speed is measured in words per minute (WPM). The standard word is PARIS, which is exactly 50 dits long with
-          the space after it. At 20 WPM, it plays 20 times a minute.
+          Speed is given in words per minute (WPM), using PARIS as the standard word. It takes 50 dits to send,
+          including the gap after it. At 20 WPM, you would send it 20 times in a minute.
         </p>
         <div className={s.diagram}>
           <Timing word="PARIS" trailing />
@@ -275,23 +275,24 @@ export function Home() {
       <section className={s.section}>
         {heading('How to learn it')}
         <p className={s.text}>
-          Learn each character as a sound rather than counting dits and dahs. Characters play at 20 WPM from the start,
-          so you hear each one as a single rhythm. You can change the speed in{' '}
+          Try to learn the sound of each character instead of counting dits and dahs. Characters are played at 20 WPM
+          from the start to help with this. You can change the speed in{' '}
           <Link inline href="#options">
             Settings
           </Link>
           .
         </p>
         <p className={s.text}>
-          Learn offers two orders. Simple to complex starts with the shortest signals. Koch starts with K and M, then
-          mixes long and short signals throughout. Progress on a character counts in both.
+          There are two ways to work through the characters in Learn. Simple to complex starts with the shortest ones.
+          Koch is a well-known teaching order that starts with K and M. You can switch between them at any time and keep
+          your progress.
         </p>
         <div className={s.pair}>
           <Order mode="simple" />
           <Order mode="koch" />
         </div>
         <p className={s.text}>
-          Silent mode shows the signals on screen instead of playing them. Turn it on with the speaker button.
+          If you can't use sound, turn on silent mode with the speaker button. The signals are shown on screen instead.
         </p>
         <div className={s.pair}>
           <div className={s.panel}>

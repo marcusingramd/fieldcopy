@@ -21,7 +21,7 @@ const FREE_LENGTH = 60
 const TEXT: Record<Mode, string> = {
   characters: 'Key each character shown.',
   words: 'Key each word shown, pausing between letters.',
-  free: 'Key anything and see how it reads.',
+  free: 'Key anything you like and see it as text.',
 }
 
 const useStyles = makeStyles({
@@ -255,8 +255,8 @@ export function Keying({ onExit }: { onExit: () => void }) {
           </Text>
           <Text className={s.body}>
             {keying.type === 'straight'
-              ? 'A straight key is one key. Hold it briefly for a dit and three times as long for a dah.'
-              : 'Paddles are two keys. One repeats dits and the other repeats dahs. Hold both to alternate.'}
+              ? 'With a straight key you use one key. Press it briefly for a dit and hold it three times as long for a dah.'
+              : 'With paddles you use two keys, one for dits and one for dahs. Hold both to alternate between them.'}
           </Text>
           <KeyingSettings />
           <Button

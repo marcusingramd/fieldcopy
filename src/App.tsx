@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   FluentProvider,
+  Link,
   Tab,
   TabList,
   Text,
@@ -90,7 +91,16 @@ const useStyles = makeStyles({
     maxWidth: '720px',
     margin: '0 auto',
     padding: '32px 24px 48px',
-    [NARROW]: { padding: '20px 16px calc(88px + env(safe-area-inset-bottom))' },
+    [NARROW]: { padding: '20px 16px 32px' },
+  },
+  footer: {
+    padding: '16px 24px',
+    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
+    textAlign: 'center',
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground3,
+    '& a': { fontSize: 'inherit' },
+    [NARROW]: { padding: '16px 16px calc(76px + env(safe-area-inset-bottom))' },
   },
 })
 
@@ -177,6 +187,12 @@ export function App() {
             {page === 'reference' ? <Reference /> : null}
             {page === 'options' ? <Options /> : null}
           </main>
+          <footer className={s.footer}>
+            <Link href="https://github.com/marcusingramd/morse-trainer" target="_blank" rel="noreferrer">
+              marcusingramd/morse-trainer
+            </Link>{' '}
+            on GitHub
+          </footer>
           <nav className={s.bottomNav}>
             {PAGES.map((p) => (
               <a key={p.id} href={`#${p.id}`} className={s.bottomTab} aria-current={p.id === page ? 'page' : undefined}>

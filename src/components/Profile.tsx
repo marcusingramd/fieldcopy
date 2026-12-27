@@ -140,8 +140,8 @@ export function Profile() {
       <div className={s.local}>
         <LockClosed20Regular />
         <Text className={s.notice}>
-          Your name, progress and settings are stored only on this device, in this browser. They are never uploaded.
-          Clearing your browser data deletes them, so export a backup in{' '}
+          Your name, progress and settings are only saved in this browser, on this device. Nothing is uploaded. If you
+          clear your browser data they will be deleted, so it's a good idea to export a backup in{' '}
           <Link inline href="#options">
             Settings
           </Link>

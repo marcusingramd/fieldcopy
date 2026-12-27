@@ -14,21 +14,21 @@ export interface Activity {
 export const FALLING: Activity = {
   href: '#falling',
   name: 'Falling signals',
-  text: 'Signals drop from the top of the screen. Enter each character before it lands. The pace rises as you score.',
+  text: 'Type each character before its signal reaches the bottom. It gets faster as you go.',
   thumb: <FallingThumb />,
 }
 
 export const WORDS: Activity = {
   href: '#words',
   name: 'Word copy',
-  text: 'Copy whole words, then callsigns, using only the characters you have met. Ten to a round.',
+  text: 'Listen to a word or callsign and type what you hear. It only uses characters you have already learned.',
   thumb: <WordsThumb />,
 }
 
 export const KEYING: Activity = {
   href: '#keying',
   name: 'Keying',
-  text: 'Send Morse with a straight key or paddles, using the keys you choose. Practice characters, words or freely.',
+  text: 'Practice sending Morse with a straight key or paddles. You can choose which keys to use.',
   thumb: <KeyingThumb />,
 }
 
