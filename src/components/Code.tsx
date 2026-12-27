@@ -7,10 +7,10 @@ const useStyles = makeStyles({
   dah: { width: '1.5em' },
 })
 
-/** A character's dits and dahs. Sized by font-size. */
-export function Code({ char, className }: { char: string; className?: string }) {
+/** The dits and dahs of a character or a signal. Sized by font-size. */
+export function Code({ className, ...props }: ({ char: string } | { code: string }) & { className?: string }) {
   const s = useStyles()
-  const code = MORSE[char]
+  const code = 'code' in props ? props.code : MORSE[props.char]
   return (
     <span
       className={mergeClasses(s.root, className)}

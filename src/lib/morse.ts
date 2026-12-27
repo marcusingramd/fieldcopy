@@ -49,6 +49,8 @@ export const ALL_CHARS = [...LETTERS, ...DIGITS, ...PUNCTUATION]
 
 const FROM_MORSE = new Map(ALL_CHARS.map((c) => [MORSE[c], c]))
 
+export const decodeChar = (code: string): string | undefined => FROM_MORSE.get(code)
+
 export function encode(text: string): string {
   return text
     .toUpperCase()

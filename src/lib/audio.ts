@@ -29,6 +29,48 @@ function context(): AudioContext {
   return ctx
 }
 
+const loudness = ({ volume }: AudioSettings) => (volume / 100) ** 2 * 0.8
+
+/** Starts the audio engine during a click, so the first keyed tone is not late. */
+export const wake = () => void context()
+
+let sidetone: { osc: OscillatorNode; gain: GainNode } | null = null
+
+/** Sounds the key at once, for a set time or until `sidetoneOff`. */
+export function sidetoneOn(settings: AudioSettings, seconds?: number) {
+  sidetoneOff()
+  if (settings.silent) return
+  const ac = context()
+  const osc = ac.createOscillator()
+  const gain = ac.createGain()
+  const now = ac.currentTime
+  const level = loudness(settings)
+  osc.frequency.value = settings.pitch
+  gain.gain.setValueAtTime(0, now)
+  gain.gain.linearRampToValueAtTime(level, now + RAMP)
+  osc.connect(gain).connect(ac.destination)
+  osc.onended = () => {
+    osc.disconnect()
+    gain.disconnect()
+  }
+  osc.start(now)
+  if (seconds) {
+    gain.gain.setValueAtTime(level, now + seconds - RAMP)
+    gain.gain.linearRampToValueAtTime(0, now + seconds)
+    osc.stop(now + seconds + 0.02)
+  }
+  sidetone = { osc, gain }
+}
+
+export function sidetoneOff() {
+  if (!sidetone || !ctx) return
+  const now = ctx.currentTime
+  sidetone.gain.gain.cancelScheduledValues(now)
+  sidetone.gain.gain.setTargetAtTime(0, now, RAMP / 2)
+  sidetone.osc.stop(now + 0.05)
+  sidetone = null
+}
+
 export function stop() {
   if (!current || !ctx) return
   const { osc, gain } = current
@@ -63,7 +105,7 @@ export function play(text: string, settings: AudioSettings, onEnd?: () => void) 
   gain.gain.value = 0
   osc.connect(gain).connect(ac.destination)
 
-  const level = (settings.volume / 100) ** 2 * 0.8
+  const level = loudness(settings)
   let t = ac.currentTime + LEAD_IN
   let end = t
   for (const word of text.toUpperCase().trim().split(/\s+/)) {

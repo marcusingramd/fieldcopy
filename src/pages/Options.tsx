@@ -8,20 +8,19 @@ import {
   DialogSurface,
   DialogTitle,
   DialogTrigger,
-  Field,
   MessageBar,
   MessageBarBody,
   Radio,
   RadioGroup,
-  Slider,
   Switch,
   Text,
   makeStyles,
-  tokens,
 } from '@fluentui/react-components'
 import { Play20Regular } from '@fluentui/react-icons'
 import { play, stop } from '../lib/audio'
 import { IOS_INSTALL } from '../components/Notice'
+import { KeyingSettings } from '../components/KeyingSettings'
+import { ValueSlider } from '../components/ValueSlider'
 import { setSilent } from '../components/SilentToggle'
 import { backup, markBackedUp, promptInstall, useDevice } from '../lib/device'
 import { importData, resetProgress, updateSettings, useData, type Settings } from '../lib/store'
@@ -29,8 +28,6 @@ import { importData, resetProgress, updateSettings, useData, type Settings } fro
 const useStyles = makeStyles({
   section: { marginBottom: '40px', display: 'grid', gap: '16px', maxWidth: '440px' },
   heading: { margin: 0 },
-  value: { marginLeft: '8px', color: tokens.colorNeutralForeground3, fontVariantNumeric: 'tabular-nums' },
-  slider: { marginInline: '-10px' },
   buttons: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
 })
 
@@ -81,31 +78,8 @@ export function Options() {
           onChange={(_, d) => setSilent(d.checked)}
           style={{ marginLeft: -8 }}
         />
-        {SLIDERS.map(({ key, label, unit, min, max, step }) => (
-          <Field
-            key={key}
-            label={{
-              children: (
-                <>
-                  {label}
-                  <span className={s.value}>
-                    {settings[key]}
-                    {unit === '%' ? unit : ` ${unit}`}
-                  </span>
-                </>
-              ),
-            }}
-          >
-            {/* Counts in steps, because Fluent draws a tick for each one when given `step`. */}
-            <Slider
-              className={s.slider}
-              min={min / step}
-              max={max / step}
-              value={settings[key] / step}
-              aria-valuetext={`${settings[key]} ${unit}`}
-              onChange={(_, d) => change(key, d.value * step)}
-            />
-          </Field>
+        {SLIDERS.map(({ key, ...range }) => (
+          <ValueSlider key={key} {...range} value={settings[key]} onChange={(value) => change(key, value)} />
         ))}
         {!settings.silent && (
           <div>
@@ -114,6 +88,13 @@ export function Options() {
             </Button>
           </div>
         )}
+      </section>
+
+      <section className={s.section}>
+        <Text as="h2" size={500} weight="semibold" className={s.heading}>
+          Keying
+        </Text>
+        <KeyingSettings />
       </section>
 
       <section className={s.section}>

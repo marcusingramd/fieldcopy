@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Button, Link, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Play20Regular, Speaker224Regular, SpeakerMute24Regular } from '@fluentui/react-icons'
-import { Activities, FALLING, WORDS, type Activity } from '../components/Activities'
+import { Activities, FALLING, KEYING, WORDS, type Activity } from '../components/Activities'
 import { Code } from '../components/Code'
 import { Profile } from '../components/Profile'
 import { LearnThumb, ReferenceThumb } from '../components/Thumbs'
@@ -19,6 +19,7 @@ const ACTIVITIES: Activity[] = [
   },
   FALLING,
   WORDS,
+  KEYING,
   {
     href: '#reference',
     name: 'Reference',

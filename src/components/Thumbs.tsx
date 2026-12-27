@@ -77,3 +77,13 @@ export const ReferenceThumb = () => (
     })}
   </Thumb>
 )
+
+export const KeyingThumb = () => (
+  <Thumb>
+    <path d="M12 52h72" stroke="currentColor" strokeWidth="2" />
+    <rect x="42" y="36" width="8" height="15" opacity="0.6" />
+    <path d="M20 26L78 36" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+    <rect x="13" y="16" width="18" height="7" rx="3.5" />
+    <rect x="20" y="42" width="5" height="9" opacity="0.6" />
+  </Thumb>
+)

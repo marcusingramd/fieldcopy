@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Text, makeStyles, tokens } from '@fluentui/react-components'
 import { ChevronRight20Regular } from '@fluentui/react-icons'
-import { FallingThumb, WordsThumb } from './Thumbs'
+import { FallingThumb, KeyingThumb, WordsThumb } from './Thumbs'
 
 export interface Activity {
   href: string
@@ -23,6 +23,13 @@ export const WORDS: Activity = {
   name: 'Word copy',
   text: 'Copy whole words, then callsigns, using only the characters you have met. Ten to a round.',
   thumb: <WordsThumb />,
+}
+
+export const KEYING: Activity = {
+  href: '#keying',
+  name: 'Keying',
+  text: 'Send Morse with a straight key or paddles, using the keys you choose. Practice characters, words or freely.',
+  thumb: <KeyingThumb />,
 }
 
 const useStyles = makeStyles({

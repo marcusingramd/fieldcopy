@@ -3,7 +3,24 @@ import type { AudioSettings } from './audio'
 import type { Mode } from './levels'
 import { MORSE } from './morse'
 
+export interface KeyBinding {
+  /** KeyboardEvent.code, so it follows the physical key. */
+  code: string
+  label: string
+}
+
+export interface KeyingSettings {
+  /** False until the keys have been set up once. */
+  configured: boolean
+  type: 'straight' | 'paddles'
+  straight: KeyBinding
+  dit: KeyBinding
+  dah: KeyBinding
+  wpm: number
+}
+
 export interface Settings extends AudioSettings {
+  keying: KeyingSettings
   theme: 'system' | 'light' | 'dark'
 }
 
@@ -20,7 +37,7 @@ export interface Progress {
   /** Best score per level, 0–1. */
   scores: Record<Mode, Record<number, number>>
   /** Best game scores. */
-  best: { falling: number; words: number; callsigns: number }
+  best: { falling: number; words: number; callsigns: number; keyedCharacters: number; keyedWords: number }
 }
 
 export interface Data {
@@ -39,6 +56,14 @@ export const DEFAULT_SETTINGS: Settings = {
   pitch: 600,
   volume: 70,
   silent: false,
+  keying: {
+    configured: false,
+    type: 'straight',
+    straight: { code: 'Space', label: 'Space' },
+    dit: { code: 'BracketLeft', label: '[' },
+    dah: { code: 'BracketRight', label: ']' },
+    wpm: 12,
+  },
   theme: 'system',
 }
 
@@ -46,7 +71,7 @@ const emptyProgress = (): Progress => ({
   mode: 'simple',
   chars: {},
   scores: { simple: {}, koch: {} },
-  best: { falling: 0, words: 0, callsigns: 0 },
+  best: { falling: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0 },
 })
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -55,6 +80,26 @@ const clamp = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback
 
 const cleanName = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, NAME_LENGTH) : '')
+
+function parseKeying(raw: unknown): KeyingSettings {
+  const base = DEFAULT_SETTINGS.keying
+  if (!isObject(raw)) return base
+  const binding = (v: unknown, fallback: KeyBinding): KeyBinding =>
+    isObject(v) && typeof v.code === 'string' && v.code && typeof v.label === 'string' && v.label
+      ? { code: v.code.slice(0, 24), label: v.label.slice(0, 24) }
+      : fallback
+  const dit = binding(raw.dit, base.dit)
+  const dah = binding(raw.dah, base.dah)
+  const same = dit.code === dah.code
+  return {
+    configured: raw.configured === true,
+    type: raw.type === 'paddles' ? 'paddles' : 'straight',
+    straight: binding(raw.straight, base.straight),
+    dit: same ? base.dit : dit,
+    dah: same ? base.dah : dah,
+    wpm: clamp(raw.wpm, 5, 30, base.wpm),
+  }
+}
 
 /** Rebuilds data field by field, so a damaged or edited file cannot break the app. */
 function parse(raw: unknown): Data {
@@ -88,6 +133,8 @@ function parse(raw: unknown): Data {
       falling: Math.round(clamp(p.best.falling, 0, 1e6, 0)),
       words: Math.round(clamp(p.best.words, 0, 10, 0)),
       callsigns: Math.round(clamp(p.best.callsigns, 0, 10, 0)),
+      keyedCharacters: Math.round(clamp(p.best.keyedCharacters, 0, 100, 0)),
+      keyedWords: Math.round(clamp(p.best.keyedWords, 0, 100, 0)),
     }
   }
   return {
@@ -99,6 +146,7 @@ function parse(raw: unknown): Data {
       pitch: clamp(s.pitch, 300, 1000, DEFAULT_SETTINGS.pitch),
       volume: clamp(s.volume, 0, 100, DEFAULT_SETTINGS.volume),
       silent: s.silent === true,
+      keying: parseKeying(s.keying),
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
     },
     progress,

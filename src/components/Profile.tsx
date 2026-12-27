@@ -22,7 +22,7 @@ const useStyles = makeStyles({
   line: { display: 'flex', justifyContent: 'space-between' },
   stats: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
     gap: '12px',
     margin: 0,
     '@media (max-width: 599px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
@@ -64,6 +64,8 @@ export function Profile() {
     { label: 'Falling signals', value: best.falling || '–' },
     { label: 'Word copy', value: best.words ? `${best.words}/${ROUND}` : '–' },
     { label: 'Callsigns', value: best.callsigns ? `${best.callsigns}/${ROUND}` : '–' },
+    { label: 'Keyed characters', value: best.keyedCharacters ? `${best.keyedCharacters}%` : '–' },
+    { label: 'Keyed words', value: best.keyedWords ? `${best.keyedWords}%` : '–' },
   ]
 
   return (
