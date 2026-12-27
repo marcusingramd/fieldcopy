@@ -44,7 +44,7 @@ const useStyles = makeStyles({
     },
   },
   muted: { color: tokens.colorNeutralForeground3 },
-  notice: { textAlign: 'justify' },
+  notice: { textAlign: 'justify', '@media (max-width: 599px)': { textAlign: 'left' } },
   local: { display: 'flex', gap: '8px', '& svg': { flexShrink: 0 } },
 })
 

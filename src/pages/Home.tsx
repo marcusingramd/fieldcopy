@@ -38,6 +38,7 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase400,
     lineHeight: tokens.lineHeightBase500,
     textAlign: 'justify',
+    [NARROW]: { textAlign: 'left' },
   },
   hero: {
     display: 'grid',
