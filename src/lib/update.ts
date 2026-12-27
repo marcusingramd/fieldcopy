@@ -1,0 +1,32 @@
+const JUST_OPENED = 15_000
+const CHECK_EVERY = 60 * 60 * 1000
+
+/**
+ * The offline copy is shown first, so a new version arrives while the old one is open.
+ * This switches to it right after opening, or else on the next page change, but never during practice.
+ */
+export function keepUpdated() {
+  const { serviceWorker } = navigator
+  // Without a controller this is the first visit, which is already up to date.
+  if (!serviceWorker?.controller) return
+  const opened = Date.now()
+  let waiting = false
+
+  const reload = () => {
+    // Practice screens have no navigation bar.
+    if (waiting && document.querySelector('nav')) location.reload()
+  }
+  serviceWorker.addEventListener('controllerchange', () => {
+    waiting = true
+    if (Date.now() - opened < JUST_OPENED) reload()
+  })
+  // After the app has drawn the new page.
+  window.addEventListener('hashchange', () => setTimeout(reload))
+
+  let checked = opened
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || Date.now() - checked < CHECK_EVERY) return
+    checked = Date.now()
+    void serviceWorker.getRegistration().then((r) => r?.update().catch(() => {}))
+  })
+}
