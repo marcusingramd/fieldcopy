@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Button, Link, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Play20Regular, Speaker224Regular, SpeakerMute24Regular } from '@fluentui/react-icons'
-import { Activities, FALLING, KEYING, PROSIGNS, SPEED, WORDS, type Activity } from '../components/Activities'
+import { Activities, DECODER, FALLING, KEYING, PROSIGNS, SPEED, WORDS, type Activity } from '../components/Activities'
 import { Code } from '../components/Code'
 import { Hero } from '../components/Hero'
 import { Profile } from '../components/Profile'
@@ -25,7 +25,7 @@ const REFERENCE: Activity = {
   thumb: <ReferenceThumb />,
 }
 
-const ALL = [LEARN, FALLING, WORDS, SPEED, PROSIGNS, KEYING, REFERENCE]
+const ALL = [LEARN, FALLING, WORDS, SPEED, PROSIGNS, KEYING, DECODER, REFERENCE]
 
 // The default speeds, where the gap between letters works out at about 11 dits.
 const FARNSWORTH = { wpm: 20, effectiveWpm: 10 }
@@ -229,7 +229,7 @@ export function Home({ onStart }: { onStart: () => void }) {
   const activities = (
     <section className={s.section}>
       {heading('Activities')}
-      <Activities items={practiced ? [SPEED, WORDS, FALLING, PROSIGNS, KEYING, LEARN, REFERENCE] : ALL} />
+      <Activities items={practiced ? [SPEED, WORDS, FALLING, PROSIGNS, KEYING, DECODER, LEARN, REFERENCE] : ALL} />
     </section>
   )
 

@@ -13,6 +13,7 @@ import { SilentToggle } from './components/SilentToggle'
 import { stop } from './lib/audio'
 import type { Mode } from './lib/levels'
 import { useData } from './lib/store'
+import { Decoder } from './pages/Decoder'
 import { Falling } from './pages/Falling'
 import { Games } from './pages/Games'
 import { Home } from './pages/Home'
@@ -119,6 +120,7 @@ function pageFromHash(): string {
     id === 'keying' ||
     id === 'prosigns' ||
     id === 'speed' ||
+    id === 'decoder' ||
     PAGES.some((p) => p.id === id)
   )
     return id
@@ -163,6 +165,8 @@ export function App() {
         />
       ) : page === 'home' && !progress.experience ? (
         <Welcome />
+      ) : page === 'decoder' ? (
+        <Decoder onExit={() => (location.hash = 'reference')} />
       ) : page === 'speed' ? (
         <Speed onExit={() => (location.hash = 'games')} />
       ) : page === 'falling' ? (

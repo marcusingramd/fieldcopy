@@ -112,3 +112,15 @@ export const SpeedThumb = () => (
     <circle cx="48" cy="46" r="4" />
   </Thumb>
 )
+
+export const DecoderThumb = () => (
+  <Thumb>
+    <rect x="25" y="14" width="12" height="22" rx="6" />
+    <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+      <path d="M20 30a11 11 0 0 0 22 0M31 41v8M25 49h12" />
+    </g>
+    <text x="65" y="40" fontSize="24" {...letter}>
+      A
+    </text>
+  </Thumb>
+)

@@ -9,6 +9,17 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      workbox: {
+        globIgnores: ['**/*.{onnx,wasm}'],
+        // The decoder's model and runtime are large, so they are kept from the first time it is used.
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/[^/]+\.(?:onnx|wasm)$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'decoder', expiration: { maxEntries: 4 } },
+          },
+        ],
+      },
       manifest: {
         name: 'Morse Trainer',
         short_name: 'Morse',
@@ -24,5 +35,7 @@ export default defineConfig({
       },
     }),
   ],
+  assetsInclude: ['**/*.onnx'],
+  worker: { format: 'es' },
   build: { chunkSizeWarningLimit: 1000 },
 })

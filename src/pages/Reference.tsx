@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Field, Text, Textarea, makeStyles, tokens } from '@fluentui/react-components'
-import { Play20Regular, Stop20Regular } from '@fluentui/react-icons'
+import { Mic20Regular, Play20Regular, Stop20Regular } from '@fluentui/react-icons'
 import { Code } from '../components/Code'
 import { CodeText, Signal } from '../components/CodeText'
 import { CODE_GROUPS } from '../lib/codes'
@@ -77,8 +77,8 @@ export function Reference() {
               }}
             />
           </Field>
-          {!settings.silent && (
-            <div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {!settings.silent && (
               <Button
                 icon={playing ? <Stop20Regular /> : <Play20Regular />}
                 disabled={!playing && !encode(text)}
@@ -86,8 +86,11 @@ export function Reference() {
               >
                 {playing ? 'Stop' : 'Play'}
               </Button>
-            </div>
-          )}
+            )}
+            <Button as="a" href="#decoder" icon={<Mic20Regular />}>
+              Decode from microphone
+            </Button>
+          </div>
         </div>
       </section>
       {GROUPS.map((g) => (

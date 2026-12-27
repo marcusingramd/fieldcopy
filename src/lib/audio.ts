@@ -19,11 +19,15 @@ const LEAD_IN = 0.05
 let ctx: AudioContext | null = null
 let current: Tone | null = null
 
+/** Tells iOS how sound is used. Without "playback" it mutes Web Audio when the ring switch is off, but that blocks the microphone. */
+export function setCapturing(capturing: boolean) {
+  const session = (navigator as { audioSession?: { type: string } }).audioSession
+  if (session) session.type = capturing ? 'play-and-record' : 'playback'
+}
+
 function context(): AudioContext {
   if (!ctx) {
-    // Without this, iOS mutes Web Audio when the ring switch is off.
-    const session = (navigator as { audioSession?: { type: string } }).audioSession
-    if (session) session.type = 'playback'
+    setCapturing(false)
     ctx = new AudioContext({ latencyHint: 'interactive' })
   }
   if (ctx.state !== 'running') void ctx.resume()
