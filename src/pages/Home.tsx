@@ -1,8 +1,11 @@
-import { useEffect } from 'react'
-import { Button, Link, Text, makeStyles, tokens } from '@fluentui/react-components'
-import { Play20Regular } from '@fluentui/react-icons'
-import { Activities, FALLING, type Activity } from '../components/Activities'
+import { useEffect, type ReactNode } from 'react'
+import { Button, Link, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
+import { Play20Regular, Speaker224Regular, SpeakerMute24Regular } from '@fluentui/react-icons'
+import { Activities, FALLING, WORDS, type Activity } from '../components/Activities'
+import { Code } from '../components/Code'
+import { LearnThumb, ReferenceThumb } from '../components/Thumbs'
 import { play, stop } from '../lib/audio'
+import { MODES, type Mode } from '../lib/levels'
 import { MORSE } from '../lib/morse'
 import { useData } from '../lib/store'
 
@@ -11,64 +14,178 @@ const ACTIVITIES: Activity[] = [
     href: '#learn',
     name: 'Learn',
     text: 'Levels that introduce two to four characters, then test you with 20 prompts. Score 90% to unlock the next.',
+    thumb: <LearnThumb />,
   },
   FALLING,
+  WORDS,
   {
     href: '#reference',
     name: 'Reference',
     text: 'Every character with its signal, and a translator between text and Morse.',
+    thumb: <ReferenceThumb />,
   },
 ]
 
-const EXAMPLE = 'TEA'
+const NARROW = '@media (max-width: 599px)'
 
 const useStyles = makeStyles({
-  section: { marginBottom: '40px', display: 'grid', gap: '12px', justifyItems: 'start' },
+  section: { marginBottom: '48px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' },
   heading: { margin: 0 },
-  text: { margin: 0, maxWidth: '600px', fontSize: tokens.fontSizeBase400, lineHeight: tokens.lineHeightBase500 },
-  example: { display: 'flex', width: '100%', maxWidth: '440px', margin: '8px 0', padding: 0 },
-  letter: { display: 'grid', gap: '8px', textAlign: 'center' },
-  marks: { display: 'flex', height: '16px' },
-  mark: { backgroundColor: tokens.colorBrandBackground, borderRadius: '8px' },
-  terms: {
-    display: 'grid',
-    gridTemplateColumns: 'auto 1fr',
-    gap: '8px 24px',
+  text: {
     margin: 0,
     fontSize: tokens.fontSizeBase400,
-    '& dt': { fontWeight: tokens.fontWeightSemibold },
-    '& dd': { margin: 0 },
+    lineHeight: tokens.lineHeightBase500,
+    textAlign: 'justify',
+    hyphens: 'auto',
   },
-  full: { width: '100%' },
+  hero: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(5, auto)',
+    justifyContent: 'space-evenly',
+    alignItems: 'end',
+    padding: '36px 16px 32px',
+    marginBottom: '40px',
+    borderRadius: tokens.borderRadiusXLarge,
+    backgroundColor: tokens.colorBrandBackground,
+    color: tokens.colorNeutralForegroundOnBrand,
+    [NARROW]: { padding: '28px 8px 24px', marginBottom: '32px' },
+  },
+  heroLetter: { display: 'grid', justifyItems: 'center', gap: '14px' },
+  heroChar: {
+    fontSize: '56px',
+    lineHeight: '56px',
+    fontWeight: tokens.fontWeightSemibold,
+    [NARROW]: { fontSize: '36px', lineHeight: '36px' },
+  },
+  heroCode: { fontSize: '16px', [NARROW]: { fontSize: '9px' } },
+  pair: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' },
+  panel: {
+    minWidth: 0,
+    display: 'grid',
+    justifyItems: 'center',
+    gap: '8px',
+    padding: '16px 12px',
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: tokens.colorNeutralBackground2,
+  },
+  tap: { fontWeight: tokens.fontWeightRegular, cursor: 'pointer' },
+  wave: { display: 'block', width: '100%', maxWidth: '240px', color: tokens.colorBrandForeground1 },
+  muted: { color: tokens.colorNeutralForeground3 },
+  timing: { display: 'grid', rowGap: '8px', alignItems: 'center', justifyItems: 'center' },
+  mark: { width: '100%', height: '16px', borderRadius: '8px', backgroundColor: tokens.colorBrandBackground },
+  gap: { width: 'calc(100% - 8px)', borderTop: `1px dashed ${tokens.colorNeutralStroke1}` },
+  small: { height: '10px' },
+  diagram: {
+    padding: '20px 16px 16px',
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: tokens.colorNeutralBackground2,
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: '16px',
+    justifyItems: 'start',
+    '& > :first-child': { width: '100%' },
+  },
+  order: { display: 'flex', justifyContent: 'space-between', width: '100%', maxWidth: '260px' },
+  orderChar: { display: 'grid', justifyItems: 'center', alignContent: 'space-between', gap: '10px' },
+  orderCode: { fontSize: '7px', height: '8px' },
+  example: { fontSize: '16px', height: '24px', color: tokens.colorBrandForeground1 },
 })
 
-/** A word drawn to scale: every width is a number of dits. */
-function Timing({ word }: { word: string }) {
+/** A tone burst inside a frame three dits wide. */
+function Wave({ units }: { units: number }) {
   const s = useStyles()
+  const unit = 40
+  const points: string[] = []
+  for (let x = 0; x <= units * unit; x++) {
+    const edge = Math.min(1, x / 5, (units * unit - x) / 5)
+    points.push(`${x},${(20 - 16 * edge * Math.sin((x / 8) * 2 * Math.PI)).toFixed(1)}`)
+  }
+  const width = 3 * unit
   return (
-    <div className={s.example} role="img" aria-label={`${word} in Morse code, drawn to scale`}>
-      {[...word].map((char, i) => {
-        const units = [...MORSE[char]].map((c) => (c === '-' ? 3 : 1))
-        const total = units.reduce((a, b) => a + b, units.length - 1)
-        return (
-          <div key={i} style={{ display: 'contents' }}>
-            {i > 0 && <span style={{ flex: '3 0 0' }} />}
-            <div className={s.letter} style={{ flex: `${total} 0 0` }}>
-              <div className={s.marks}>
-                {units.map((u, j) => (
-                  <span key={j} style={{ display: 'contents' }}>
-                    {j > 0 && <span style={{ flex: '1 0 0' }} />}
-                    <span className={s.mark} style={{ flex: `${u} 0 0` }} />
-                  </span>
-                ))}
-              </div>
-              <Text weight="semibold" align="center">
-                {char}
-              </Text>
-            </div>
-          </div>
+    <svg className={s.wave} viewBox={`0 0 ${width} 40`} fill="none" stroke="currentColor" aria-hidden="true">
+      <path d={`M0 20H${width}`} opacity="0.3" />
+      <polyline points={points.join(' ')} transform={`translate(${(width - units * unit) / 2} 0)`} strokeWidth="1.5" />
+    </svg>
+  )
+}
+
+/** A word drawn to scale, one grid column per dit. */
+function Timing({ word, lengths, trailing }: { word: string; lengths?: boolean; trailing?: boolean }) {
+  const s = useStyles()
+  const cells: ReactNode[] = []
+  let column = 1
+  const gap = (units: number) => {
+    const at = `${column} / span ${units}`
+    if (lengths) {
+      cells.push(
+        <Text key={`n${column}`} size={200} className={s.muted} style={{ gridRow: 1, gridColumn: at }}>
+          {units}
+        </Text>,
+      )
+    }
+    if (lengths || units === 7) {
+      cells.push(<span key={`g${column}`} className={s.gap} style={{ gridRow: 2, gridColumn: at }} />)
+    }
+    column += units
+  }
+  ;[...word].forEach((char, i) => {
+    if (i > 0) gap(3)
+    const first = column
+    ;[...MORSE[char]].forEach((symbol, j) => {
+      if (j > 0) gap(1)
+      const units = symbol === '-' ? 3 : 1
+      const at = `${column} / span ${units}`
+      if (lengths) {
+        cells.push(
+          <Text key={`n${column}`} size={200} weight="semibold" style={{ gridRow: 1, gridColumn: at }}>
+            {units}
+          </Text>,
         )
-      })}
+      }
+      cells.push(
+        <span
+          key={`m${column}`}
+          className={mergeClasses(s.mark, !lengths && s.small)}
+          style={{ gridRow: 2, gridColumn: at }}
+        />,
+      )
+      column += units
+    })
+    cells.push(
+      <Text key={`c${first}`} weight="semibold" style={{ gridRow: 3, gridColumn: `${first} / ${column}` }}>
+        {char}
+      </Text>,
+    )
+  })
+  if (trailing) gap(7)
+  return (
+    <div
+      className={s.timing}
+      style={{ gridTemplateColumns: `repeat(${column - 1}, minmax(0, 1fr))` }}
+      role="img"
+      aria-label={`${word} in Morse code, drawn to scale`}
+    >
+      {cells}
+    </div>
+  )
+}
+
+function Order({ mode }: { mode: Mode }) {
+  const s = useStyles()
+  const { name, levels } = MODES[mode]
+  return (
+    <div className={s.panel}>
+      <Text weight="semibold">{name}</Text>
+      <div className={s.order}>
+        {[...levels.join('').slice(0, 5)].map((c) => (
+          <span key={c} className={s.orderChar}>
+            <Text size={500} weight="semibold">
+              {c}
+            </Text>
+            <Code char={c} className={s.orderCode} />
+          </span>
+        ))}
+      </div>
     </div>
   )
 }
@@ -78,14 +195,46 @@ export function Home() {
   const { settings } = useData()
   useEffect(() => stop, [])
 
+  const hear = (text: string) => play(text, { ...settings, effectiveWpm: settings.wpm })
   const heading = (text: string) => (
     <Text as="h2" size={500} weight="semibold" className={s.heading}>
       {text}
     </Text>
   )
+  const playButton = (text: string) =>
+    !settings.silent && (
+      <Button icon={<Play20Regular />} onClick={() => hear(text)}>
+        Play
+      </Button>
+    )
+  const symbol = (name: string, text: string, char: string, units: number) => {
+    const content = (
+      <>
+        <Wave units={units} />
+        <Text weight="semibold">{name}</Text>
+        <Text className={s.muted}>{text}</Text>
+      </>
+    )
+    return settings.silent ? (
+      <div className={s.panel}>{content}</div>
+    ) : (
+      <Button appearance="transparent" className={mergeClasses(s.panel, s.tap)} onClick={() => hear(char)}>
+        {content}
+      </Button>
+    )
+  }
 
   return (
     <>
+      <div className={s.hero} role="img" aria-label="MORSE in Morse code">
+        {[...'MORSE'].map((c) => (
+          <span key={c} className={s.heroLetter}>
+            <span className={s.heroChar}>{c}</span>
+            <Code char={c} className={s.heroCode} />
+          </span>
+        ))}
+      </div>
+
       <section className={s.section}>
         {heading('What is Morse code?')}
         <p className={s.text}>
@@ -93,30 +242,30 @@ export function Home() {
           one is a dah. It was made for the telegraph in the 1840s and is still used on amateur radio, where a simple
           tone can get through when speech cannot.
         </p>
+        <div className={s.pair}>
+          {symbol('Dit', 'Short', 'E', 1)}
+          {symbol('Dah', 'Three times as long', 'T', 3)}
+        </div>
       </section>
 
       <section className={s.section}>
         {heading('How it works')}
-        <p className={s.text}>Rhythm carries the meaning. Every length is measured in dits.</p>
-        <Timing word={EXAMPLE} />
-        {!settings.silent && (
-          <Button icon={<Play20Regular />} onClick={() => play(EXAMPLE, { ...settings, effectiveWpm: settings.wpm })}>
-            Play
-          </Button>
-        )}
-        <dl className={s.terms}>
-          <dt>Dah</dt>
-          <dd>3 dits long</dd>
-          <dt>Within a letter</dt>
-          <dd>1 dit of silence</dd>
-          <dt>Between letters</dt>
-          <dd>3 dits of silence</dd>
-          <dt>Between words</dt>
-          <dd>7 dits of silence</dd>
-        </dl>
         <p className={s.text}>
-          Speed is measured in words per minute (WPM), counting the word PARIS as one standard word.
+          Rhythm carries the meaning, and every length is measured in dits. A dah lasts 3 dits. The silence is 1 dit
+          within a letter, 3 between letters and 7 between words.
         </p>
+        <div className={s.diagram}>
+          <Timing word="TEA" lengths />
+          {playButton('TEA')}
+        </div>
+        <p className={s.text}>
+          Speed is measured in words per minute (WPM). The standard word is PARIS, which is exactly 50 dits long with
+          the space after it. At 20 WPM, it plays 20 times a minute.
+        </p>
+        <div className={s.diagram}>
+          <Timing word="PARIS" trailing />
+          {playButton('PARIS')}
+        </div>
       </section>
 
       <section className={s.section}>
@@ -133,16 +282,30 @@ export function Home() {
           Learn offers two orders. Simple to complex starts with the shortest signals. Koch starts with K and M, then
           mixes long and short signals throughout. Progress on a character counts in both.
         </p>
+        <div className={s.pair}>
+          <Order mode="simple" />
+          <Order mode="koch" />
+        </div>
         <p className={s.text}>
           Silent mode shows the signals on screen instead of playing them. Turn it on with the speaker button.
         </p>
+        <div className={s.pair}>
+          <div className={s.panel}>
+            <Speaker224Regular className={s.example} />
+            <Text className={s.muted}>Sound</Text>
+          </div>
+          <div className={s.panel}>
+            <Code char="R" className={s.example} />
+            <Text className={s.muted}>
+              <SpeakerMute24Regular style={{ width: 16, height: 16, verticalAlign: '-3px' }} /> Silent
+            </Text>
+          </div>
+        </div>
       </section>
 
       <section className={s.section}>
         {heading('Activities')}
-        <div className={s.full}>
-          <Activities items={ACTIVITIES} />
-        </div>
+        <Activities items={ACTIVITIES} />
       </section>
     </>
   )

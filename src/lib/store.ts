@@ -20,7 +20,7 @@ export interface Progress {
   /** Best score per level, 0–1. */
   scores: Record<Mode, Record<number, number>>
   /** Best game scores. */
-  best: { falling: number }
+  best: { falling: number; words: number; callsigns: number }
 }
 
 export interface Data {
@@ -44,7 +44,7 @@ const emptyProgress = (): Progress => ({
   mode: 'simple',
   chars: {},
   scores: { simple: {}, koch: {} },
-  best: { falling: 0 },
+  best: { falling: 0, words: 0, callsigns: 0 },
 })
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -79,7 +79,13 @@ function parse(raw: unknown): Data {
       }
     }
   }
-  if (isObject(p.best)) progress.best.falling = Math.round(clamp(p.best.falling, 0, 1e6, 0))
+  if (isObject(p.best)) {
+    progress.best = {
+      falling: Math.round(clamp(p.best.falling, 0, 1e6, 0)),
+      words: Math.round(clamp(p.best.words, 0, 10, 0)),
+      callsigns: Math.round(clamp(p.best.callsigns, 0, 10, 0)),
+    }
+  }
   return {
     version: 1,
     settings: {

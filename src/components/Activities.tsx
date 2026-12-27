@@ -1,17 +1,28 @@
+import type { ReactNode } from 'react'
 import { Text, makeStyles, tokens } from '@fluentui/react-components'
 import { ChevronRight20Regular } from '@fluentui/react-icons'
+import { FallingThumb, WordsThumb } from './Thumbs'
 
 export interface Activity {
   href: string
   name: string
   text: string
   detail?: string
+  thumb: ReactNode
 }
 
 export const FALLING: Activity = {
   href: '#falling',
   name: 'Falling signals',
   text: 'Signals drop from the top of the screen. Enter each character before it lands. The pace rises as you score.',
+  thumb: <FallingThumb />,
+}
+
+export const WORDS: Activity = {
+  href: '#words',
+  name: 'Word copy',
+  text: 'Copy whole words, then callsigns, using only the characters you have met. Ten to a round.',
+  thumb: <WordsThumb />,
 }
 
 const useStyles = makeStyles({
@@ -37,13 +48,14 @@ export function Activities({ items }: { items: Activity[] }) {
       {items.map((a) => (
         <li key={a.href}>
           <a href={a.href} className={s.link}>
+            {a.thumb}
             <span className={s.body}>
               <Text size={400} weight="semibold">
                 {a.name}
               </Text>
               <Text className={s.muted}>{a.text}</Text>
+              {a.detail && <Text weight="semibold">{a.detail}</Text>}
             </span>
-            {a.detail && <Text className={s.muted}>{a.detail}</Text>}
             <ChevronRight20Regular />
           </a>
         </li>

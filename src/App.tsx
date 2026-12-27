@@ -26,6 +26,7 @@ import { Home } from './pages/Home'
 import { Learn } from './pages/Learn'
 import { Reference } from './pages/Reference'
 import { Session } from './pages/Session'
+import { WordCopy } from './pages/WordCopy'
 import { Options } from './pages/Options'
 
 const PAGES = [
@@ -106,7 +107,7 @@ function useSystemDark() {
 
 function pageFromHash(): string {
   const id = location.hash.slice(1)
-  if (id === 'falling' || PAGES.some((p) => p.id === id)) return id
+  if (id === 'falling' || id === 'words' || PAGES.some((p) => p.id === id)) return id
   return Object.keys(getData().progress.chars).length ? 'learn' : 'home'
 }
 
@@ -145,6 +146,8 @@ export function App() {
         />
       ) : page === 'falling' ? (
         <Falling onExit={() => (location.hash = 'games')} />
+      ) : page === 'words' ? (
+        <WordCopy onExit={() => (location.hash = 'games')} />
       ) : (
         <div className={s.root}>
           <header className={s.header}>
