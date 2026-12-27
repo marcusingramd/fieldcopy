@@ -49,7 +49,7 @@ export interface Progress {
   codes: Record<string, Stats>
   /** Best score per level, 0–1. */
   scores: Record<Mode, Record<number, number>>
-  /** Best game scores. */
+  /** Best activity scores. */
   best: {
     falling: number
     words: number

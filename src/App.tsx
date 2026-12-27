@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { FluentProvider, Link, Tab, TabList, Text, makeStyles, tokens } from '@fluentui/react-components'
 import {
   BookOpen24Regular,
-  Games24Regular,
+  Apps24Regular,
   HatGraduation24Regular,
   Home24Regular,
   Settings24Regular,
@@ -15,7 +15,7 @@ import type { Mode } from './lib/levels'
 import { useData } from './lib/store'
 import { Decoder } from './pages/Decoder'
 import { Falling } from './pages/Falling'
-import { Games } from './pages/Games'
+import { ActivitiesPage } from './pages/ActivitiesPage'
 import { Home } from './pages/Home'
 import { Keying } from './pages/Keying'
 import { Prosigns } from './pages/Prosigns'
@@ -30,7 +30,7 @@ import { Options } from './pages/Options'
 const PAGES = [
   { id: 'home', name: 'Home', icon: <Home24Regular /> },
   { id: 'learn', name: 'Learn', icon: <HatGraduation24Regular /> },
-  { id: 'games', name: 'Games', icon: <Games24Regular /> },
+  { id: 'activities', name: 'Activities', icon: <Apps24Regular /> },
   { id: 'reference', name: 'Reference', icon: <BookOpen24Regular /> },
   { id: 'options', name: 'Settings', icon: <Settings24Regular /> },
 ]
@@ -114,6 +114,8 @@ function useSystemDark() {
 
 function pageFromHash(): string {
   const id = location.hash.slice(1)
+  // The page's old name, for saved links.
+  if (id === 'games') return 'activities'
   if (
     id === 'falling' ||
     id === 'words' ||
@@ -166,17 +168,17 @@ export function App() {
       ) : page === 'home' && !progress.experience ? (
         <Welcome />
       ) : page === 'decoder' ? (
-        <Decoder onExit={() => (location.hash = 'reference')} />
+        <Decoder onExit={() => (location.hash = 'activities')} />
       ) : page === 'speed' ? (
-        <Speed onExit={() => (location.hash = 'games')} />
+        <Speed onExit={() => (location.hash = 'activities')} />
       ) : page === 'falling' ? (
-        <Falling onExit={() => (location.hash = 'games')} />
+        <Falling onExit={() => (location.hash = 'activities')} />
       ) : page === 'prosigns' ? (
-        <Prosigns onExit={() => (location.hash = 'games')} />
+        <Prosigns onExit={() => (location.hash = 'activities')} />
       ) : page === 'keying' ? (
-        <Keying onExit={() => (location.hash = 'games')} />
+        <Keying onExit={() => (location.hash = 'activities')} />
       ) : page === 'words' ? (
-        <WordCopy onExit={() => (location.hash = 'games')} />
+        <WordCopy onExit={() => (location.hash = 'activities')} />
       ) : (
         <div className={s.root}>
           <header className={s.header}>
@@ -198,7 +200,7 @@ export function App() {
           </header>
           <main className={s.main}>
             {page === 'home' ? <Home onStart={() => setLevel({ mode: progress.mode, level: 0 })} /> : null}
-            {page === 'games' ? <Games /> : null}
+            {page === 'activities' ? <ActivitiesPage /> : null}
             {page === 'learn' ? <Learn onStart={(mode, l) => setLevel({ mode, level: l })} /> : null}
             {page === 'reference' ? <Reference /> : null}
             {page === 'options' ? <Options /> : null}

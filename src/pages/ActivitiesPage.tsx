@@ -1,9 +1,9 @@
-import { Activities, FALLING, KEYING, PROSIGNS, SPEED, WORDS } from '../components/Activities'
+import { Activities, DECODER, FALLING, KEYING, PROSIGNS, SPEED, WORDS } from '../components/Activities'
 import { ALL_CODES, isLearned } from '../lib/codes'
 import { useData } from '../lib/store'
 import { ROUND } from '../lib/words'
 
-export function Games() {
+export function ActivitiesPage() {
   const { progress } = useData()
   const { best } = progress
   const learned = ALL_CODES.filter((c) => isLearned(progress, c.id)).length
@@ -23,6 +23,7 @@ export function Games() {
         { ...SPEED, detail: best.speed ? `Best ${best.speed} WPM` : undefined },
         { ...PROSIGNS, detail: learned ? `${learned} of ${ALL_CODES.length} learned` : undefined },
         { ...KEYING, detail: keyed.join(', ') },
+        DECODER,
       ]}
     />
   )

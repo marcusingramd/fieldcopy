@@ -231,7 +231,7 @@ export function Speed({ onExit }: { onExit: () => void }) {
               disabledFocusable={inUse}
               onClick={() => updateSettings({ effectiveWpm: reached, wpm: Math.max(settings.wpm, reached) })}
             >
-              {inUse ? `Games now play at ${reached} WPM` : `Play games at ${reached} WPM`}
+              {inUse ? `Activities now play at ${reached} WPM` : `Use ${reached} WPM in all activities`}
             </Button>
             <Button size="large" appearance="primary" onClick={start}>
               Play again

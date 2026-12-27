@@ -132,7 +132,7 @@ export function Profile({ onStart }: { onStart: () => void }) {
               Start level 1
             </Button>
           ) : (
-            <Button as="a" href={practiced ? '#games' : '#learn'} appearance="primary" className={s.push}>
+            <Button as="a" href={practiced ? '#activities' : '#learn'} appearance="primary" className={s.push}>
               {practiced ? 'Practice' : 'Continue'}
             </Button>
           ))}
