@@ -1,4 +1,4 @@
-import { Activities, FALLING, KEYING, PROSIGNS, WORDS } from '../components/Activities'
+import { Activities, FALLING, KEYING, PROSIGNS, SPEED, WORDS } from '../components/Activities'
 import { ALL_CODES, isLearned } from '../lib/codes'
 import { useData } from '../lib/store'
 import { ROUND } from '../lib/words'
@@ -20,6 +20,7 @@ export function Games() {
       items={[
         { ...FALLING, detail: best.falling ? `Best ${best.falling}` : undefined },
         { ...WORDS, detail: copy.join(', ') },
+        { ...SPEED, detail: best.speed ? `Best ${best.speed} WPM` : undefined },
         { ...PROSIGNS, detail: learned ? `${learned} of ${ALL_CODES.length} learned` : undefined },
         { ...KEYING, detail: keyed.join(', ') },
       ]}

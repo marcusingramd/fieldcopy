@@ -20,7 +20,7 @@ const useStyles = makeStyles({
   input: { flex: 1, minWidth: 0 },
   push: { marginLeft: 'auto', flexShrink: 0 },
   mastered: { display: 'grid', gap: '8px' },
-  line: { display: 'flex', justifyContent: 'space-between' },
+  line: { display: 'flex', justifyContent: 'space-between', gap: '16px', '& > :last-child': { whiteSpace: 'nowrap' } },
   stats: {
     display: 'grid',
     gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
@@ -50,7 +50,7 @@ const useStyles = makeStyles({
 })
 
 /** Name, progress and best scores. */
-export function Profile() {
+export function Profile({ onStart }: { onStart: () => void }) {
   const s = useStyles()
   const { name, progress } = useData()
   const [draft, setDraft] = useState<string | null>(null)
@@ -58,7 +58,8 @@ export function Profile() {
   const { levels } = MODES[mode]
   const mastered = ALL_CHARS.filter((c) => isMastered(progress, c)).length
   const done = levels.filter((_, i) => isDone(progress, mode, i)).length
-  const started = Object.keys(progress.chars).length > 0
+  const practiced = progress.experience === 'alphabet'
+  const fresh = !practiced && !Object.keys(progress.chars).length && !Object.keys(progress.codes).length
 
   const bars = [
     { label: 'Characters mastered', value: mastered, max: ALL_CHARS.length },
@@ -69,7 +70,9 @@ export function Profile() {
     },
   ]
   const stats = [
-    { label: 'Levels complete', value: `${done}/${levels.length}` },
+    practiced
+      ? { label: 'Speed (WPM)', value: best.speed || '–' }
+      : { label: 'Levels complete', value: `${done}/${levels.length}` },
     { label: 'Falling signals', value: best.falling || '–' },
     { label: 'Word copy', value: best.words ? `${best.words}/${ROUND}` : '–' },
     { label: 'Callsigns', value: best.callsigns ? `${best.callsigns}/${ROUND}` : '–' },
@@ -83,7 +86,7 @@ export function Profile() {
         {draft === null ? (
           <>
             <Text as="h2" size={500} weight="semibold" className={s.heading}>
-              {name || 'Progress'}
+              {name || (fresh ? 'Welcome' : 'Progress')}
             </Text>
             {name ? (
               <Button
@@ -123,31 +126,45 @@ export function Profile() {
             </Button>
           </form>
         )}
-        {draft === null && (
-          <Button as="a" href="#learn" appearance="primary" className={s.push}>
-            {started ? 'Continue' : 'Start'}
-          </Button>
-        )}
+        {draft === null &&
+          (fresh ? (
+            <Button appearance="primary" className={s.push} onClick={onStart}>
+              Start level 1
+            </Button>
+          ) : (
+            <Button as="a" href={practiced ? '#games' : '#learn'} appearance="primary" className={s.push}>
+              {practiced ? 'Practice' : 'Continue'}
+            </Button>
+          ))}
       </div>
-      {bars.map((b) => (
-        <div key={b.label} className={s.mastered}>
-          <div className={s.line}>
-            <Text>{b.label}</Text>
-            <Text>
-              {b.value} of {b.max}
-            </Text>
-          </div>
-          <ProgressBar value={b.value / b.max} thickness="large" aria-label={b.label} />
-        </div>
-      ))}
-      <dl className={s.stats}>
-        {stats.map((x) => (
-          <div key={x.label} className={s.stat}>
-            <dt>{x.label}</dt>
-            <dd>{x.value}</dd>
-          </div>
-        ))}
-      </dl>
+      {fresh ? (
+        <Text size={400} className={s.notice}>
+          Start with your first two letters, {[...levels[0]].slice(0, 2).join(' and ')}, or read about how Morse code
+          works below. Your scores will show here once you have finished some practice.
+        </Text>
+      ) : (
+        <>
+          {bars.map((b) => (
+            <div key={b.label} className={s.mastered}>
+              <div className={s.line}>
+                <Text>{b.label}</Text>
+                <Text>
+                  {b.value} of {b.max}
+                </Text>
+              </div>
+              <ProgressBar value={b.value / b.max} thickness="large" aria-label={b.label} />
+            </div>
+          ))}
+          <dl className={s.stats}>
+            {stats.map((x) => (
+              <div key={x.label} className={s.stat}>
+                <dt>{x.label}</dt>
+                <dd>{x.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
       <div className={s.local}>
         <LockClosed20Regular />
         <Text className={s.notice}>

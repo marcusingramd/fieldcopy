@@ -104,3 +104,34 @@ export function compare(target: string, typed: string): boolean[] {
   }
   return copied
 }
+
+export const SPEED_ROUND = 20
+export const MAX_SPEED = 40
+const MIN_SPEED = 5
+
+/** Short words of similar length, so speed is what makes them harder. */
+export function buildSpeedRound(progress: Progress): string[] {
+  const chars = known(progress)
+  const letters = LETTERS.filter((c) => chars.has(c))
+  const words = [...new Set(WORDS)].filter((w) => w.length >= 3 && w.length <= 5 && usable(w, chars))
+  const round = new Set<string>()
+  while (round.size < SPEED_ROUND && round.size < words.length) round.add(pick(words))
+  const list = [...round]
+  while (list.length < SPEED_ROUND) list.push(group(letters.length > 1 ? letters : [...chars]))
+  return list
+}
+
+/** A little below the best so far, or the speed already in use. */
+export const startSpeed = (best: number, current: number) => Math.max(MIN_SPEED, best ? best - 3 : current)
+
+/** Climbs quickly until the first miss, then one up for a hit and two down for a miss. */
+export function nextSpeed(speed: number, answers: boolean[]): number {
+  const step = !answers.at(-1) ? -2 : answers.every(Boolean) ? 2 : 1
+  return Math.min(MAX_SPEED, Math.max(MIN_SPEED, speed + step))
+}
+
+/** The average over the second half, once the speed has settled. */
+export function speedReached(speeds: number[]): number {
+  const settled = speeds.slice(-SPEED_ROUND / 2)
+  return Math.round(settled.reduce((sum, x) => sum + x, 0) / settled.length)
+}

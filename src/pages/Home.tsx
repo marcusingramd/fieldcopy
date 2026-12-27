@@ -1,8 +1,9 @@
 import { useEffect, type ReactNode } from 'react'
 import { Button, Link, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Play20Regular, Speaker224Regular, SpeakerMute24Regular } from '@fluentui/react-icons'
-import { Activities, FALLING, KEYING, PROSIGNS, WORDS, type Activity } from '../components/Activities'
+import { Activities, FALLING, KEYING, PROSIGNS, SPEED, WORDS, type Activity } from '../components/Activities'
 import { Code } from '../components/Code'
+import { Hero } from '../components/Hero'
 import { Profile } from '../components/Profile'
 import { LearnThumb, ReferenceThumb } from '../components/Thumbs'
 import { play, stop } from '../lib/audio'
@@ -10,24 +11,21 @@ import { MODES, type Mode } from '../lib/levels'
 import { MORSE } from '../lib/morse'
 import { useData } from '../lib/store'
 
-const ACTIVITIES: Activity[] = [
-  {
-    href: '#learn',
-    name: 'Learn',
-    text: 'Learn a few new characters in each level, then answer 20 prompts. You need 90% to unlock the next level.',
-    thumb: <LearnThumb />,
-  },
-  FALLING,
-  WORDS,
-  PROSIGNS,
-  KEYING,
-  {
-    href: '#reference',
-    name: 'Reference',
-    text: 'Look up any character, or translate between text and Morse.',
-    thumb: <ReferenceThumb />,
-  },
-]
+const LEARN: Activity = {
+  href: '#learn',
+  name: 'Learn',
+  text: 'Learn a few new characters in each level, then answer 20 prompts. You need 90% to pass.',
+  thumb: <LearnThumb />,
+}
+
+const REFERENCE: Activity = {
+  href: '#reference',
+  name: 'Reference',
+  text: 'Look up any character, or translate between text and Morse.',
+  thumb: <ReferenceThumb />,
+}
+
+const ALL = [LEARN, FALLING, WORDS, SPEED, PROSIGNS, KEYING, REFERENCE]
 
 const NARROW = '@media (max-width: 599px)'
 
@@ -41,26 +39,6 @@ const useStyles = makeStyles({
     textAlign: 'justify',
     [NARROW]: { textAlign: 'left' },
   },
-  hero: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(5, auto)',
-    justifyContent: 'space-evenly',
-    alignItems: 'end',
-    padding: '36px 16px 32px',
-    marginBottom: '40px',
-    borderRadius: tokens.borderRadiusXLarge,
-    backgroundColor: tokens.colorBrandBackground,
-    color: tokens.colorNeutralForegroundOnBrand,
-    [NARROW]: { padding: '28px 8px 24px', marginBottom: '32px' },
-  },
-  heroLetter: { display: 'grid', justifyItems: 'center', gap: '14px' },
-  heroChar: {
-    fontSize: '56px',
-    lineHeight: '56px',
-    fontWeight: tokens.fontWeightSemibold,
-    [NARROW]: { fontSize: '36px', lineHeight: '36px' },
-  },
-  heroCode: { fontSize: '16px', [NARROW]: { fontSize: '9px' } },
   pair: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' },
   panel: {
     minWidth: 0,
@@ -193,9 +171,10 @@ function Order({ mode }: { mode: Mode }) {
   )
 }
 
-export function Home() {
+export function Home({ onStart }: { onStart: () => void }) {
   const s = useStyles()
-  const { settings } = useData()
+  const { settings, progress } = useData()
+  const practiced = progress.experience === 'alphabet'
   useEffect(() => stop, [])
 
   const hear = (text: string) => play(text, { ...settings, effectiveWpm: settings.wpm })
@@ -227,18 +206,20 @@ export function Home() {
     )
   }
 
+  const activities = (
+    <section className={s.section}>
+      {heading('Activities')}
+      <Activities items={practiced ? [SPEED, WORDS, FALLING, PROSIGNS, KEYING, LEARN, REFERENCE] : ALL} />
+    </section>
+  )
+
   return (
     <>
-      <div className={s.hero} role="img" aria-label="MORSE in Morse code">
-        {[...'MORSE'].map((c) => (
-          <span key={c} className={s.heroLetter}>
-            <span className={s.heroChar}>{c}</span>
-            <Code char={c} className={s.heroCode} />
-          </span>
-        ))}
-      </div>
+      <Hero />
 
-      <Profile />
+      <Profile onStart={onStart} />
+
+      {practiced && activities}
 
       <section className={s.section}>
         {heading('What is Morse code?')}
@@ -310,10 +291,7 @@ export function Home() {
         </div>
       </section>
 
-      <section className={s.section}>
-        {heading('Activities')}
-        <Activities items={ACTIVITIES} />
-      </section>
+      {!practiced && activities}
     </>
   )
 }

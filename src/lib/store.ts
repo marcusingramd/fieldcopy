@@ -37,7 +37,12 @@ export interface Stats {
   recent: string
 }
 
+/** What the user knew before starting. */
+export type Experience = 'new' | 'alphabet'
+
 export interface Progress {
+  /** Null until they have been asked. */
+  experience: Experience | null
   mode: Mode
   chars: Record<string, Stats>
   /** Prosigns, Q-codes and abbreviations. */
@@ -45,7 +50,14 @@ export interface Progress {
   /** Best score per level, 0–1. */
   scores: Record<Mode, Record<number, number>>
   /** Best game scores. */
-  best: { falling: number; words: number; callsigns: number; keyedCharacters: number; keyedWords: number }
+  best: {
+    falling: number
+    words: number
+    callsigns: number
+    keyedCharacters: number
+    keyedWords: number
+    speed: number
+  }
 }
 
 export interface Data {
@@ -79,11 +91,12 @@ export const DEFAULT_SETTINGS: Settings = {
 }
 
 const emptyProgress = (): Progress => ({
+  experience: null,
   mode: 'simple',
   chars: {},
   codes: {},
   scores: { simple: {}, koch: {} },
-  best: { falling: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0 },
+  best: { falling: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0, speed: 0 },
 })
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -138,6 +151,9 @@ function parse(raw: unknown): Data {
   if (p.mode === 'koch') progress.mode = 'koch'
   progress.chars = parseStats(p.chars, (id) => id in MORSE)
   progress.codes = parseStats(p.codes, (id) => CODE_IDS.has(id))
+  if (p.experience === 'new' || p.experience === 'alphabet') progress.experience = p.experience
+  // Saved before the question was added.
+  else if (Object.keys(progress.chars).length || Object.keys(progress.codes).length) progress.experience = 'new'
   if (isObject(p.scores)) {
     for (const mode of ['simple', 'koch'] as const) {
       const scores = p.scores[mode]
@@ -154,6 +170,7 @@ function parse(raw: unknown): Data {
       callsigns: Math.round(clamp(p.best.callsigns, 0, 10, 0)),
       keyedCharacters: Math.round(clamp(p.best.keyedCharacters, 0, 100, 0)),
       keyedWords: Math.round(clamp(p.best.keyedWords, 0, 100, 0)),
+      speed: Math.round(clamp(p.best.speed, 0, 40, 0)),
     }
   }
   return {

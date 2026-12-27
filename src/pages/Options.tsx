@@ -29,7 +29,15 @@ import { KeyingSettings } from '../components/KeyingSettings'
 import { ValueSlider } from '../components/ValueSlider'
 import { setSilent } from '../components/SilentToggle'
 import { backup, markBackedUp, promptInstall, useDevice } from '../lib/device'
-import { importData, resetProgress, updateSettings, useData, type Settings } from '../lib/store'
+import {
+  importData,
+  resetProgress,
+  updateProgress,
+  updateSettings,
+  useData,
+  type Experience,
+  type Settings,
+} from '../lib/store'
 
 const useStyles = makeStyles({
   section: { marginBottom: '40px', display: 'grid', gap: '16px', maxWidth: '440px' },
@@ -46,7 +54,7 @@ const SLIDERS = [
 
 export function Options() {
   const s = useStyles()
-  const { settings } = useData()
+  const { settings, progress } = useData()
   const { install } = useDevice()
   const file = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<{ intent: 'success' | 'error'; text: string } | null>(null)
@@ -110,6 +118,23 @@ export function Options() {
             </Button>
           </div>
         )}
+      </section>
+
+      <section className={s.section}>
+        <Text as="h2" size={500} weight="semibold" className={s.heading}>
+          Experience
+        </Text>
+        <Field hint="Knowing the alphabet opens all levels and uses every letter in the games.">
+          <RadioGroup
+            aria-label="Experience"
+            value={progress.experience ?? ''}
+            onChange={(_, d) => updateProgress((p) => ({ ...p, experience: d.value as Experience }))}
+            style={{ marginLeft: -8 }}
+          >
+            <Radio value="new" label="New to Morse code" />
+            <Radio value="alphabet" label="I know the alphabet" />
+          </RadioGroup>
+        </Field>
       </section>
 
       <section className={s.section}>

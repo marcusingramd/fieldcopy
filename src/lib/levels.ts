@@ -1,4 +1,4 @@
-import { ALL_CHARS } from './morse'
+import { ALL_CHARS, LETTERS } from './morse'
 import type { Progress, Stats } from './store'
 
 export type Mode = 'simple' | 'koch'
@@ -55,11 +55,17 @@ export function isDone(progress: Progress, mode: Mode, level: number): boolean {
 }
 
 export function isUnlocked(progress: Progress, mode: Mode, level: number): boolean {
-  return level === 0 || isDone(progress, mode, level) || isDone(progress, mode, level - 1)
+  return (
+    progress.experience === 'alphabet' ||
+    level === 0 ||
+    isDone(progress, mode, level) ||
+    isDone(progress, mode, level - 1)
+  )
 }
 
-/** Characters met so far, or the first level's if there are none. */
+/** Characters met so far, with every letter for those who know the alphabet and at least the first level's. */
 export function knownChars(progress: Progress): string[] {
+  if (progress.experience === 'alphabet') return ALL_CHARS.filter((c) => LETTERS.includes(c) || progress.chars[c])
   const first = [...MODES[progress.mode].levels[0]]
   const seen = ALL_CHARS.filter((c) => progress.chars[c])
   return seen.length >= first.length ? seen : [...new Set([...seen, ...first])]

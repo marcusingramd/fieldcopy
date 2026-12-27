@@ -102,3 +102,13 @@ export const ProsignsThumb = () => (
     <rect x="68" y="47.5" width="12" height="5" rx="2.5" />
   </Thumb>
 )
+
+export const SpeedThumb = () => (
+  <Thumb>
+    <g fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round">
+      <path d="M26 46a22 22 0 0 1 44 0" opacity="0.4" />
+      <path d="M48 46 60 30" />
+    </g>
+    <circle cx="48" cy="46" r="4" />
+  </Thumb>
+)

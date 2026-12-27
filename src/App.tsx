@@ -21,6 +21,8 @@ import { Prosigns } from './pages/Prosigns'
 import { Learn } from './pages/Learn'
 import { Reference } from './pages/Reference'
 import { Session } from './pages/Session'
+import { Speed } from './pages/Speed'
+import { Welcome } from './pages/Welcome'
 import { WordCopy } from './pages/WordCopy'
 import { Options } from './pages/Options'
 
@@ -111,14 +113,22 @@ function useSystemDark() {
 
 function pageFromHash(): string {
   const id = location.hash.slice(1)
-  if (id === 'falling' || id === 'words' || id === 'keying' || id === 'prosigns' || PAGES.some((p) => p.id === id))
+  if (
+    id === 'falling' ||
+    id === 'words' ||
+    id === 'keying' ||
+    id === 'prosigns' ||
+    id === 'speed' ||
+    PAGES.some((p) => p.id === id)
+  )
     return id
   return 'home'
 }
 
 export function App() {
   const s = useStyles()
-  const { theme, color } = useData().settings
+  const { settings, progress } = useData()
+  const { theme, color } = settings
   const systemDark = useSystemDark()
   const dark = theme === 'dark' || (theme === 'system' && systemDark)
   const activeTheme = themeFor(color, dark)
@@ -151,6 +161,10 @@ export function App() {
           onExit={() => setLevel(null)}
           onNext={() => setLevel({ ...level, level: level.level + 1 })}
         />
+      ) : page === 'home' && !progress.experience ? (
+        <Welcome />
+      ) : page === 'speed' ? (
+        <Speed onExit={() => (location.hash = 'games')} />
       ) : page === 'falling' ? (
         <Falling onExit={() => (location.hash = 'games')} />
       ) : page === 'prosigns' ? (
@@ -179,7 +193,7 @@ export function App() {
             <SilentToggle />
           </header>
           <main className={s.main}>
-            {page === 'home' ? <Home /> : null}
+            {page === 'home' ? <Home onStart={() => setLevel({ mode: progress.mode, level: 0 })} /> : null}
             {page === 'games' ? <Games /> : null}
             {page === 'learn' ? <Learn onStart={(mode, l) => setLevel({ mode, level: l })} /> : null}
             {page === 'reference' ? <Reference /> : null}
