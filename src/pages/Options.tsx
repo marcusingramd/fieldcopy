@@ -137,6 +137,7 @@ export function Options() {
         <Text as="h2" size={500} weight="semibold" className={s.heading}>
           Progress
         </Text>
+        <Text>Stored only on this device.</Text>
         <div className={s.buttons}>
           <Button onClick={() => void backup()}>Export</Button>
           <Button onClick={() => file.current?.click()}>Import</Button>

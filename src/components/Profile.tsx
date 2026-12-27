@@ -1,0 +1,151 @@
+import { useState } from 'react'
+import { Button, Input, Link, ProgressBar, Text, makeStyles, tokens } from '@fluentui/react-components'
+import { Edit20Regular, LockClosed20Regular } from '@fluentui/react-icons'
+import { MODES, isDone, isMastered } from '../lib/levels'
+import { ALL_CHARS } from '../lib/morse'
+import { NAME_LENGTH, updateName, useData } from '../lib/store'
+import { ROUND } from '../lib/words'
+
+const useStyles = makeStyles({
+  root: {
+    marginBottom: '48px',
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: '20px',
+  },
+  top: { display: 'flex', alignItems: 'center', gap: '8px', minHeight: '32px' },
+  heading: { margin: 0, minWidth: 0, overflowWrap: 'anywhere' },
+  form: { display: 'flex', gap: '8px', flex: 1, maxWidth: '400px' },
+  input: { flex: 1, minWidth: 0 },
+  push: { marginLeft: 'auto', flexShrink: 0 },
+  mastered: { display: 'grid', gap: '8px' },
+  line: { display: 'flex', justifyContent: 'space-between' },
+  stats: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    gap: '12px',
+    margin: 0,
+    '@media (max-width: 599px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+  },
+  stat: {
+    display: 'flex',
+    flexDirection: 'column-reverse',
+    justifyContent: 'flex-end',
+    padding: '12px 16px',
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: tokens.colorNeutralBackground2,
+    '& dt': { color: tokens.colorNeutralForeground3 },
+    '& dd': {
+      margin: 0,
+      fontSize: tokens.fontSizeHero700,
+      lineHeight: tokens.lineHeightHero700,
+      fontWeight: tokens.fontWeightSemibold,
+      fontVariantNumeric: 'tabular-nums',
+    },
+  },
+  muted: { color: tokens.colorNeutralForeground3 },
+  notice: { textAlign: 'justify', hyphens: 'auto' },
+  local: { display: 'flex', gap: '8px', '& svg': { flexShrink: 0 } },
+})
+
+/** Name, progress and best scores. */
+export function Profile() {
+  const s = useStyles()
+  const { name, progress } = useData()
+  const [draft, setDraft] = useState<string | null>(null)
+  const { mode, best } = progress
+  const { levels } = MODES[mode]
+  const mastered = ALL_CHARS.filter((c) => isMastered(progress, c)).length
+  const done = levels.filter((_, i) => isDone(progress, mode, i)).length
+  const started = Object.keys(progress.chars).length > 0
+
+  const stats = [
+    { label: 'Levels complete', value: `${done}/${levels.length}` },
+    { label: 'Falling signals', value: best.falling || '–' },
+    { label: 'Word copy', value: best.words ? `${best.words}/${ROUND}` : '–' },
+    { label: 'Callsigns', value: best.callsigns ? `${best.callsigns}/${ROUND}` : '–' },
+  ]
+
+  return (
+    <section className={s.root}>
+      <div className={s.top}>
+        {draft === null ? (
+          <>
+            <Text as="h2" size={500} weight="semibold" className={s.heading}>
+              {name || 'Progress'}
+            </Text>
+            {name ? (
+              <Button
+                appearance="subtle"
+                icon={<Edit20Regular />}
+                aria-label="Change name"
+                onClick={() => setDraft(name)}
+              />
+            ) : (
+              <Button appearance="subtle" icon={<Edit20Regular />} onClick={() => setDraft('')}>
+                Set name
+              </Button>
+            )}
+          </>
+        ) : (
+          <form
+            className={s.form}
+            onSubmit={(e) => {
+              e.preventDefault()
+              updateName(draft)
+              setDraft(null)
+            }}
+            onKeyDown={(e) => e.key === 'Escape' && setDraft(null)}
+          >
+            <Input
+              className={s.input}
+              autoFocus
+              autoComplete="off"
+              aria-label="Your name"
+              placeholder="Your name"
+              maxLength={NAME_LENGTH}
+              value={draft}
+              onChange={(_, d) => setDraft(d.value)}
+            />
+            <Button type="submit" appearance="primary">
+              Save
+            </Button>
+          </form>
+        )}
+        {draft === null && (
+          <Button as="a" href="#learn" appearance="primary" className={s.push}>
+            {started ? 'Continue' : 'Start'}
+          </Button>
+        )}
+      </div>
+      <div className={s.mastered}>
+        <div className={s.line}>
+          <Text>Characters mastered</Text>
+          <Text>
+            {mastered} of {ALL_CHARS.length}
+          </Text>
+        </div>
+        <ProgressBar value={mastered / ALL_CHARS.length} thickness="large" aria-label="Characters mastered" />
+      </div>
+      <dl className={s.stats}>
+        {stats.map((x) => (
+          <div key={x.label} className={s.stat}>
+            <dt>{x.label}</dt>
+            <dd>{x.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className={s.local}>
+        <LockClosed20Regular />
+        <Text className={s.notice}>
+          Your name, progress and settings are stored only on this device, in this browser. They are never uploaded.
+          Clearing your browser data deletes them, so export a backup in{' '}
+          <Link inline href="#options">
+            Settings
+          </Link>
+          .
+        </Text>
+      </div>
+    </section>
+  )
+}

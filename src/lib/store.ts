@@ -25,11 +25,13 @@ export interface Progress {
 
 export interface Data {
   version: 1
+  name: string
   settings: Settings
   progress: Progress
 }
 
 const KEY = 'morse-trainer'
+export const NAME_LENGTH = 40
 
 export const DEFAULT_SETTINGS: Settings = {
   wpm: 20,
@@ -51,6 +53,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 const clamp = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback
+
+const cleanName = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, NAME_LENGTH) : '')
 
 /** Rebuilds data field by field, so a damaged or edited file cannot break the app. */
 function parse(raw: unknown): Data {
@@ -88,6 +92,7 @@ function parse(raw: unknown): Data {
   }
   return {
     version: 1,
+    name: cleanName(raw.name),
     settings: {
       wpm: clamp(s.wpm, 10, 40, DEFAULT_SETTINGS.wpm),
       effectiveWpm: clamp(s.effectiveWpm, 5, 40, DEFAULT_SETTINGS.effectiveWpm),
@@ -107,7 +112,7 @@ function load(): Data {
   } catch {
     // Unreadable or blocked storage: start fresh.
   }
-  return { version: 1, settings: DEFAULT_SETTINGS, progress: emptyProgress() }
+  return { version: 1, name: '', settings: DEFAULT_SETTINGS, progress: emptyProgress() }
 }
 
 let data = load()
@@ -140,6 +145,8 @@ export function useData(): Data {
 }
 
 export const updateSettings = (patch: Partial<Settings>) => set({ ...data, settings: { ...data.settings, ...patch } })
+
+export const updateName = (name: string) => set({ ...data, name: cleanName(name) })
 
 export const updateProgress = (fn: (p: Progress) => Progress) => set({ ...data, progress: fn(data.progress) })
 

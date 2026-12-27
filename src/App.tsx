@@ -19,7 +19,7 @@ import {
 import { SilentToggle } from './components/SilentToggle'
 import { stop } from './lib/audio'
 import type { Mode } from './lib/levels'
-import { getData, useData } from './lib/store'
+import { useData } from './lib/store'
 import { Falling } from './pages/Falling'
 import { Games } from './pages/Games'
 import { Home } from './pages/Home'
@@ -108,7 +108,7 @@ function useSystemDark() {
 function pageFromHash(): string {
   const id = location.hash.slice(1)
   if (id === 'falling' || id === 'words' || PAGES.some((p) => p.id === id)) return id
-  return Object.keys(getData().progress.chars).length ? 'learn' : 'home'
+  return 'home'
 }
 
 export function App() {

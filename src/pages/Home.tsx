@@ -3,6 +3,7 @@ import { Button, Link, Text, makeStyles, mergeClasses, tokens } from '@fluentui/
 import { Play20Regular, Speaker224Regular, SpeakerMute24Regular } from '@fluentui/react-icons'
 import { Activities, FALLING, WORDS, type Activity } from '../components/Activities'
 import { Code } from '../components/Code'
+import { Profile } from '../components/Profile'
 import { LearnThumb, ReferenceThumb } from '../components/Thumbs'
 import { play, stop } from '../lib/audio'
 import { MODES, type Mode } from '../lib/levels'
@@ -234,6 +235,8 @@ export function Home() {
           </span>
         ))}
       </div>
+
+      <Profile />
 
       <section className={s.section}>
         {heading('What is Morse code?')}
