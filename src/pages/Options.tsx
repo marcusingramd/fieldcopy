@@ -30,6 +30,7 @@ import { ValueSlider } from '../components/ValueSlider'
 import { setSilent } from '../components/SilentToggle'
 import { backup, markBackedUp, promptInstall, useDevice } from '../lib/device'
 import {
+  DEFAULT_SETTINGS,
   importData,
   resetProgress,
   updateProgress,
@@ -55,6 +56,7 @@ const SLIDERS = [
 export function Options() {
   const s = useStyles()
   const { settings, progress } = useData()
+  const farnsworth = settings.effectiveWpm < settings.wpm
   const { install } = useDevice()
   const file = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<{ intent: 'success' | 'error'; text: string } | null>(null)
@@ -63,9 +65,8 @@ export function Options() {
 
   const change = (key: (typeof SLIDERS)[number]['key'], value: number) => {
     const patch: Partial<Settings> = { [key]: value }
-    // Overall speed can never exceed character speed.
-    if (key === 'wpm') patch.effectiveWpm = Math.min(settings.effectiveWpm, value)
-    if (key === 'effectiveWpm') patch.wpm = Math.max(settings.wpm, value)
+    // With Farnsworth spacing the overall speed stays below the character speed. Without it they are the same.
+    if (key === 'wpm') patch.effectiveWpm = farnsworth ? Math.min(settings.effectiveWpm, value - 1) : value
     updateSettings(patch)
   }
 
@@ -108,8 +109,29 @@ export function Options() {
             ))}
           </Select>
         </Field>
-        {SLIDERS.map(({ key, ...range }) => (
-          <ValueSlider key={key} {...range} value={settings[key]} onChange={(value) => change(key, value)} />
+        <Field hint="Plays characters at full speed with longer gaps between them.">
+          <Switch
+            label="Farnsworth spacing"
+            checked={farnsworth}
+            onChange={(_, d) =>
+              updateSettings({
+                effectiveWpm: d.checked
+                  ? Math.min(DEFAULT_SETTINGS.effectiveWpm, Math.round(settings.wpm / 2))
+                  : settings.wpm,
+              })
+            }
+            style={{ marginLeft: -8 }}
+          />
+        </Field>
+        {SLIDERS.filter(({ key }) => farnsworth || key !== 'effectiveWpm').map(({ key, ...range }) => (
+          <ValueSlider
+            key={key}
+            {...range}
+            max={key === 'effectiveWpm' ? settings.wpm - 1 : range.max}
+            label={key === 'wpm' && !farnsworth ? 'Speed' : range.label}
+            value={settings[key]}
+            onChange={(value) => change(key, value)}
+          />
         ))}
         {!settings.silent && (
           <div>

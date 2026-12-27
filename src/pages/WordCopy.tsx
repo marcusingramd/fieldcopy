@@ -7,7 +7,7 @@ import { SilentToggle } from '../components/SilentToggle'
 import { play, stop } from '../lib/audio'
 import { keepStorage } from '../lib/device'
 import { knownChars, recordAnswer } from '../lib/levels'
-import { getData, updateProgress, useData } from '../lib/store'
+import { getData, updateProgress, updateSettings, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
 import { ROUND, buildRound, canCopyCallsigns, compare, type CopyMode } from '../lib/words'
 
@@ -19,6 +19,8 @@ interface Prompt {
 const REQUEUE_AFTER = 3
 const NEXT_DELAY = 1000
 const MAX_LENGTH = 12
+const GOOD_ROUND = 9
+const GAP_STEP = 2
 
 const useStyles = makeStyles({
   root: {
@@ -91,6 +93,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
   const [typed, setTyped] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [results, setResults] = useState<{ word: string; correct: boolean }[]>([])
+  const [shortened, setShortened] = useState(false)
   const [pool, setPool] = useState<string[]>([])
 
   const prompt = prompts?.[index]
@@ -106,6 +109,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
     setTyped('')
     setSubmitted(false)
     setResults([])
+    setShortened(false)
   }
 
   const replay = useCallback(() => {
@@ -155,6 +159,9 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
   }, [correct, advance])
 
   const finished = prompts !== null && !prompt
+  // Farnsworth: once words are copied well, bring the gaps closer to normal.
+  const spaced = settings.effectiveWpm < settings.wpm
+  const closer = Math.min(settings.wpm, settings.effectiveWpm + GAP_STEP)
   useEffect(() => {
     if (!finished) return
     keepStorage()
@@ -237,6 +244,23 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
             Best {Math.max(progress.best[mode], right)}/{ROUND}
           </Text>
           {missed.length > 0 && <Text className={mergeClasses(s.body, s.muted)}>Missed: {missed.join(', ')}</Text>}
+          {shortened ? (
+            <Text className={s.muted}>Overall speed is now {settings.effectiveWpm} WPM.</Text>
+          ) : (
+            right >= GOOD_ROUND &&
+            spaced &&
+            !silent && (
+              <Button
+                appearance="outline"
+                onClick={() => {
+                  updateSettings({ effectiveWpm: closer })
+                  setShortened(true)
+                }}
+              >
+                Shorten the gaps ({settings.effectiveWpm} to {closer} WPM)
+              </Button>
+            )
+          )}
           <div className={s.slot}>
             <Button size="large" onClick={() => setPrompts(null)}>
               Change

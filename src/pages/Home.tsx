@@ -27,6 +27,11 @@ const REFERENCE: Activity = {
 
 const ALL = [LEARN, FALLING, WORDS, SPEED, PROSIGNS, KEYING, REFERENCE]
 
+// The default speeds, where the gap between letters works out at about 11 dits.
+const FARNSWORTH = { wpm: 20, effectiveWpm: 10 }
+const FARNSWORTH_GAP = 11
+const FARNSWORTH_COLUMNS = 31
+
 const NARROW = '@media (max-width: 599px)'
 
 const useStyles = makeStyles({
@@ -64,7 +69,7 @@ const useStyles = makeStyles({
     gridTemplateColumns: 'minmax(0, 1fr)',
     gap: '16px',
     justifyItems: 'start',
-    '& > :first-child': { width: '100%' },
+    '& > [role="img"]': { width: '100%' },
   },
   order: { display: 'flex', justifyContent: 'space-between', width: '100%', maxWidth: '260px' },
   orderChar: { display: 'grid', justifyItems: 'center', alignContent: 'space-between', gap: '10px' },
@@ -91,7 +96,21 @@ function Wave({ units }: { units: number }) {
 }
 
 /** A word drawn to scale, one grid column per dit. */
-function Timing({ word, lengths, trailing }: { word: string; lengths?: boolean; trailing?: boolean }) {
+function Timing({
+  word,
+  lengths,
+  trailing,
+  between = 3,
+  columns,
+}: {
+  word: string
+  lengths?: boolean
+  trailing?: boolean
+  /** Gap between letters. */
+  between?: number
+  /** Total width, to draw two words to the same scale. */
+  columns?: number
+}) {
   const s = useStyles()
   const cells: ReactNode[] = []
   let column = 1
@@ -110,7 +129,7 @@ function Timing({ word, lengths, trailing }: { word: string; lengths?: boolean; 
     column += units
   }
   ;[...word].forEach((char, i) => {
-    if (i > 0) gap(3)
+    if (i > 0) gap(between)
     const first = column
     ;[...MORSE[char]].forEach((symbol, j) => {
       if (j > 0) gap(1)
@@ -142,7 +161,7 @@ function Timing({ word, lengths, trailing }: { word: string; lengths?: boolean; 
   return (
     <div
       className={s.timing}
-      style={{ gridTemplateColumns: `repeat(${column - 1}, minmax(0, 1fr))` }}
+      style={{ gridTemplateColumns: `repeat(${columns ?? column - 1}, minmax(0, 1fr))` }}
       role="img"
       aria-label={`${word} in Morse code, drawn to scale`}
     >
@@ -177,15 +196,16 @@ export function Home({ onStart }: { onStart: () => void }) {
   const practiced = progress.experience === 'alphabet'
   useEffect(() => stop, [])
 
-  const hear = (text: string) => play(text, { ...settings, effectiveWpm: settings.wpm })
+  const hear = (text: string, timing = { wpm: settings.wpm, effectiveWpm: settings.wpm }) =>
+    play(text, { ...settings, ...timing })
   const heading = (text: string) => (
     <Text as="h2" size={500} weight="semibold" className={s.heading}>
       {text}
     </Text>
   )
-  const playButton = (text: string) =>
+  const playButton = (text: string, timing?: typeof FARNSWORTH) =>
     !settings.silent && (
-      <Button icon={<Play20Regular />} onClick={() => hear(text)}>
+      <Button icon={<Play20Regular />} onClick={() => hear(text, timing)}>
         Play
       </Button>
     )
@@ -257,8 +277,23 @@ export function Home({ onStart }: { onStart: () => void }) {
       <section className={s.section}>
         {heading('How to learn it')}
         <p className={s.text}>
-          Try to learn the sound of each character instead of counting dits and dahs. Characters are played at 20 WPM
-          from the start to help with this. You can change the speed in{' '}
+          Try to learn the sound of each character instead of counting dits and dahs. The app uses the Farnsworth method
+          to help with this. Each character is played at full speed, but the gaps between characters are longer, so you
+          have time to think.
+        </p>
+        <div className={s.diagram}>
+          <Text weight="semibold">Normal spacing</Text>
+          <Timing word="TEA" columns={FARNSWORTH_COLUMNS} />
+          {playButton('TEA TEA', { wpm: 20, effectiveWpm: 20 })}
+        </div>
+        <div className={s.diagram}>
+          <Text weight="semibold">Farnsworth spacing</Text>
+          <Timing word="TEA" between={FARNSWORTH_GAP} columns={FARNSWORTH_COLUMNS} />
+          {playButton('TEA TEA', FARNSWORTH)}
+        </div>
+        <p className={s.text}>
+          As you improve, shorten the gaps until the spacing is normal. Word copy offers to do this after a good round,
+          and Speed does it as you play. You can also set the character speed and overall speed in{' '}
           <Link inline href="#options">
             Settings
           </Link>
