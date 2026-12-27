@@ -63,7 +63,10 @@ const isStandalone =
   window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 const isFramed = window.self !== window.top
 
-const answers = () => Object.values(getData().progress.chars).reduce((sum, c) => sum + c.seen, 0)
+function answers() {
+  const { chars, codes } = getData().progress
+  return [...Object.values(chars), ...Object.values(codes)].reduce((sum, c) => sum + c.seen, 0)
+}
 
 export function useDevice() {
   const { device, installEvent } = useSyncExternalStore(

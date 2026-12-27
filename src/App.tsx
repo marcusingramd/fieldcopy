@@ -17,6 +17,7 @@ import { Falling } from './pages/Falling'
 import { Games } from './pages/Games'
 import { Home } from './pages/Home'
 import { Keying } from './pages/Keying'
+import { Prosigns } from './pages/Prosigns'
 import { Learn } from './pages/Learn'
 import { Reference } from './pages/Reference'
 import { Session } from './pages/Session'
@@ -110,7 +111,8 @@ function useSystemDark() {
 
 function pageFromHash(): string {
   const id = location.hash.slice(1)
-  if (id === 'falling' || id === 'words' || id === 'keying' || PAGES.some((p) => p.id === id)) return id
+  if (id === 'falling' || id === 'words' || id === 'keying' || id === 'prosigns' || PAGES.some((p) => p.id === id))
+    return id
   return 'home'
 }
 
@@ -151,6 +153,8 @@ export function App() {
         />
       ) : page === 'falling' ? (
         <Falling onExit={() => (location.hash = 'games')} />
+      ) : page === 'prosigns' ? (
+        <Prosigns onExit={() => (location.hash = 'games')} />
       ) : page === 'keying' ? (
         <Keying onExit={() => (location.hash = 'games')} />
       ) : page === 'words' ? (

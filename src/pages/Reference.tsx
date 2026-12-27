@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Button, Field, Text, Textarea, makeStyles, tokens } from '@fluentui/react-components'
 import { Play20Regular, Stop20Regular } from '@fluentui/react-icons'
 import { Code } from '../components/Code'
+import { CodeText, Signal } from '../components/CodeText'
+import { CODE_GROUPS } from '../lib/codes'
 import { play, stop } from '../lib/audio'
 import { DIGITS, LETTERS, PUNCTUATION, decode, encode } from '../lib/morse'
 import { useData } from '../lib/store'
@@ -13,6 +15,17 @@ const useStyles = makeStyles({
   tile: { minWidth: 0, paddingInline: '8px', height: '64px', display: 'flex', flexDirection: 'column', gap: '8px' },
   // The longest signals are 9.5em wide.
   code: { fontSize: '9px', color: tokens.colorNeutralForeground2 },
+  codes: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: '8px' },
+  item: {
+    minWidth: 0,
+    minHeight: '64px',
+    padding: '8px 16px',
+    justifyContent: 'flex-start',
+    gap: '16px',
+    textAlign: 'left',
+  },
+  id: { width: '52px', flexShrink: 0 },
+  detail: { minWidth: 0, display: 'grid', gap: '8px' },
   translator: { display: 'grid', gap: '12px' },
 })
 
@@ -96,6 +109,33 @@ export function Reference() {
                   {c}
                 </Text>
                 <Code char={c} className={s.code} />
+              </Button>
+            ))}
+          </div>
+        </section>
+      ))}
+      {Object.values(CODE_GROUPS).map((g) => (
+        <section key={g.name} className={s.section}>
+          <Text as="h2" size={500} weight="semibold" className={s.heading}>
+            {g.name}
+          </Text>
+          <div className={s.codes}>
+            {g.items.map((c) => (
+              <Button
+                key={c.id}
+                className={s.item}
+                onClick={() => {
+                  setPlaying(false)
+                  play(c.id, settings)
+                }}
+              >
+                <Text size={500} weight="semibold" className={s.id}>
+                  <CodeText id={c.id} />
+                </Text>
+                <span className={s.detail}>
+                  <Text>{c.meaning}</Text>
+                  <Signal text={c.id} className={s.code} />
+                </span>
               </Button>
             ))}
           </div>

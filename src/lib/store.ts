@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { AudioSettings } from './audio'
 import type { Mode } from './levels'
+import { CODE_IDS } from './codes'
 import { MORSE } from './morse'
 import { COLORS, type Color } from './themes'
 import { TONES, type ToneType } from './tone'
@@ -29,7 +30,7 @@ export interface Settings extends AudioSettings {
   color: Color
 }
 
-export interface CharStats {
+export interface Stats {
   seen: number
   correct: number
   /** Latest answers, oldest first: 1 correct, 0 wrong. */
@@ -38,7 +39,9 @@ export interface CharStats {
 
 export interface Progress {
   mode: Mode
-  chars: Record<string, CharStats>
+  chars: Record<string, Stats>
+  /** Prosigns, Q-codes and abbreviations. */
+  codes: Record<string, Stats>
   /** Best score per level, 0–1. */
   scores: Record<Mode, Record<number, number>>
   /** Best game scores. */
@@ -78,6 +81,7 @@ export const DEFAULT_SETTINGS: Settings = {
 const emptyProgress = (): Progress => ({
   mode: 'simple',
   chars: {},
+  codes: {},
   scores: { simple: {}, koch: {} },
   best: { falling: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0 },
 })
@@ -110,6 +114,21 @@ function parseKeying(raw: unknown): KeyingSettings {
   }
 }
 
+function parseStats(raw: unknown, valid: (id: string) => boolean): Record<string, Stats> {
+  const result: Record<string, Stats> = {}
+  if (!isObject(raw)) return result
+  for (const [id, stats] of Object.entries(raw)) {
+    if (!valid(id) || !isObject(stats)) continue
+    const seen = Math.round(clamp(stats.seen, 0, 1e9, 0))
+    result[id] = {
+      seen,
+      correct: Math.round(clamp(stats.correct, 0, seen, 0)),
+      recent: typeof stats.recent === 'string' ? stats.recent.replace(/[^01]/g, '').slice(-10) : '',
+    }
+  }
+  return result
+}
+
 /** Rebuilds data field by field, so a damaged or edited file cannot break the app. */
 function parse(raw: unknown): Data {
   if (!isObject(raw) || raw.version !== 1 || !isObject(raw.progress)) throw new Error('Not a Morse Trainer backup')
@@ -117,17 +136,8 @@ function parse(raw: unknown): Data {
   const p = raw.progress
   const progress = emptyProgress()
   if (p.mode === 'koch') progress.mode = 'koch'
-  if (isObject(p.chars)) {
-    for (const [char, stats] of Object.entries(p.chars)) {
-      if (!(char in MORSE) || !isObject(stats)) continue
-      const seen = Math.round(clamp(stats.seen, 0, 1e9, 0))
-      progress.chars[char] = {
-        seen,
-        correct: Math.round(clamp(stats.correct, 0, seen, 0)),
-        recent: typeof stats.recent === 'string' ? stats.recent.replace(/[^01]/g, '').slice(-10) : '',
-      }
-    }
-  }
+  progress.chars = parseStats(p.chars, (id) => id in MORSE)
+  progress.codes = parseStats(p.codes, (id) => CODE_IDS.has(id))
   if (isObject(p.scores)) {
     for (const mode of ['simple', 'koch'] as const) {
       const scores = p.scores[mode]

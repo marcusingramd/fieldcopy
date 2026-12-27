@@ -49,6 +49,13 @@ export const ALL_CHARS = [...LETTERS, ...DIGITS, ...PUNCTUATION]
 
 const FROM_MORSE = new Map(ALL_CHARS.map((c) => [MORSE[c], c]))
 
+/** The signals in a word. `<AR>` is one signal, with its letters run together. */
+export function signals(word: string): string[] {
+  const joined = word.match(/^<(.+)>$/)
+  if (joined) return [[...joined[1]].map((c) => MORSE[c]).join('')]
+  return [...word].map((c) => MORSE[c]).filter(Boolean)
+}
+
 export const decodeChar = (code: string): string | undefined => FROM_MORSE.get(code)
 
 export function encode(text: string): string {

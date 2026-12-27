@@ -1,5 +1,5 @@
 import { ALL_CHARS } from './morse'
-import type { Progress } from './store'
+import type { Progress, Stats } from './store'
 
 export type Mode = 'simple' | 'koch'
 
@@ -26,24 +26,26 @@ export function isMastered(progress: Progress, char: string): boolean {
   return [...recent].filter((r) => r === '1').length / recent.length >= PASS
 }
 
-/**
- * Records an answer. Silent answers only mark the character as met, because mastery means knowing it by ear.
- */
-export function recordAnswer(progress: Progress, char: string, correct: boolean, silent: boolean): Progress {
-  const prev = progress.chars[char] ?? { seen: 0, correct: 0, recent: '' }
-  if (silent) return { ...progress, chars: { ...progress.chars, [char]: prev } }
+/** Silent answers only mark an item as met, because mastery means knowing it by ear. */
+function record(prev: Stats | undefined, correct: boolean, silent: boolean): Stats {
+  const stats = prev ?? { seen: 0, correct: 0, recent: '' }
+  if (silent) return stats
   return {
-    ...progress,
-    chars: {
-      ...progress.chars,
-      [char]: {
-        seen: prev.seen + 1,
-        correct: prev.correct + (correct ? 1 : 0),
-        recent: (prev.recent + (correct ? '1' : '0')).slice(-RECENT),
-      },
-    },
+    seen: stats.seen + 1,
+    correct: stats.correct + (correct ? 1 : 0),
+    recent: (stats.recent + (correct ? '1' : '0')).slice(-RECENT),
   }
 }
+
+export const recordAnswer = (progress: Progress, char: string, correct: boolean, silent: boolean): Progress => ({
+  ...progress,
+  chars: { ...progress.chars, [char]: record(progress.chars[char], correct, silent) },
+})
+
+export const recordCode = (progress: Progress, id: string, correct: boolean, silent: boolean): Progress => ({
+  ...progress,
+  codes: { ...progress.codes, [id]: record(progress.codes[id], correct, silent) },
+})
 
 /** A level is done once passed, or once its characters are mastered through the other mode. */
 export function isDone(progress: Progress, mode: Mode, level: number): boolean {

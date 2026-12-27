@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Input, Link, ProgressBar, Text, makeStyles, tokens } from '@fluentui/react-components'
 import { Edit20Regular, LockClosed20Regular } from '@fluentui/react-icons'
+import { ALL_CODES, isLearned } from '../lib/codes'
 import { MODES, isDone, isMastered } from '../lib/levels'
 import { ALL_CHARS } from '../lib/morse'
 import { NAME_LENGTH, updateName, useData } from '../lib/store'
@@ -59,6 +60,14 @@ export function Profile() {
   const done = levels.filter((_, i) => isDone(progress, mode, i)).length
   const started = Object.keys(progress.chars).length > 0
 
+  const bars = [
+    { label: 'Characters mastered', value: mastered, max: ALL_CHARS.length },
+    {
+      label: 'Prosigns, Q-codes and abbreviations learned',
+      value: ALL_CODES.filter((c) => isLearned(progress, c.id)).length,
+      max: ALL_CODES.length,
+    },
+  ]
   const stats = [
     { label: 'Levels complete', value: `${done}/${levels.length}` },
     { label: 'Falling signals', value: best.falling || '–' },
@@ -120,15 +129,17 @@ export function Profile() {
           </Button>
         )}
       </div>
-      <div className={s.mastered}>
-        <div className={s.line}>
-          <Text>Characters mastered</Text>
-          <Text>
-            {mastered} of {ALL_CHARS.length}
-          </Text>
+      {bars.map((b) => (
+        <div key={b.label} className={s.mastered}>
+          <div className={s.line}>
+            <Text>{b.label}</Text>
+            <Text>
+              {b.value} of {b.max}
+            </Text>
+          </div>
+          <ProgressBar value={b.value / b.max} thickness="large" aria-label={b.label} />
         </div>
-        <ProgressBar value={mastered / ALL_CHARS.length} thickness="large" aria-label="Characters mastered" />
-      </div>
+      ))}
       <dl className={s.stats}>
         {stats.map((x) => (
           <div key={x.label} className={s.stat}>

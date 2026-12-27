@@ -1,4 +1,4 @@
-import { MORSE } from './morse'
+import { MORSE, signals } from './morse'
 import { Tone, type ToneType } from './tone'
 
 export interface AudioSettings {
@@ -91,9 +91,7 @@ export function play(text: string, settings: AudioSettings, onEnd?: () => void) 
   let t = ac.currentTime + LEAD_IN
   let end = t
   for (const word of text.toUpperCase().trim().split(/\s+/)) {
-    for (const char of word) {
-      const code = MORSE[char]
-      if (!code) continue
+    for (const code of signals(word)) {
       for (const symbol of code) {
         const length = symbol === '-' ? 3 * dit : dit
         tone.on(t)
