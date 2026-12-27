@@ -38,7 +38,6 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase400,
     lineHeight: tokens.lineHeightBase500,
     textAlign: 'justify',
-    hyphens: 'auto',
   },
   hero: {
     display: 'grid',
