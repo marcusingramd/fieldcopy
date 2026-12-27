@@ -4,6 +4,11 @@
   box-sizing: border-box;
 }
 
+/* Keeps the page still when the scrollbar comes and goes. */
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   margin: 0;

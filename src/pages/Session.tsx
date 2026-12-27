@@ -6,11 +6,22 @@ import { Keypad } from '../components/Keypad'
 import { SilentToggle } from '../components/SilentToggle'
 import { play, stop } from '../lib/audio'
 import { keepStorage } from '../lib/device'
-import { MODES, PASS, PROMPTS, buildPrompts, isDone, isMastered, poolFor, recordAnswer, type Mode } from '../lib/levels'
+import {
+  MODES,
+  PASS,
+  PROMPTS,
+  buildPrompts,
+  isDone,
+  isMastered,
+  pickReview,
+  poolFor,
+  recordAnswer,
+  type Mode,
+} from '../lib/levels'
 import { getData, updateProgress, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
 
-type Step = { kind: 'teach'; char: string } | { kind: 'prompt'; char: string; scored: boolean }
+type Step = { kind: 'teach'; char: string } | { kind: 'prompt'; char: string }
 
 const REQUEUE_AFTER = 3
 const NEXT_DELAY = 700
@@ -67,7 +78,7 @@ function buildSteps(mode: Mode, level: number): Step[] {
     : [...MODES[mode].levels[level]].filter((c) => !isMastered(progress, c))
   return [
     ...teach.map((char): Step => ({ kind: 'teach', char })),
-    ...buildPrompts(progress, mode, level).map((char): Step => ({ kind: 'prompt', char, scored: true })),
+    ...buildPrompts(progress, mode, level).map((char): Step => ({ kind: 'prompt', char })),
   ]
 }
 
@@ -77,12 +88,14 @@ export function Session({ mode, level, onExit, onNext }: Props) {
   const [steps, setSteps] = useState(() => buildSteps(mode, level))
   const [index, setIndex] = useState(0)
   const [answer, setAnswer] = useState<string | null>(null)
+  // Forward one for each right answer, back one for each wrong. The level ends at PROMPTS.
+  const [position, setPosition] = useState(0)
   const [results, setResults] = useState<{ char: string; correct: boolean }[]>([])
 
   const step = steps[index] as Step | undefined
   const pool = poolFor(mode, level)
   const correct = answer !== null && answer === step?.char
-  const score = results.filter((r) => r.correct).length / PROMPTS
+  const score = results.length ? results.filter((r) => r.correct).length / results.length : 0
 
   const replay = useCallback(() => {
     if (step) play(step.char, getData().settings)
@@ -98,23 +111,26 @@ export function Session({ mode, level, onExit, onNext }: Props) {
     const ok = char === step.char
     setAnswer(char)
     updateProgress((p) => recordAnswer(p, step.char, ok))
-    if (ok) stop()
-    else {
-      replay()
-      const upcoming = steps.slice(index + 1)
-      const queued = upcoming.some((u) => u.kind === 'prompt' && !u.scored && u.char === step.char)
-      if (!queued) {
-        const at = Math.min(index + 1 + REQUEUE_AFTER, steps.length)
-        setSteps(steps.toSpliced(at, 0, { kind: 'prompt', char: step.char, scored: false }))
-      }
+    setResults([...results, { char: step.char, correct: ok }])
+    if (ok) {
+      stop()
+      setPosition(position + 1)
+      return
     }
-    if (step.scored) setResults([...results, { char: step.char, correct: ok }])
+    replay()
+    setPosition(Math.max(0, position - 1))
+    // The missed character returns shortly. Losing a position adds one more prompt at the end.
+    const at = Math.min(index + 1 + REQUEUE_AFTER, steps.length)
+    const next = steps.toSpliced(at, 0, { kind: 'prompt', char: step.char })
+    if (position > 0) next.push({ kind: 'prompt', char: pickReview(getData().progress, pool) })
+    setSteps(next)
   }
 
   const restart = () => {
     setSteps(buildSteps(mode, level))
     setIndex(0)
     setAnswer(null)
+    setPosition(0)
     setResults([])
   }
 
@@ -194,9 +210,14 @@ export function Session({ mode, level, onExit, onNext }: Props) {
     <div className={s.root}>
       <div className={s.bar}>
         {exit}
-        <ProgressBar value={results.length / PROMPTS} thickness="large" aria-label="Progress" />
+        <ProgressBar
+          value={position / PROMPTS}
+          color={answer !== null && !correct ? 'error' : 'brand'}
+          thickness="large"
+          aria-label="Progress"
+        />
         <Text className={mergeClasses(s.count, s.muted)}>
-          {results.length}/{PROMPTS}
+          {position}/{PROMPTS}
         </Text>
         <SilentToggle />
       </div>
