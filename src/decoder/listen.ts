@@ -5,7 +5,29 @@ import { RATE } from './signal'
 import type { FromWorker, ToWorker } from './worker'
 
 export type Status = 'idle' | 'loading' | 'listening'
-export type Problem = 'denied' | 'missing' | 'unsupported' | 'load'
+export type Problem = 'denied' | 'missing' | 'unsupported' | 'load' | 'noSound'
+
+/** Phones cannot share sound between apps or tabs. */
+export const canShare = !!navigator.mediaDevices?.getDisplayMedia && !/Android|iPhone|iPad/.test(navigator.userAgent)
+
+// Browsers clean up speech by default, which removes steady tones.
+const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+
+function capture({ source, input }: DecoderSettings): Promise<MediaStream> {
+  if (source === 'microphone' || !canShare) {
+    return navigator.mediaDevices.getUserMedia({
+      audio: { ...RAW, channelCount: 1, ...(input && { deviceId: input }) },
+    })
+  }
+  // Sharing sound without a picture is not possible, so the picture is kept tiny and never used.
+  const options = {
+    video: { width: 16, height: 16, frameRate: 1 },
+    audio: { ...RAW, suppressLocalAudioPlayback: false },
+    systemAudio: 'include',
+    selfBrowserSurface: 'exclude',
+  }
+  return navigator.mediaDevices.getDisplayMedia(options)
+}
 
 const MAX_TEXT = 5000
 
@@ -64,6 +86,14 @@ export function useDecoder(settings: DecoderSettings) {
 
   useEffect(() => stop, [stop])
 
+  const [inputs, setInputs] = useState<MediaDeviceInfo[]>([])
+  // Names are only available once the microphone has been allowed.
+  const listInputs = useCallback(async () => {
+    const devices = (await navigator.mediaDevices?.enumerateDevices()) ?? []
+    setInputs(devices.filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.label))
+  }, [])
+  useEffect(() => void listInputs(), [listInputs])
+
   const latest = useRef(settings)
   useEffect(() => {
     latest.current = settings
@@ -84,6 +114,7 @@ export function useDecoder(settings: DecoderSettings) {
       setProblem(p)
     }
     setStatus('loading')
+    const shared = latest.current.source === 'shared' && canShare
     const ready = new Promise<void>((resolve) => {
       s.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
         if (!active()) return
@@ -98,17 +129,17 @@ export function useDecoder(settings: DecoderSettings) {
       s.worker.onerror = () => fail('load')
     })
     try {
-      setCapturing(true)
+      setCapturing(!shared)
       // Made during the click, or iOS leaves it suspended.
       const context = (s.context = new AudioContext())
       void context.resume()
-      // Browsers clean up speech by default, which removes steady tones.
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
-      })
+      const stream = await capture(latest.current)
       if (!active()) return stream.getTracks().forEach((t) => t.stop())
       s.stream = stream
-      stream.getAudioTracks()[0].onended = () => active() && stop()
+      const [track] = stream.getAudioTracks()
+      if (!track) return fail('noSound')
+      track.onended = () => active() && stop()
+      void listInputs()
       await context.audioWorklet.addModule('./capture.js')
       if (!active()) return
       const source = context.createMediaStreamSource(stream)
@@ -119,10 +150,10 @@ export function useDecoder(settings: DecoderSettings) {
       const low = context.createBiquadFilter()
       const lower = context.createBiquadFilter()
       low.frequency.value = lower.frequency.value = 2200
-      const capture = new AudioWorkletNode(context, 'capture', { numberOfOutputs: 0 })
-      source.connect(low).connect(lower).connect(capture)
+      const tap = new AudioWorkletNode(context, 'capture', { numberOfOutputs: 0 })
+      source.connect(low).connect(lower).connect(tap)
       const resample = resampler(context.sampleRate)
-      capture.port.onmessage = ({ data }: MessageEvent<Float32Array>) =>
+      tap.port.onmessage = ({ data }: MessageEvent<Float32Array>) =>
         active() && s.worker.postMessage({ type: 'audio', samples: resample(data) } satisfies ToWorker)
       setAnalyser(view)
       // Sound heard while the model loads is kept and decoded once it is ready.
@@ -130,9 +161,11 @@ export function useDecoder(settings: DecoderSettings) {
       if (active()) setStatus('listening')
     } catch (e) {
       const name = e instanceof DOMException ? e.name : ''
+      // Closing the browser's sharing window is a change of mind, not a problem.
+      if (shared && name === 'NotAllowedError') return active() && stop()
       fail(name === 'NotAllowedError' ? 'denied' : name === 'NotFoundError' ? 'missing' : 'unsupported')
     }
-  }, [stop])
+  }, [stop, listInputs])
 
   const clear = () => {
     setText('')
@@ -140,5 +173,5 @@ export function useDecoder(settings: DecoderSettings) {
     session.current?.worker.postMessage({ type: 'reset' } satisfies ToWorker)
   }
 
-  return { status, problem, text, pending, hz, analyser, start, stop, clear }
+  return { inputs, status, problem, text, pending, hz, analyser, start, stop, clear }
 }

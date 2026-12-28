@@ -25,6 +25,9 @@ export interface KeyingSettings {
 }
 
 export interface DecoderSettings {
+  source: 'microphone' | 'shared'
+  /** Audio input id, or empty for the default. */
+  input: string
   /** 1–10 */
   sensitivity: number
   noise: 'off' | 'light' | 'strong'
@@ -95,7 +98,7 @@ export const DEFAULT_SETTINGS: Settings = {
     wpm: 12,
     dahLength: 2.5,
   },
-  decoder: { sensitivity: 5, noise: 'off', hz: null },
+  decoder: { source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null },
   theme: 'system',
   color: 'blue',
 }
@@ -141,6 +144,8 @@ function parseDecoder(raw: unknown): DecoderSettings {
   const base = DEFAULT_SETTINGS.decoder
   if (!isObject(raw)) return base
   return {
+    source: raw.source === 'shared' ? 'shared' : 'microphone',
+    input: typeof raw.input === 'string' ? raw.input.slice(0, 200) : '',
     sensitivity: Math.round(clamp(raw.sensitivity, 1, 10, base.sensitivity)),
     noise: raw.noise === 'light' || raw.noise === 'strong' ? raw.noise : 'off',
     hz: typeof raw.hz === 'number' ? clamp(raw.hz, 300, 1500, 600) : null,

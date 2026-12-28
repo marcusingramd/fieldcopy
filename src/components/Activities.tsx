@@ -35,7 +35,7 @@ export const SPEED: Activity = {
 export const DECODER: Activity = {
   href: '#decoder',
   name: 'Decoder',
-  text: 'Use your microphone to listen to Morse code and turn it into text.',
+  text: 'Listen to Morse code from your microphone or another browser tab and turn it into text.',
   thumb: <DecoderThumb />,
 }
 

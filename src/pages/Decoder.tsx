@@ -7,22 +7,27 @@ import {
   MessageBarBody,
   Radio,
   RadioGroup,
+  Select,
+  Tab,
+  TabList,
   Text,
   makeStyles,
   tokens,
 } from '@fluentui/react-components'
-import { Dismiss24Regular, Mic20Regular, Stop20Regular } from '@fluentui/react-icons'
+import { Dismiss24Regular, Mic20Regular, Stop20Regular, TabDesktop20Regular } from '@fluentui/react-icons'
 import { Waterfall } from '../components/Waterfall'
 import { ValueSlider } from '../components/ValueSlider'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 import { DEFAULT_SETTINGS, updateSettings, useData, type DecoderSettings } from '../lib/store'
-import { useDecoder, type Problem } from '../decoder/listen'
+import { canShare, useDecoder, type Problem } from '../decoder/listen'
 import { useKeydown } from '../lib/useKeydown'
 
 const PROBLEMS: Record<Problem, string> = {
   denied: "The microphone is blocked. Allow it for this site in your browser's settings.",
   missing: 'No microphone found.',
   unsupported: "The microphone couldn't be used in this browser.",
+  noSound:
+    'No sound was shared. Choose a tab and turn on the option to share its audio. This needs Chrome or Edge on a computer.',
   load: "The decoder couldn't load. Check your connection and try again.",
 }
 
@@ -60,7 +65,8 @@ const useStyles = makeStyles({
 export function Decoder({ onExit }: { onExit: () => void }) {
   const s = useStyles()
   const { decoder } = useData().settings
-  const { status, problem, text, pending, hz, analyser, start, stop, clear } = useDecoder(decoder)
+  const { inputs, status, problem, text, pending, hz, analyser, start, stop, clear } = useDecoder(decoder)
+  const shared = decoder.source === 'shared' && canShare
   const change = (patch: Partial<DecoderSettings>) => updateSettings({ decoder: { ...decoder, ...patch } })
   const output = useRef<HTMLDivElement>(null)
 
@@ -83,11 +89,52 @@ export function Decoder({ onExit }: { onExit: () => void }) {
           Decoder
         </Text>
       </div>
-      <Text>Hold your device near the sound. Text appears a few seconds after it is sent.</Text>
+      {canShare && (
+        <TabList
+          selectedValue={shared ? 'shared' : 'microphone'}
+          onTabSelect={(_, d) => {
+            stop()
+            change({ source: d.value as DecoderSettings['source'] })
+          }}
+          style={{ marginLeft: -10 }}
+        >
+          <Tab value="microphone">Microphone</Tab>
+          <Tab value="shared">Browser tab</Tab>
+        </TabList>
+      )}
+      <Text>
+        {shared
+          ? 'Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio is shared.'
+          : 'Hold your device near the sound.'}{' '}
+        Text appears a few seconds after it is sent.
+      </Text>
+      {!shared && inputs.length > 1 && (
+        <Field label="Input" style={{ maxWidth: 440 }}>
+          <Select
+            value={inputs.some((d) => d.deviceId === decoder.input) ? decoder.input : ''}
+            onChange={(_, d) => {
+              stop()
+              change({ input: d.value })
+            }}
+          >
+            <option value="">Default</option>
+            {inputs.map((d) => (
+              <option key={d.deviceId} value={d.deviceId}>
+                {d.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       <div className={s.row}>
         {status === 'idle' ? (
-          <Button size="large" appearance="primary" icon={<Mic20Regular />} onClick={() => void start()}>
-            Start listening
+          <Button
+            size="large"
+            appearance="primary"
+            icon={shared ? <TabDesktop20Regular /> : <Mic20Regular />}
+            onClick={() => void start()}
+          >
+            {shared ? 'Choose a tab' : 'Start listening'}
           </Button>
         ) : (
           <Button size="large" icon={<Stop20Regular />} onClick={stop}>
@@ -173,7 +220,9 @@ export function Decoder({ onExit }: { onExit: () => void }) {
           />
         )}
         <div>
-          <Button onClick={() => change(DEFAULT_SETTINGS.decoder)}>Reset controls</Button>
+          <Button onClick={() => change({ ...DEFAULT_SETTINGS.decoder, source: decoder.source, input: decoder.input })}>
+            Reset controls
+          </Button>
         </div>
       </div>
       <Text size={200} className={s.muted}>

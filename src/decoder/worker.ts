@@ -57,7 +57,7 @@ let waiting = ''
 let earlier: Character[] = []
 let busy = false
 let generation = 0
-let settings: DecoderSettings = { sensitivity: 5, noise: 'off', hz: null }
+let settings: DecoderSettings = { source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null }
 
 const REDUCTION = { off: 0, light: 0.6, strong: 1 }
 /** Below the middle setting, letters the model is unsure of are left out. */

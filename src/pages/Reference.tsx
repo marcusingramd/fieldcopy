@@ -88,7 +88,7 @@ export function Reference() {
               </Button>
             )}
             <Button as="a" href="#decoder" icon={<Mic20Regular />}>
-              Decode from microphone
+              Decode from sound
             </Button>
           </div>
         </div>
