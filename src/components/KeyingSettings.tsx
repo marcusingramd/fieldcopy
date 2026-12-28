@@ -21,6 +21,20 @@ function binding(e: KeyboardEvent): KeyBinding {
   return { code: e.code, label: e.code.replace(/([a-z])([A-Z0-9])/g, '$1 $2') }
 }
 
+export function KeyingSpeed() {
+  const { keying } = useData().settings
+  return (
+    <ValueSlider
+      label="Keying speed"
+      unit="WPM"
+      min={5}
+      max={30}
+      value={keying.wpm}
+      onChange={(wpm) => updateSettings({ keying: { ...keying, wpm } })}
+    />
+  )
+}
+
 /** Key type, key choice and speed. */
 export function KeyingSettings() {
   const s = useStyles()
@@ -91,14 +105,7 @@ export function KeyingSettings() {
           </Button>
         </div>
       ))}
-      <ValueSlider
-        label="Keying speed"
-        unit="WPM"
-        min={5}
-        max={30}
-        value={keying.wpm}
-        onChange={(wpm) => change({ wpm })}
-      />
+      <KeyingSpeed />
       <ValueSlider
         label="Dah length"
         unit="dits"

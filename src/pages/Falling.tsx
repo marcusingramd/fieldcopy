@@ -3,10 +3,12 @@ import { Button, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-
 import { Dismiss24Regular, Pause24Regular, Speaker220Regular } from '@fluentui/react-icons'
 import { Code } from '../components/Code'
 import { Keypad } from '../components/Keypad'
+import { SpeedSettings } from '../components/SpeedSettings'
+import { StartScreen } from '../components/StartScreen'
 import { SilentToggle } from '../components/SilentToggle'
 import { duration, play, stop } from '../lib/audio'
 import { keepStorage } from '../lib/device'
-import { knownChars, pickReview, recordAnswer } from '../lib/levels'
+import { knownChars, masteredCount, pickReview, recordAnswer } from '../lib/levels'
 import { getData, updateProgress, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
 
@@ -92,8 +94,7 @@ const useStyles = makeStyles({
     gap: '16px',
     paddingBottom: '56px',
   },
-  body: { maxWidth: '400px', textAlign: 'center' },
-  chars: { letterSpacing: '0.25em', overflowWrap: 'anywhere', maxWidth: '400px', textAlign: 'center' },
+  buttons: { display: 'flex', gap: '8px' },
   big: { fontSize: '96px', lineHeight: '112px', fontWeight: tokens.fontWeightSemibold },
   muted: { color: tokens.colorNeutralForeground3 },
 })
@@ -277,20 +278,22 @@ export function Falling({ onExit }: { onExit: () => void }) {
       </div>
 
       {phase === 'ready' && (
-        <div className={s.panel}>
-          <Text as="h1" size={700} weight="semibold" style={{ margin: 0 }}>
-            Falling signals
-          </Text>
-          <Text className={s.body}>
-            Type each character before its signal reaches the bottom. You lose a life if you miss one or press the wrong
-            key. {!silent && 'Tap a signal to hear it again.'}
-          </Text>
-          <Text className={mergeClasses(s.chars, s.muted)}>{pool.join('')}</Text>
-          <Button size="large" appearance="primary" autoFocus onClick={start}>
-            Start
-          </Button>
-          {progress.best.falling > 0 && <Text className={s.muted}>Best {progress.best.falling}</Text>}
-        </div>
+        <StartScreen
+          title="Falling signals"
+          text={
+            <>
+              Type each character before its signal reaches the bottom. You lose a life if you miss one or press the
+              wrong key. {!silent && 'Tap a signal to hear it again.'}
+            </>
+          }
+          stats={[
+            { label: 'Best score', value: progress.best.falling || '–' },
+            { label: 'Characters in play', value: pool.length },
+            { label: 'Characters mastered', value: masteredCount(progress) },
+          ]}
+          settings={!silent && <SpeedSettings />}
+          onStart={start}
+        />
       )}
 
       {phase === 'paused' && (
@@ -309,9 +312,14 @@ export function Falling({ onExit }: { onExit: () => void }) {
           <Text className={s.big}>{g.score}</Text>
           <Text size={500}>Best {progress.best.falling}</Text>
           {g.missed.length > 0 && <Text className={s.muted}>Missed: {g.missed.join(' ')}</Text>}
-          <Button size="large" appearance="primary" onClick={start}>
-            Play again
-          </Button>
+          <div className={s.buttons}>
+            <Button size="large" onClick={() => setPhase('ready')}>
+              Change
+            </Button>
+            <Button size="large" appearance="primary" onClick={start}>
+              Play again
+            </Button>
+          </div>
         </div>
       )}
 

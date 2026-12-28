@@ -107,7 +107,7 @@ export function compare(target: string, typed: string): boolean[] {
 
 export const SPEED_ROUND = 20
 export const MAX_SPEED = 40
-const MIN_SPEED = 5
+export const MIN_SPEED = 5
 
 /** Short words of similar length, so speed is what makes them harder. */
 export function buildSpeedRound(progress: Progress): string[] {

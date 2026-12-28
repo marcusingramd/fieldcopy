@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Button, Input, Link, ProgressBar, Text, makeStyles, tokens } from '@fluentui/react-components'
 import { Edit20Regular, LockClosed20Regular } from '@fluentui/react-icons'
 import { ALL_CODES, isLearned } from '../lib/codes'
-import { MODES, isDone, isMastered } from '../lib/levels'
+import { MODES, isDone, masteredCount } from '../lib/levels'
 import { ALL_CHARS } from '../lib/morse'
 import { NAME_LENGTH, updateName, useData } from '../lib/store'
 import { ROUND } from '../lib/words'
+import { Stats } from './Stats'
 
 const useStyles = makeStyles({
   root: {
@@ -21,29 +22,7 @@ const useStyles = makeStyles({
   push: { marginLeft: 'auto', flexShrink: 0 },
   mastered: { display: 'grid', gap: '8px' },
   line: { display: 'flex', justifyContent: 'space-between', gap: '16px', '& > :last-child': { whiteSpace: 'nowrap' } },
-  stats: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-    gap: '12px',
-    margin: 0,
-    '@media (max-width: 599px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-  },
-  stat: {
-    display: 'flex',
-    flexDirection: 'column-reverse',
-    justifyContent: 'flex-end',
-    padding: '12px 16px',
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
-    '& dt': { color: tokens.colorNeutralForeground3 },
-    '& dd': {
-      margin: 0,
-      fontSize: tokens.fontSizeHero700,
-      lineHeight: tokens.lineHeightHero700,
-      fontWeight: tokens.fontWeightSemibold,
-      fontVariantNumeric: 'tabular-nums',
-    },
-  },
+  stats: { '@media (max-width: 599px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } },
   muted: { color: tokens.colorNeutralForeground3 },
   notice: { textAlign: 'justify', '@media (max-width: 599px)': { textAlign: 'left' } },
   local: { display: 'flex', gap: '8px', '& svg': { flexShrink: 0 } },
@@ -56,7 +35,7 @@ export function Profile({ onStart }: { onStart: () => void }) {
   const [draft, setDraft] = useState<string | null>(null)
   const { mode, best } = progress
   const { levels } = MODES[mode]
-  const mastered = ALL_CHARS.filter((c) => isMastered(progress, c)).length
+  const mastered = masteredCount(progress)
   const done = levels.filter((_, i) => isDone(progress, mode, i)).length
   const practiced = progress.experience === 'alphabet'
   const fresh = !practiced && !Object.keys(progress.chars).length && !Object.keys(progress.codes).length
@@ -155,14 +134,7 @@ export function Profile({ onStart }: { onStart: () => void }) {
               <ProgressBar value={b.value / b.max} thickness="large" aria-label={b.label} />
             </div>
           ))}
-          <dl className={s.stats}>
-            {stats.map((x) => (
-              <div key={x.label} className={s.stat}>
-                <dt>{x.label}</dt>
-                <dd>{x.value}</dd>
-              </div>
-            ))}
-          </dl>
+          <Stats items={stats} className={s.stats} />
         </>
       )}
       <div className={s.local}>

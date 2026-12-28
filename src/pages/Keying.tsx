@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Button, ProgressBar, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Dismiss24Regular } from '@fluentui/react-icons'
 import { Code } from '../components/Code'
-import { KeyingSettings } from '../components/KeyingSettings'
+import { KeyingSettings, KeyingSpeed } from '../components/KeyingSettings'
+import { StartScreen } from '../components/StartScreen'
 import { SilentToggle } from '../components/SilentToggle'
 import { wake } from '../lib/audio'
 import { keepStorage } from '../lib/device'
@@ -275,30 +276,33 @@ export function Keying({ onExit }: { onExit: () => void }) {
   }
 
   if (phase === 'ready') {
-    const best = { characters: progress.best.keyedCharacters, words: progress.best.keyedWords, free: 0 }[mode]
+    const { best } = progress
     return (
       <div className={s.root}>
         {bar}
-        <div className={s.stage}>
-          <Text as="h1" size={700} weight="semibold" style={{ margin: 0 }}>
-            Keying
-          </Text>
-          <TabList selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as Mode)}>
-            <Tab value="characters">Characters</Tab>
-            <Tab value="words">Words</Tab>
-            <Tab value="free">Free</Tab>
-          </TabList>
-          <Text className={s.body}>{TEXT[mode]}</Text>
-          <div className={s.slot}>
+        <StartScreen
+          title="Keying"
+          options={
+            <TabList selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as Mode)}>
+              <Tab value="characters">Characters</Tab>
+              <Tab value="words">Words</Tab>
+              <Tab value="free">Free</Tab>
+            </TabList>
+          }
+          text={TEXT[mode]}
+          stats={[
+            { label: 'Best characters', value: best.keyedCharacters ? `${best.keyedCharacters}%` : '–' },
+            { label: 'Best words', value: best.keyedWords ? `${best.keyedWords}%` : '–' },
+            { label: 'Characters in use', value: knownChars(progress).length },
+          ]}
+          settings={<KeyingSpeed />}
+          extra={
             <Button size="large" onClick={() => setPhase('setup')}>
               Change keys
             </Button>
-            <Button size="large" appearance="primary" onClick={start}>
-              Start
-            </Button>
-          </div>
-          <Text className={mergeClasses(s.note, s.muted)}>{best > 0 && `Best ${best}%`}</Text>
-        </div>
+          }
+          onStart={start}
+        />
       </div>
     )
   }

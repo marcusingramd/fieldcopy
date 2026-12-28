@@ -4,12 +4,23 @@ import { Backspace24Regular, Dismiss24Regular, Speaker248Regular } from '@fluent
 import { Code } from '../components/Code'
 import { Keypad } from '../components/Keypad'
 import { SilentToggle, setSilent } from '../components/SilentToggle'
+import { StartScreen } from '../components/StartScreen'
+import { ValueSlider } from '../components/ValueSlider'
 import { play, stop } from '../lib/audio'
 import { keepStorage } from '../lib/device'
-import { knownChars, recordAnswer } from '../lib/levels'
+import { knownChars, masteredCount, recordAnswer } from '../lib/levels'
 import { getData, updateProgress, updateSettings, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
-import { SPEED_ROUND, buildSpeedRound, compare, nextSpeed, speedReached, startSpeed } from '../lib/words'
+import {
+  MAX_SPEED,
+  MIN_SPEED,
+  SPEED_ROUND,
+  buildSpeedRound,
+  compare,
+  nextSpeed,
+  speedReached,
+  startSpeed,
+} from '../lib/words'
 
 const NEXT_DELAY = 900
 const MAX_LENGTH = 8
@@ -66,7 +77,6 @@ const useStyles = makeStyles({
   right: { color: tokens.colorPaletteGreenForeground1 },
   wrong: { color: tokens.colorPaletteRedForeground1 },
   muted: { color: tokens.colorNeutralForeground3 },
-  body: { maxWidth: '400px', textAlign: 'center' },
   big: { fontSize: '96px', lineHeight: '112px', fontWeight: tokens.fontWeightSemibold },
   controls: { display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '12px' },
 })
@@ -84,6 +94,10 @@ export function Speed({ onExit }: { onExit: () => void }) {
   const [typed, setTyped] = useState('')
   const [submitted, setSubmitted] = useState(false)
 
+  /** Starting speed, if changed from the suggested one. */
+  const [chosen, setChosen] = useState<number | null>(null)
+  const first = chosen ?? startSpeed(best, settings.effectiveWpm)
+
   const index = speeds.length - 1
   const speed = speeds[index]
   const finished = words !== null && speeds.length > words.length
@@ -93,10 +107,10 @@ export function Speed({ onExit }: { onExit: () => void }) {
   const reached = finished ? speedReached(speeds.slice(0, -1)) : 0
 
   const start = () => {
-    const { progress, settings } = getData()
+    const { progress } = getData()
     setPool(knownChars(progress))
     setWords(buildSpeedRound(progress))
-    setSpeeds([startSpeed(progress.best.speed, settings.effectiveWpm)])
+    setSpeeds([first])
     setAnswers([])
     setTyped('')
     setSubmitted(false)
@@ -190,26 +204,33 @@ export function Speed({ onExit }: { onExit: () => void }) {
     return (
       <div className={s.root}>
         {bar}
-        <div className={s.stage}>
-          <Text as="h1" size={700} weight="semibold" style={{ margin: 0 }}>
-            Speed
-          </Text>
-          <Text className={s.body}>
-            {silent
+        <StartScreen
+          title="Speed"
+          text={
+            silent
               ? 'Speed practice needs sound.'
-              : 'You hear each word once. Type it, then press Enter. Words get faster when you are right and slower when you miss.'}
-          </Text>
-          {silent ? (
-            <Button size="large" appearance="primary" onClick={() => setSilent(false)}>
-              Turn off silent mode
-            </Button>
-          ) : (
-            <Button size="large" appearance="primary" onClick={start}>
-              Start
-            </Button>
-          )}
-          <Text className={mergeClasses(s.note, s.muted)}>{best > 0 && `Best ${best} WPM`}</Text>
-        </div>
+              : 'You hear each word once. Type it, then press Enter. Words get faster when you are right and slower when you miss.'
+          }
+          stats={[
+            { label: 'Best WPM', value: best || '–' },
+            { label: 'WPM in other activities', value: settings.effectiveWpm },
+            { label: 'Characters mastered', value: masteredCount(progress) },
+          ]}
+          settings={
+            !silent && (
+              <ValueSlider
+                label="Starting speed"
+                unit="WPM"
+                min={MIN_SPEED}
+                max={MAX_SPEED}
+                value={first}
+                onChange={setChosen}
+              />
+            )
+          }
+          startLabel={silent ? 'Turn off silent mode' : 'Start'}
+          onStart={silent ? () => setSilent(false) : start}
+        />
       </div>
     )
   }
@@ -232,6 +253,9 @@ export function Speed({ onExit }: { onExit: () => void }) {
               onClick={() => updateSettings({ effectiveWpm: reached, wpm: Math.max(settings.wpm, reached) })}
             >
               {inUse ? `Activities now play at ${reached} WPM` : `Use ${reached} WPM in all activities`}
+            </Button>
+            <Button size="large" onClick={() => setWords(null)}>
+              Change
             </Button>
             <Button size="large" appearance="primary" onClick={start}>
               Play again

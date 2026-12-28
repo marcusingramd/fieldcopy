@@ -26,6 +26,8 @@ export function isMastered(progress: Progress, char: string): boolean {
   return [...recent].filter((r) => r === '1').length / recent.length >= PASS
 }
 
+export const masteredCount = (progress: Progress) => ALL_CHARS.filter((c) => isMastered(progress, c)).length
+
 /** Silent answers only mark an item as met, because mastery means knowing it by ear. */
 function record(prev: Stats | undefined, correct: boolean, silent: boolean): Stats {
   const stats = prev ?? { seen: 0, correct: 0, recent: '' }

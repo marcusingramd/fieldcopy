@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button, ProgressBar, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Dismiss24Regular, Speaker248Regular } from '@fluentui/react-icons'
 import { CodeText, Signal } from '../components/CodeText'
+import { SpeedSettings } from '../components/SpeedSettings'
+import { StartScreen } from '../components/StartScreen'
 import { SilentToggle } from '../components/SilentToggle'
 import { play, stop } from '../lib/audio'
 import {
@@ -185,25 +187,25 @@ export function Prosigns({ onExit }: { onExit: () => void }) {
     return (
       <div className={s.root}>
         {bar}
-        <div className={s.stage}>
-          <Text as="h1" size={700} weight="semibold" style={{ margin: 0 }}>
-            Prosigns
-          </Text>
-          <TabList selectedValue={group} onTabSelect={(_, d) => setGroup(d.value as CodeGroup)}>
-            {Object.entries(CODE_GROUPS).map(([id, g]) => (
-              <Tab key={id} value={id}>
-                {g.name}
-              </Tab>
-            ))}
-          </TabList>
-          <Text className={s.body}>{TEXT[group]}</Text>
-          <Button size="large" appearance="primary" onClick={start}>
-            Start
-          </Button>
-          <Text className={s.muted}>
-            {learned} of {items.length} learned
-          </Text>
-        </div>
+        <StartScreen
+          title="Prosigns"
+          options={
+            <TabList selectedValue={group} onTabSelect={(_, d) => setGroup(d.value as CodeGroup)}>
+              {Object.entries(CODE_GROUPS).map(([id, g]) => (
+                <Tab key={id} value={id}>
+                  {g.name}
+                </Tab>
+              ))}
+            </TabList>
+          }
+          text={TEXT[group]}
+          stats={Object.values(CODE_GROUPS).map((g) => ({
+            label: `${g.name} learned`,
+            value: `${g.items.filter((c) => isLearned(progress, c.id)).length}/${g.items.length}`,
+          }))}
+          settings={!silent && <SpeedSettings />}
+          onStart={start}
+        />
       </div>
     )
   }

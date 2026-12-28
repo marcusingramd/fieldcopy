@@ -3,10 +3,12 @@ import { Button, ProgressBar, Tab, TabList, Text, makeStyles, mergeClasses, toke
 import { Backspace24Regular, Dismiss24Regular, Speaker248Regular } from '@fluentui/react-icons'
 import { Code } from '../components/Code'
 import { Keypad } from '../components/Keypad'
+import { SpeedSettings } from '../components/SpeedSettings'
+import { StartScreen } from '../components/StartScreen'
 import { SilentToggle } from '../components/SilentToggle'
 import { play, stop } from '../lib/audio'
 import { keepStorage } from '../lib/device'
-import { knownChars, recordAnswer } from '../lib/levels'
+import { knownChars, masteredCount, recordAnswer } from '../lib/levels'
 import { getData, updateProgress, updateSettings, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
 import { ROUND, buildRound, canCopyCallsigns, compare, type CopyMode } from '../lib/words'
@@ -202,31 +204,34 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
 
   if (!prompts) {
     const callsigns = canCopyCallsigns(progress)
+    const { best } = progress
     return (
       <div className={s.root}>
         {bar}
-        <div className={s.stage}>
-          <Text as="h1" size={700} weight="semibold" style={{ margin: 0 }}>
-            Word copy
-          </Text>
-          <Text className={s.body}>
-            {silent ? 'Read' : 'Listen to'} each {mode === 'words' ? 'word' : 'callsign'}, type it, then press Enter.
-          </Text>
-          <TabList selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as CopyMode)}>
-            <Tab value="words">Words</Tab>
-            <Tab value="callsigns" disabled={!callsigns}>
-              Callsigns
-            </Tab>
-          </TabList>
-          <Button size="large" appearance="primary" onClick={start}>
-            Start
-          </Button>
-          <Text className={mergeClasses(s.note, s.muted)}>
-            {!callsigns
-              ? 'Learn a number to unlock callsigns.'
-              : progress.best[mode] > 0 && `Best ${progress.best[mode]}/${ROUND}`}
-          </Text>
-        </div>
+        <StartScreen
+          title="Word copy"
+          options={
+            <TabList selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as CopyMode)}>
+              <Tab value="words">Words</Tab>
+              <Tab value="callsigns" disabled={!callsigns}>
+                Callsigns
+              </Tab>
+            </TabList>
+          }
+          text={
+            <>
+              {silent ? 'Read' : 'Listen to'} each {mode === 'words' ? 'word' : 'callsign'}, type it, then press Enter.{' '}
+              {!callsigns && 'Learn a number to unlock callsigns.'}
+            </>
+          }
+          stats={[
+            { label: 'Best words', value: best.words ? `${best.words}/${ROUND}` : '–' },
+            { label: 'Best callsigns', value: best.callsigns ? `${best.callsigns}/${ROUND}` : '–' },
+            { label: 'Characters mastered', value: masteredCount(progress) },
+          ]}
+          settings={!silent && <SpeedSettings />}
+          onStart={start}
+        />
       </div>
     )
   }
