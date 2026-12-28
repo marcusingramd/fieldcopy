@@ -19,7 +19,8 @@ const useStyles = makeStyles({
   // Stays in reach on small screens.
   actions: {
     position: 'sticky',
-    bottom: 0,
+    // Stays above the bottom navigation when there is one.
+    bottom: 'var(--navHeight, 0px)',
     display: 'flex',
     justifyContent: 'center',
     gap: '8px',
@@ -52,7 +53,7 @@ export function StartScreen({ title, text, options, stats, settings, extra, star
   return (
     <div className={s.root}>
       <div className={s.top}>
-        <Text as="h1" size={700} weight="semibold" className={s.heading}>
+        <Text as="h1" size={700} weight="bold" className={s.heading}>
           {title}
         </Text>
         {options}

@@ -78,7 +78,8 @@ const useStyles = makeStyles({
     minHeight: '88px',
     fontSize: '32px',
     lineHeight: '44px',
-    fontWeight: tokens.fontWeightSemibold,
+    fontFamily: tokens.fontFamilyMonospace,
+    fontWeight: tokens.fontWeightMedium,
     textAlign: 'center',
     overflowWrap: 'anywhere',
   },
@@ -211,7 +212,7 @@ export function Keying({ onExit }: { onExit: () => void }) {
       <div className={s.root}>
         {bar}
         <div className={s.stage}>
-          <Text as="h1" size={700} weight="semibold" style={{ margin: 0 }}>
+          <Text as="h1" size={700} weight="bold" style={{ margin: 0 }}>
             Your key
           </Text>
           <Text className={s.body}>
@@ -243,7 +244,7 @@ export function Keying({ onExit }: { onExit: () => void }) {
         <StartScreen
           title="Keying"
           options={
-            <TabList selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as Mode)}>
+            <TabList appearance="subtle-circular" selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as Mode)}>
               <Tab value="characters">Characters</Tab>
               <Tab value="words">Words</Tab>
               <Tab value="free">Free</Tab>

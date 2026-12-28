@@ -42,7 +42,7 @@ const PAGES = [
 
 const NARROW = '@media (max-width: 599px)'
 /** Where the tabs no longer fit beside the title. */
-const BOTTOM_NAV = '@media (max-width: 719px)'
+const BOTTOM_NAV = '@media (max-width: 767px)'
 
 const useStyles = makeStyles({
   root: {
@@ -50,6 +50,7 @@ const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     backgroundColor: tokens.colorNeutralBackground1,
+    [BOTTOM_NAV]: { '--navHeight': 'calc(65px + env(safe-area-inset-bottom))' },
   },
   header: {
     display: 'flex',
@@ -67,8 +68,9 @@ const useStyles = makeStyles({
     display: 'none',
     [BOTTOM_NAV]: {
       display: 'grid',
-      gridTemplateColumns: `repeat(${PAGES.length}, 1fr)`,
+      gridTemplateColumns: `repeat(${PAGES.length}, minmax(0, 1fr))`,
       position: 'fixed',
+      zIndex: 2,
       insetInline: 0,
       bottom: 0,
       paddingBottom: 'env(safe-area-inset-bottom)',
@@ -88,8 +90,15 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground2,
     '&[aria-current]': {
       color: tokens.colorBrandForeground1,
+      '& > span': { backgroundColor: tokens.colorBrandBackground2 },
       fontWeight: tokens.fontWeightSemibold,
     },
+  },
+  bottomIcon: {
+    display: 'flex',
+    padding: '2px 14px',
+    borderRadius: tokens.borderRadiusCircular,
+    '@media (max-width: 359px)': { padding: '2px 10px' },
   },
   main: {
     flex: 1,
@@ -198,12 +207,13 @@ export function App() {
       ) : (
         <div className={s.root}>
           <header className={s.header}>
-            <Text as="h1" size={400} weight="semibold" className={s.title}>
+            <Text as="h1" size={400} weight="bold" className={s.title}>
               <img src="./icon.svg" alt="" width={24} height={24} />
-              Sidetone
+              Fieldcopy
             </Text>
             <TabList
               className={s.topNav}
+              appearance="subtle-circular"
               selectedValue={tab}
               onTabSelect={(_, d) => (location.hash = d.value as string)}
             >
@@ -244,7 +254,7 @@ export function App() {
           <nav className={s.bottomNav}>
             {PAGES.map((p) => (
               <a key={p.id} href={`#${p.id}`} className={s.bottomTab} aria-current={p.id === tab ? 'page' : undefined}>
-                {p.icon}
+                <span className={s.bottomIcon}>{p.icon}</span>
                 {p.name}
               </a>
             ))}

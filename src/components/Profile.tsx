@@ -68,7 +68,7 @@ export function Profile({ onStart }: { onStart: () => void }) {
       <div className={s.top}>
         {draft === null ? (
           <>
-            <Text as="h2" size={500} weight="semibold" className={s.heading}>
+            <Text as="h2" size={500} weight="bold" className={s.heading}>
               {name || (fresh ? 'Welcome' : 'Progress')}
             </Text>
             {name ? (

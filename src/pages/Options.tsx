@@ -79,7 +79,7 @@ export function Options() {
   return (
     <>
       <section className={s.section}>
-        <Text as="h2" size={500} weight="semibold" className={s.heading}>
+        <Text as="h2" size={500} weight="bold" className={s.heading}>
           Sound
         </Text>
         <Switch
@@ -132,7 +132,7 @@ export function Options() {
       </section>
 
       <section className={s.section}>
-        <Text as="h2" size={500} weight="semibold" className={s.heading}>
+        <Text as="h2" size={500} weight="bold" className={s.heading}>
           Experience
         </Text>
         <Field hint="Knowing the alphabet opens all levels and uses every letter in Practice.">
@@ -149,14 +149,14 @@ export function Options() {
       </section>
 
       <section className={s.section}>
-        <Text as="h2" size={500} weight="semibold" className={s.heading}>
+        <Text as="h2" size={500} weight="bold" className={s.heading}>
           Keying
         </Text>
         <KeyingSettings />
       </section>
 
       <section className={s.section}>
-        <Text as="h2" size={500} weight="semibold" className={s.heading}>
+        <Text as="h2" size={500} weight="bold" className={s.heading}>
           Theme
         </Text>
         <RadioGroup
@@ -186,7 +186,7 @@ export function Options() {
       </section>
 
       <section className={s.section}>
-        <Text as="h2" size={500} weight="semibold" className={s.heading}>
+        <Text as="h2" size={500} weight="bold" className={s.heading}>
           Progress
         </Text>
         <Text>Stored only on this device.</Text>
@@ -243,7 +243,7 @@ export function Options() {
 
       {install && (
         <section className={s.section}>
-          <Text as="h2" size={500} weight="semibold" className={s.heading}>
+          <Text as="h2" size={500} weight="bold" className={s.heading}>
             App
           </Text>
           {install === 'ios' ? (

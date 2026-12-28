@@ -29,7 +29,7 @@ export function Box({ title, children }: { title: string; children: ReactNode })
   return (
     <AccordionItem value={title} className={s.box}>
       <AccordionHeader as="h2" expandIconPosition="end">
-        <Text weight="semibold">{title}</Text>
+        <Text weight="bold">{title}</Text>
       </AccordionHeader>
       <AccordionPanel className={s.panel}>{children}</AccordionPanel>
     </AccordionItem>

@@ -197,7 +197,7 @@ export function Home({ onStart }: { onStart: () => void }) {
   const hear = (text: string, timing = { wpm: settings.wpm, effectiveWpm: settings.wpm }) =>
     play(text, { ...settings, ...timing })
   const heading = (text: string) => (
-    <Text as="h2" size={500} weight="semibold" className={s.heading}>
+    <Text as="h2" size={500} weight="bold" className={s.heading}>
       {text}
     </Text>
   )

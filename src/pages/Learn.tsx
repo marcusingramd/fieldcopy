@@ -25,7 +25,6 @@ const useStyles = makeStyles({
     gap: '8px 16px',
     marginBottom: '16px',
   },
-  tabs: { marginLeft: '-10px' },
   muted: { color: tokens.colorNeutralForeground3 },
   list: { listStyleType: 'none', margin: 0, padding: 0, borderTop: `1px solid ${tokens.colorNeutralStroke2}` },
   row: {
@@ -123,7 +122,7 @@ export function Learn({ codes, onStart }: Props) {
       <Notice />
       <div className={s.top}>
         <TabList
-          className={s.tabs}
+          appearance="subtle-circular"
           selectedValue={codes ? 'codes' : mode}
           onTabSelect={(_, d) => {
             if (d.value === 'codes') return void (location.hash = 'prosigns')
@@ -147,7 +146,7 @@ export function Learn({ codes, onStart }: Props) {
       {codes ? (
         (Object.keys(CODE_GROUPS) as CodeGroup[]).map((group) => (
           <section key={group} className={s.group}>
-            <Text as="h2" size={400} weight="semibold" className={s.heading}>
+            <Text as="h2" size={400} weight="bold" className={s.heading}>
               {CODE_GROUPS[group].name}
             </Text>
             <Text className={s.muted}>{CODES_TEXT[group]}</Text>

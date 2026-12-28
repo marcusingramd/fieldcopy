@@ -10,6 +10,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: {
+        globPatterns: ['**/*.{js,css,html,woff2}'],
         globIgnores: ['**/*.{onnx,wasm}'],
         // The decoder's model and runtime are large, so they are kept from the first time it is used.
         runtimeCaching: [
@@ -21,12 +22,12 @@ export default defineConfig({
         ],
       },
       manifest: {
-        name: 'Sidetone: Learn Morse Code',
-        short_name: 'Sidetone',
+        name: 'Fieldcopy: Learn Morse Code',
+        short_name: 'Fieldcopy',
         description: 'Learn to copy Morse code by ear.',
         display: 'standalone',
-        background_color: '#1B1D22',
-        theme_color: '#1B1D22',
+        background_color: '#14382E',
+        theme_color: '#14382E',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
