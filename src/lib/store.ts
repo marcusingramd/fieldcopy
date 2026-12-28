@@ -24,7 +24,10 @@ export interface KeyingSettings {
   dahLength: number
 }
 
+export type DecoderMode = 'fast' | 'accurate'
+
 export interface DecoderSettings {
+  mode: DecoderMode
   source: 'microphone' | 'shared'
   /** Audio input id, or empty for the default. */
   input: string
@@ -99,7 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
     wpm: 12,
     dahLength: 2.5,
   },
-  decoder: { source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null },
+  decoder: { mode: 'fast', source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null },
   theme: 'system',
   color: 'blue',
 }
@@ -145,6 +148,7 @@ function parseDecoder(raw: unknown): DecoderSettings {
   const base = DEFAULT_SETTINGS.decoder
   if (!isObject(raw)) return base
   return {
+    mode: raw.mode === 'accurate' ? 'accurate' : 'fast',
     source: raw.source === 'shared' ? 'shared' : 'microphone',
     input: typeof raw.input === 'string' ? raw.input.slice(0, 200) : '',
     sensitivity: Math.round(clamp(raw.sensitivity, 1, 10, base.sensitivity)),

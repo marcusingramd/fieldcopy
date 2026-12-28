@@ -34,7 +34,7 @@ interface Props {
   text: ReactNode
   /** Choices such as words or callsigns. */
   options?: ReactNode
-  stats: Stat[]
+  stats?: Stat[]
   /** Speed settings, if any apply. */
   settings?: ReactNode
   /** Buttons beside Start. */
@@ -58,7 +58,7 @@ export function StartScreen({ title, text, options, stats, settings, extra, star
         {options}
         <Text align="center">{text}</Text>
       </div>
-      <Stats items={stats} compact />
+      {stats && <Stats items={stats} compact />}
       {settings && <div className={s.settings}>{settings}</div>}
       <div className={s.actions}>
         {extra}

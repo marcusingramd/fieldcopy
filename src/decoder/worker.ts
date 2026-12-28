@@ -1,40 +1,55 @@
 /// <reference lib="webworker" />
 import * as ort from 'onnxruntime-web/wasm'
-import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
-import modelUrl from './deepcw-narrow.onnx?url'
-import type { DecoderSettings } from '../lib/store'
+import type { DecoderMode, DecoderSettings } from '../lib/store'
+import { MODELS, type ModelFile } from './models'
 import { LETTER_ENDS, findPace, lastLetter } from './speed'
 import { RATE, STEP, findTone, spectrogram } from './signal'
 
 export type FromWorker =
-  | { type: 'ready' }
+  /** 0–1 */
+  | { type: 'progress'; progress: number }
+  /** `slow` if this device can barely keep up. */
+  | { type: 'ready'; slow: boolean }
   | { type: 'failed' }
   /** `text` is final. `pending` may still change as more is heard. */
   | { type: 'result'; text: string; pending: string; hz: number | null; wpm: number | null }
 
 export type ToWorker =
-  { type: 'audio'; samples: Float32Array } | { type: 'settings'; settings: DecoderSettings } | { type: 'reset' }
+  | { type: 'load'; mode: DecoderMode }
+  | { type: 'audio'; samples: Float32Array }
+  | { type: 'settings'; settings: DecoderSettings }
+  | { type: 'reset' }
 
 const VOCABULARY = ',./0123456789?ABCDEFGHIJKLMNOPQRSTUVWXYZ '
 const BLANK = VOCABULARY.length
 
-const WINDOW_SECONDS = 12
-const EVERY_SECONDS = 0.5
+/** The longest silence or fade a signal can have before it counts as over. */
+const RECENT_SECONDS = 12
+const MODES = {
+  fast: {
+    /** Seconds of sound read at a time. */
+    window: 12,
+    /** Characters this close to the end may still change. */
+    settle: { min: 1, max: 2.5, dits: 12 },
+    /** Unsure characters wait this long for more context. */
+    wait: 5,
+    /** Sound older than this is not read again, because characters get cut off as they leave the window. */
+    oldest: 8,
+    /** Seconds between readings. */
+    every: 0.5,
+    /** Dits that must follow a letter before its reading can outlast later ones. */
+    context: 4,
+  },
+  accurate: { window: 24, settle: { min: 6, max: 6, dits: 0 }, wait: 10, oldest: 16, every: 1, context: Infinity },
+}
+const SLOW_SECONDS = 1.5
 /** Until the speed is known. */
 const EVERY_AT_FIRST = 0.2
 /** The share of the time that may be spent decoding, for slow devices. */
 const LOAD = 0.6
 /** Dits after a tone at which to decode again, so a letter shows as soon as it ends. */
 const CHECKS = [2, 3.5]
-/** Dits that must follow a letter before its reading can outlast later ones. */
-const CONTEXT = 4
-/** Characters this close to the end may still be cut off. The longest takes 19 dits, but most are much shorter. */
-const SETTLE = { min: 1, max: 2.5, dits: 12 }
-/** Unsure characters wait this long for more context. */
-const WAIT_SECONDS = 5
 const SURE = 0.65
-/** Sound older than this is not read again, because characters get cut off as they leave the window. */
-const OLDEST_SECONDS = 8
 /** Speed readings to take the middle of, so an odd one does not show. */
 const STEADY = 5
 /** The same character can move a little between runs. */
@@ -43,20 +58,70 @@ const SHIFT_SECONDS = 0.12
 const post = (message: FromWorker) => postMessage(message)
 
 ort.env.wasm.numThreads = 1
-ort.env.wasm.wasmPaths = { wasm: new URL(wasmUrl, import.meta.url).href }
 
-const session = fetch(new URL(modelUrl, import.meta.url))
-  .then((r) => {
-    if (!r.ok) throw new Error(`Model: ${r.status}`)
-    return r.arrayBuffer()
-  })
-  .then((model) => ort.InferenceSession.create(new Uint8Array(model)))
-session.then(
-  () => post({ type: 'ready' }),
-  () => post({ type: 'failed' }),
-)
+let mode: DecoderMode = 'fast'
+let session: ort.InferenceSession | null = null
 
-const audio = new Float32Array(WINDOW_SECONDS * RATE)
+/** Fetches a file, reporting each part as it arrives. */
+async function download({ url }: ModelFile, onBytes: (count: number) => void): Promise<Uint8Array> {
+  const response = await fetch(url)
+  if (!response.ok || !response.body) throw new Error(`${url}: ${response.status}`)
+  const parts: Uint8Array[] = []
+  let size = 0
+  const reader = response.body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    parts.push(value)
+    size += value.length
+    onBytes(value.length)
+  }
+  const all = new Uint8Array(size)
+  let at = 0
+  for (const part of parts) {
+    all.set(part, at)
+    at += part.length
+  }
+  return all
+}
+
+async function load() {
+  const { files } = MODELS[mode]
+  const total = files.reduce((sum, f) => sum + f.bytes, 0)
+  let loaded = 0
+  let reported = 0
+  const [model, runtime] = await Promise.all(
+    files.map((f) =>
+      download(f, (count) => {
+        loaded += count
+        const progress = Math.min(1, loaded / total)
+        if (progress - reported < 0.01) return
+        reported = progress
+        post({ type: 'progress', progress })
+      }),
+    ),
+  )
+  post({ type: 'progress', progress: 1 })
+  ort.env.wasm.wasmBinary = runtime
+  const created = await ort.InferenceSession.create(model)
+  audio = new Float32Array(MODES[mode].window * RATE)
+  // The first run is slower, and shows how fast this device is.
+  await infer(created, audio, 600)
+  const began = performance.now()
+  await infer(created, audio, 600)
+  took = (performance.now() - began) / 1000
+  session = created
+  post({ type: 'ready', slow: took > SLOW_SECONDS })
+}
+
+/** The model's output for one pitch. */
+async function infer(model: ort.InferenceSession, input: Float32Array, hz: number): Promise<ort.Tensor> {
+  const { data, dims } = spectrogram(input, hz, REDUCTION[settings.noise], mode === 'accurate')
+  const results = await model.run({ [model.inputNames[0]]: new ort.Tensor('float32', data, dims) })
+  return results[model.outputNames[0]]
+}
+
+let audio = new Float32Array(MODES.fast.window * RATE)
 /** Samples heard in total. */
 let heard = 0
 let decodedAt = 0
@@ -76,7 +141,14 @@ let generation = 0
 let took = 0
 /** The last final character, to tell whether a word ended after it. */
 let final: Character | null = null
-let settings: DecoderSettings = { source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null }
+let settings: DecoderSettings = {
+  mode: 'fast',
+  source: 'microphone',
+  input: '',
+  sensitivity: 5,
+  noise: 'off',
+  hz: null,
+}
 
 const REDUCTION = { off: 0, light: 0.6, strong: 1 }
 /** Below the middle setting, letters the model is unsure of are left out. */
@@ -104,8 +176,9 @@ function letterEnded(since: number): boolean {
 }
 
 const settleSeconds = () => {
+  const { min, max, dits } = MODES[mode].settle
   const wpm = steadySpeed()
-  return wpm === null ? SETTLE.max : Math.min(SETTLE.max, Math.max(SETTLE.min, (SETTLE.dits * 1.2) / wpm))
+  return wpm === null ? max : Math.min(max, Math.max(min, (dits * 1.2) / wpm))
 }
 
 interface Character {
@@ -140,12 +213,14 @@ function characters(output: ort.Tensor): Character[] {
 }
 
 async function run() {
-  const model = await session
+  if (!session) return
+  const { window, wait, oldest, context } = MODES[mode]
   const turn = generation
   const now = heard / RATE
   const input = audio.slice()
-  settled = Math.max(settled, now - OLDEST_SECONDS)
-  const hz = findTone(input, settings.sensitivity, settings.hz)
+  const recent = input.subarray(input.length - RECENT_SECONDS * RATE)
+  settled = Math.max(settled, now - oldest)
+  const hz = findTone(recent, settings.sensitivity, settings.hz)
   pitch = hz
   if (hz === null) {
     // The signal has ended, so nothing more will change what was left.
@@ -155,13 +230,13 @@ async function run() {
     if (rest) settled = now
     return post({ type: 'result', text: rest, pending: '', hz: null, wpm: null })
   }
-  const { data, dims } = spectrogram(input, hz, REDUCTION[settings.noise])
-  const results = await model.run({ [model.inputNames[0]]: new ort.Tensor('float32', data, dims) })
+  const output = await infer(session, input, hz)
   if (turn !== generation) return
-  const pace = findPace(input, hz)
+  const pace = findPace(recent, hz)
   if (pace) speeds = [...speeds, pace.wpm].slice(-STEADY)
   const settle = settleSeconds()
-  const start = now - WINDOW_SECONDS
+  const start = now - window
+  const recentStart = now - RECENT_SECONDS
   let text = ''
   let pending = ''
   let holding = false
@@ -169,27 +244,28 @@ async function run() {
   const wpm = steadySpeed()
   const dit = wpm === null ? null : 1.2 / wpm
   // A letter still being sent would show as a wrong one.
-  const letter = dit === null ? null : lastLetter(input, hz, dit)
+  const letter = dit === null ? null : lastLetter(recent, hz, dit)
   const unfinished = letter && dit && letter.quiet < LETTER_ENDS * dit * 0.9 ? now - letter.age : Infinity
   let previous = final
-  for (const read of characters(results[model.outputNames[0]])) {
+  for (const read of characters(output)) {
     const at = start + read.time
     if (at <= settled + SHIFT_SECONDS) continue
     // Keep the surest reading, since each one gets worse as the signal leaves the window.
     const before = earlier.find((c) => Math.abs(c.time - at) <= SHIFT_SECONDS)
     if (at >= unfinished) break
-    const kept = before && before.sure > read.sure && (before.after ?? 0) >= CONTEXT * (dit ?? 0.1) ? before : read
+    const kept = before && before.sure > read.sure && (before.after ?? 0) >= context * (dit ?? 0.1) ? before : read
     const { char, sure } = kept
     readings.push({ char, sure, time: at, after: kept === before ? before.after : now - at })
     // The model sometimes misses the space between words, mostly in fast Morse.
     const from = previous?.time
     const spaced = previous?.char === ' ' || char === ' '
-    const gap = from !== undefined && !spaced && pace?.wordGaps.some((g) => start + g > from && start + g < at)
+    const gap =
+      from !== undefined && !spaced && pace?.wordGaps.some((g) => recentStart + g > from && recentStart + g < at)
     const shown = gap ? ' ' + char : char
     previous = { char, sure, time: at }
     const age = now - at
     // Once one character has to wait, so do those after it.
-    if (!holding && age >= (sure >= SURE ? settle : WAIT_SECONDS)) {
+    if (!holding && age >= (sure >= SURE ? settle : wait)) {
       if (sure >= minSure(settings.sensitivity)) text += shown
       settled = at
       final = previous
@@ -226,12 +302,18 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     final = null
     return
   }
+  if (data.type === 'load') {
+    mode = data.mode
+    load().catch(() => post({ type: 'failed' }))
+    return
+  }
   push(data.samples)
   const since = (heard - decodedAt) / RATE
   if (
+    !session ||
     busy ||
     since < took / LOAD ||
-    !(since >= (speeds.length < 2 ? EVERY_AT_FIRST : EVERY_SECONDS) || letterEnded(since))
+    !(since >= (speeds.length < 2 ? EVERY_AT_FIRST : MODES[mode].every) || (mode === 'fast' && letterEnded(since)))
   )
     return
   busy = true

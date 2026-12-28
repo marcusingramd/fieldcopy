@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { setCapturing } from '../lib/audio'
-import type { DecoderSettings } from '../lib/store'
+import type { DecoderMode, DecoderSettings } from '../lib/store'
 import { RATE } from './signal'
 import type { FromWorker, ToWorker } from './worker'
 
-export type Status = 'idle' | 'loading' | 'listening'
+/** `none` until a model has been loaded. */
+export type Status = 'none' | 'loading' | 'idle' | 'listening'
 export type Problem = 'denied' | 'missing' | 'unsupported' | 'load' | 'noSound'
 
 /** Phones cannot share sound between apps or tabs. */
@@ -32,7 +33,6 @@ function capture({ source, input }: DecoderSettings): Promise<MediaStream> {
 const MAX_TEXT = 5000
 
 interface Session {
-  worker: Worker
   stream?: MediaStream
   context?: AudioContext
 }
@@ -58,7 +58,11 @@ function resampler(from: number) {
 }
 
 export function useDecoder(settings: DecoderSettings) {
-  const [status, setStatus] = useState<Status>('idle')
+  const [status, setStatus] = useState<Status>('none')
+  /** Share of the download that is done, 0–1. */
+  const [progress, setProgress] = useState(0)
+  const [slow, setSlow] = useState(false)
+  const worker = useRef<Worker | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [text, setText] = useState('')
   const [pending, setPending] = useState('')
@@ -71,7 +75,7 @@ export function useDecoder(settings: DecoderSettings) {
     const s = session.current
     if (!s) return
     session.current = null
-    s.worker.terminate()
+    worker.current?.postMessage({ type: 'reset' } satisfies ToWorker)
     s.stream?.getTracks().forEach((t) => t.stop())
     void s.context?.close()
     setCapturing(false)
@@ -86,7 +90,15 @@ export function useDecoder(settings: DecoderSettings) {
     })
   }, [])
 
-  useEffect(() => stop, [stop])
+  /** Goes back to choosing a model. */
+  const unload = useCallback(() => {
+    stop()
+    worker.current?.terminate()
+    worker.current = null
+    setStatus('none')
+  }, [stop])
+
+  useEffect(() => unload, [unload])
 
   const [inputs, setInputs] = useState<MediaDeviceInfo[]>([])
   // Names are only available once the microphone has been allowed.
@@ -99,38 +111,57 @@ export function useDecoder(settings: DecoderSettings) {
   const latest = useRef(settings)
   useEffect(() => {
     latest.current = settings
-    session.current?.worker.postMessage({ type: 'settings', settings } satisfies ToWorker)
+    worker.current?.postMessage({ type: 'settings', settings } satisfies ToWorker)
   }, [settings])
 
-  const start = useCallback(async () => {
-    if (session.current) return
-    setProblem(null)
-    if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return setProblem('unsupported')
-    const s: Session = { worker: new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) }
-    session.current = s
-    s.worker.postMessage({ type: 'settings', settings: latest.current } satisfies ToWorker)
-    const active = () => session.current === s
-    const fail = (p: Problem) => {
-      if (!active()) return
-      stop()
-      setProblem(p)
-    }
-    setStatus('loading')
-    const shared = latest.current.source === 'shared' && canShare
-    const ready = new Promise<void>((resolve) => {
-      s.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-        if (!active()) return
-        if (data.type === 'ready') resolve()
-        else if (data.type === 'failed') fail('load')
-        else {
+  const load = useCallback(
+    (mode: DecoderMode) => {
+      if (worker.current) return
+      const w = (worker.current = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }))
+      const send = (message: ToWorker) => w.postMessage(message)
+      const fail = () => {
+        if (worker.current !== w) return
+        unload()
+        setProblem('load')
+      }
+      setProblem(null)
+      setProgress(0)
+      setSlow(false)
+      setStatus('loading')
+      w.onerror = fail
+      w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+        if (worker.current !== w) return
+        if (data.type === 'progress') setProgress(data.progress)
+        else if (data.type === 'failed') fail()
+        else if (data.type === 'ready') {
+          setSlow(data.slow)
+          setStatus('idle')
+        } else if (session.current) {
           if (data.text) setText((t) => (t + data.text).replace(/ {2,}/g, ' ').slice(-MAX_TEXT))
           setPending(data.pending)
           setHz(data.hz)
           setWpm(data.wpm)
         }
       }
-      s.worker.onerror = () => fail('load')
-    })
+      send({ type: 'settings', settings: latest.current })
+      send({ type: 'load', mode })
+    },
+    [unload],
+  )
+
+  const start = useCallback(async () => {
+    if (session.current || !worker.current) return
+    setProblem(null)
+    if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return setProblem('unsupported')
+    const s: Session = {}
+    session.current = s
+    const active = () => session.current === s
+    const fail = (p: Problem) => {
+      if (!active()) return
+      stop()
+      setProblem(p)
+    }
+    const shared = latest.current.source === 'shared' && canShare
     try {
       setCapturing(!shared)
       // Made during the click, or iOS leaves it suspended.
@@ -157,11 +188,9 @@ export function useDecoder(settings: DecoderSettings) {
       source.connect(low).connect(lower).connect(tap)
       const resample = resampler(context.sampleRate)
       tap.port.onmessage = ({ data }: MessageEvent<Float32Array>) =>
-        active() && s.worker.postMessage({ type: 'audio', samples: resample(data) } satisfies ToWorker)
+        active() && worker.current?.postMessage({ type: 'audio', samples: resample(data) } satisfies ToWorker)
       setAnalyser(view)
-      // Sound heard while the model loads is kept and decoded once it is ready.
-      await ready
-      if (active()) setStatus('listening')
+      setStatus('listening')
     } catch (e) {
       const name = e instanceof DOMException ? e.name : ''
       // Closing the browser's sharing window is a change of mind, not a problem.
@@ -173,8 +202,8 @@ export function useDecoder(settings: DecoderSettings) {
   const clear = () => {
     setText('')
     setPending('')
-    session.current?.worker.postMessage({ type: 'reset' } satisfies ToWorker)
+    worker.current?.postMessage({ type: 'reset' } satisfies ToWorker)
   }
 
-  return { inputs, status, problem, text, pending, hz, wpm, analyser, start, stop, clear }
+  return { load, unload, progress, slow, inputs, status, problem, text, pending, hz, wpm, analyser, start, stop, clear }
 }

@@ -5,6 +5,7 @@ import {
   Link,
   MessageBar,
   MessageBarBody,
+  ProgressBar,
   Radio,
   RadioGroup,
   Select,
@@ -15,8 +16,10 @@ import {
   tokens,
 } from '@fluentui/react-components'
 import { Dismiss24Regular, Mic20Regular, Stop20Regular, TabDesktop20Regular } from '@fluentui/react-icons'
+import { DecoderModes } from '../components/DecoderModes'
 import { Waterfall } from '../components/Waterfall'
 import { ValueSlider } from '../components/ValueSlider'
+import { MODELS } from '../decoder/models'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 import { DEFAULT_SETTINGS, updateSettings, useData, type DecoderSettings } from '../lib/store'
 import { canShare, useDecoder, type Problem } from '../decoder/listen'
@@ -46,6 +49,16 @@ const useStyles = makeStyles({
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px' },
   push: { marginLeft: 'auto', display: 'flex', gap: '8px' },
   controls: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', maxWidth: '440px', margin: '8px 0' },
+  loading: {
+    display: 'grid',
+    gap: '12px',
+    width: '100%',
+    maxWidth: '400px',
+    margin: '0 auto',
+    paddingTop: 'clamp(24px, 20vh, 200px)',
+    textAlign: 'center',
+    justifyItems: 'center',
+  },
   muted: { color: tokens.colorNeutralForeground3 },
   output: {
     height: '200px',
@@ -65,7 +78,23 @@ const useStyles = makeStyles({
 export function Decoder({ onExit }: { onExit: () => void }) {
   const s = useStyles()
   const { decoder } = useData().settings
-  const { inputs, status, problem, text, pending, hz, wpm, analyser, start, stop, clear } = useDecoder(decoder)
+  const {
+    load,
+    unload,
+    progress,
+    slow,
+    inputs,
+    status,
+    problem,
+    text,
+    pending,
+    hz,
+    wpm,
+    analyser,
+    start,
+    stop,
+    clear,
+  } = useDecoder(decoder)
   const shared = decoder.source === 'shared' && canShare
   const change = (patch: Partial<DecoderSettings>) => updateSettings({ decoder: { ...decoder, ...patch } })
   const output = useRef<HTMLDivElement>(null)
@@ -78,14 +107,35 @@ export function Decoder({ onExit }: { onExit: () => void }) {
     if (e.key === 'Escape') onExit()
   })
 
-  const state =
-    status === 'loading'
-      ? 'Loading…'
-      : status === 'idle'
-        ? ''
-        : hz
-          ? `${Math.round(hz)} Hz${wpm ? `, ${wpm} WPM` : ''}`
-          : 'Listening…'
+  const state = status !== 'listening' ? '' : hz ? `${Math.round(hz)} Hz${wpm ? `, ${wpm} WPM` : ''}` : 'Listening…'
+
+  if (status === 'none' || status === 'loading') {
+    const { model } = MODELS[decoder.mode]
+    return (
+      <div className={s.root}>
+        <div className={s.bar}>
+          <Button data-toolbar appearance="subtle" icon={<Dismiss24Regular />} aria-label="Exit" onClick={onExit} />
+        </div>
+        {status === 'none' ? (
+          <DecoderModes
+            mode={decoder.mode}
+            problem={problem && PROBLEMS[problem]}
+            onChange={(mode) => change({ mode })}
+            onStart={() => load(decoder.mode)}
+          />
+        ) : (
+          <div className={s.loading}>
+            <Text size={400} weight="semibold">
+              {progress < 1 ? `Downloading the ${model} model` : `Starting the ${model} model`}
+            </Text>
+            <ProgressBar value={progress < 1 ? progress : undefined} thickness="large" aria-label="Download" />
+            <Text className={s.muted}>{progress < 1 ? `${Math.floor(progress * 100)}%` : 'Almost ready'}</Text>
+            <Button onClick={unload}>Cancel</Button>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className={s.root}>
@@ -94,6 +144,11 @@ export function Decoder({ onExit }: { onExit: () => void }) {
         <Text as="h1" size={500} weight="semibold" style={{ margin: 0 }}>
           Decoder
         </Text>
+        <div className={s.push}>
+          <Button appearance="subtle" onClick={unload}>
+            Mode: {MODELS[decoder.mode].name}
+          </Button>
+        </div>
       </div>
       {canShare && (
         <TabList
@@ -112,7 +167,9 @@ export function Decoder({ onExit }: { onExit: () => void }) {
         {shared
           ? 'Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio is shared.'
           : 'Hold your device near the sound.'}{' '}
-        Text appears a second or two after it is sent.
+        {decoder.mode === 'fast'
+          ? 'Letters appear as soon as they are sent.'
+          : 'Letters appear after a second or two and are corrected for a few seconds more.'}
       </Text>
       {!shared && inputs.length > 1 && (
         <Field label="Input" style={{ maxWidth: 440 }}>
@@ -159,6 +216,15 @@ export function Decoder({ onExit }: { onExit: () => void }) {
           </Button>
         </div>
       </div>
+      {slow && (
+        <MessageBar intent="warning">
+          <MessageBarBody style={{ whiteSpace: 'normal' }}>
+            {decoder.mode === 'accurate'
+              ? 'Accurate mode is slow on this device. Use Fast if the text falls behind.'
+              : 'Decoding is slow on this device, so the text may fall behind.'}
+          </MessageBarBody>
+        </MessageBar>
+      )}
       {problem && (
         <MessageBar intent="error">
           <MessageBarBody style={{ whiteSpace: 'normal' }}>{PROBLEMS[problem]}</MessageBarBody>
@@ -226,7 +292,11 @@ export function Decoder({ onExit }: { onExit: () => void }) {
           />
         )}
         <div>
-          <Button onClick={() => change({ ...DEFAULT_SETTINGS.decoder, source: decoder.source, input: decoder.input })}>
+          <Button
+            onClick={() =>
+              change({ ...DEFAULT_SETTINGS.decoder, mode: decoder.mode, source: decoder.source, input: decoder.input })
+            }
+          >
             Reset controls
           </Button>
         </div>

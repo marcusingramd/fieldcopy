@@ -5,6 +5,9 @@ const WINDOW = 768
 const HOP = 144
 const BIN_HZ = RATE / WINDOW
 const BINS = 3
+/** The full model reads a wide band, so the tone is moved to its middle and the rest left empty, apart from a few bins. */
+const WIDE_BINS = 65
+const KEPT_BINS = 9
 /** Seconds per output step of the model. */
 export const STEP = (HOP * 2) / RATE
 
@@ -89,13 +92,14 @@ export function findTone(audio: Float32Array, sensitivity: number, fixed: number
 }
 
 /**
- * The model's input: three bins around the tone, scaled by the noise level.
+ * The model's input: the bins around the tone, scaled by the noise level.
  * `reduction` is how much of the sound at nearby pitches to take away.
  */
 export function spectrogram(
   audio: Float32Array,
   hz: number,
   reduction: number,
+  wide: boolean,
 ): { data: Float32Array; dims: number[] } {
   const pad = WINDOW / 2
   const padded = new Float32Array(audio.length + WINDOW)
@@ -106,20 +110,25 @@ export function spectrogram(
   }
   const frames = Math.floor(audio.length / HOP) + 1
   const center = Math.round(hz / BIN_HZ)
-  const data = new Float32Array(frames * BINS)
-  for (let b = 0; b < BINS; b++) {
-    const bin = binFor(center + b - 1)
-    for (let f = 0; f < frames; f++) data[f * BINS + b] = Math.sqrt(power(padded, f * HOP, bin))
+  const bins = wide ? KEPT_BINS : BINS
+  const data = new Float32Array(frames * bins)
+  for (let b = 0; b < bins; b++) {
+    const bin = binFor(center + b - (bins - 1) / 2)
+    for (let f = 0; f < frames; f++) data[f * bins + b] = Math.sqrt(power(padded, f * HOP, bin))
   }
   if (reduction) {
     const around = AROUND.map((offset) => binFor(center + offset))
     for (let f = 0; f < frames; f++) {
       const loudest = Math.sqrt(Math.max(...around.map((bin) => power(padded, f * HOP, bin))))
-      for (let b = 0; b < BINS; b++) data[f * BINS + b] = Math.max(0, data[f * BINS + b] - loudest * reduction)
+      for (let b = 0; b < bins; b++) data[f * bins + b] = Math.max(0, data[f * bins + b] - loudest * reduction)
     }
   }
   const sorted = data.slice().sort()
   const noise = Math.max(quantile(sorted, 0.9) / Math.sqrt(-2 * Math.log(0.1)), sorted[sorted.length - 1] * 1e-3, 1e-5)
   for (let i = 0; i < data.length; i++) data[i] = Math.log1p(data[i] / noise)
-  return { data, dims: [1, 1, frames, BINS] }
+  if (!wide) return { data, dims: [1, 1, frames, bins] }
+  const full = new Float32Array(frames * WIDE_BINS)
+  const edge = (WIDE_BINS - bins) / 2
+  for (let f = 0; f < frames; f++) full.set(data.subarray(f * bins, (f + 1) * bins), f * WIDE_BINS + edge)
+  return { data: full, dims: [1, 1, frames, WIDE_BINS] }
 }
