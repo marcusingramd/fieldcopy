@@ -213,7 +213,7 @@ export function Speed({ onExit }: { onExit: () => void }) {
           }
           stats={[
             { label: 'Best WPM', value: best || '–' },
-            { label: 'WPM in other activities', value: settings.effectiveWpm },
+            { label: 'WPM elsewhere', value: settings.effectiveWpm },
             { label: 'Characters mastered', value: masteredCount(progress) },
           ]}
           settings={
@@ -252,7 +252,7 @@ export function Speed({ onExit }: { onExit: () => void }) {
               disabledFocusable={inUse}
               onClick={() => updateSettings({ effectiveWpm: reached, wpm: Math.max(settings.wpm, reached) })}
             >
-              {inUse ? `Activities now play at ${reached} WPM` : `Use ${reached} WPM in all activities`}
+              {inUse ? `Everything now plays at ${reached} WPM` : `Use ${reached} WPM everywhere`}
             </Button>
             <Button size="large" onClick={() => setWords(null)}>
               Change

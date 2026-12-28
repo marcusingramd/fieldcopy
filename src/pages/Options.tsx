@@ -135,7 +135,7 @@ export function Options() {
         <Text as="h2" size={500} weight="semibold" className={s.heading}>
           Experience
         </Text>
-        <Field hint="Knowing the alphabet opens all levels and uses every letter in the activities.">
+        <Field hint="Knowing the alphabet opens all levels and uses every letter in Practice.">
           <RadioGroup
             aria-label="Experience"
             value={progress.experience ?? ''}

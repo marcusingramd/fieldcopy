@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { Button, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
+import { Button, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Dismiss24Regular, Pause24Regular, Speaker220Regular } from '@fluentui/react-icons'
 import { Code } from '../components/Code'
 import { Keypad } from '../components/Keypad'
@@ -9,17 +9,12 @@ import { SilentToggle } from '../components/SilentToggle'
 import { duration, play, stop } from '../lib/audio'
 import { keepStorage } from '../lib/device'
 import { knownChars, masteredCount, pickReview, recordAnswer } from '../lib/levels'
-import { LETTERS } from '../lib/morse'
 import { getData, updateProgress, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
-import { pickWord } from '../lib/words'
-
-type Mode = 'characters' | 'words'
 
 interface Signal {
   id: number
-  /** One character, or a word. */
-  text: string
+  char: string
   /** Position in the field, 0–1. */
   x: number
   y: number
@@ -39,22 +34,15 @@ interface Game {
   /** Seconds left of the lost-life highlight. */
   hurt: number
   missed: string[]
-  /** Letters typed so far of a word. */
-  typed: string
 }
 
 const LIVES = 5
 const FALL = { start: 9, min: 4 }
 const GAP = { start: 3.6, min: 1.5 }
 const PACE = 0.975
-/** Extra seconds for each further letter of a word. */
-const TYPING = 0.5
 const LINGER = { cleared: 0.35, landed: 1.4 }
 
-const newGame = (): Game => ({ signals: [], score: 0, lives: LIVES, next: 0.4, hurt: 0, missed: [], typed: '' })
-
-/** Words get longer as the score rises. In silent mode they stay short enough to fit on a phone. */
-const wordLength = (score: number, silent: boolean) => Math.min(silent ? 4 : 5, 3 + Math.floor(score / 8))
+const newGame = (): Game => ({ signals: [], score: 0, lives: LIVES, next: 0.4, hurt: 0, missed: [] })
 
 const useStyles = makeStyles({
   root: {
@@ -92,7 +80,6 @@ const useStyles = makeStyles({
     touchAction: 'manipulation',
   },
   code: { fontSize: '12px' },
-  small: { fontSize: '9px' },
   playing: { ...borderColor(tokens.colorBrandStroke1), color: tokens.colorBrandForeground1 },
   cleared: { ...borderColor(tokens.colorPaletteGreenBorder2), color: tokens.colorPaletteGreenForeground1 },
   landed: { ...borderColor(tokens.colorPaletteRedBorder2), color: tokens.colorPaletteRedForeground1 },
@@ -120,8 +107,6 @@ export function Falling({ onExit }: { onExit: () => void }) {
   const s = useStyles()
   const { settings, progress } = useData()
   const { silent } = settings
-  const [mode, setMode] = useState<Mode>('characters')
-  const bestField = mode === 'words' ? 'fallingWords' : 'falling'
   const [phase, setPhase] = useState<'ready' | 'playing' | 'paused' | 'over'>('ready')
   const [playingId, setPlayingId] = useState<number | null>(null)
   const [, render] = useReducer((n: number) => n + 1, 0)
@@ -129,49 +114,36 @@ export function Falling({ onExit }: { onExit: () => void }) {
   const game = useRef(newGame())
   const nextId = useRef(0)
   // Fixed for the round, so keys do not move mid-game.
-  const pool = useMemo(() => {
-    const known = knownChars(getData().progress)
-    return mode === 'words' ? known.filter((c) => LETTERS.includes(c)) : known
-  }, [mode, phase === 'ready' || phase === 'over'])
+  const pool = useMemo(() => knownChars(getData().progress), [phase === 'ready' || phase === 'over'])
 
   const hear = (signal: Signal) => {
     if (getData().settings.silent) return
     setPlayingId(signal.id)
-    play(signal.text, getData().settings, () => setPlayingId(null))
-  }
-
-  const pickText = () => {
-    if (mode === 'characters') return pickReview(getData().progress, pool)
-    const g = game.current
-    const falling = g.signals.filter((x) => x.state === 'falling').map((x) => x.text)
-    return pickWord(pool, wordLength(g.score, silent), falling)
+    play(signal.char, getData().settings, () => setPlayingId(null))
   }
 
   const spawn = () => {
     const g = game.current
-    const text = pickText()
-    const typing = (text.length - 1) * TYPING
     const pace = PACE ** g.score
-    const sound = silent ? 0 : duration(text, settings)
+    const sound = silent ? 0 : duration(pickNext.current, settings)
     const lastX = g.signals.at(-1)?.x ?? 0.5
     const signal: Signal = {
       id: nextId.current++,
-      text,
+      char: pickNext.current,
       // Always well to one side of the previous signal.
       x: (lastX + 0.3 + Math.random() * 0.4) % 1,
       y: 0,
-      fall: Math.max(FALL.min, FALL.start * pace) + sound + typing,
+      fall: Math.max(FALL.min, FALL.start * pace) + sound,
       state: 'falling',
       age: 0,
     }
     g.signals.push(signal)
     // Leave time to hear one signal before the next begins.
-    g.next = Math.max(GAP.min, GAP.start * pace, sound + typing + 0.6)
+    g.next = Math.max(GAP.min, GAP.start * pace, sound + 0.6)
+    pickNext.current = pickReview(getData().progress, pool)
     hear(signal)
   }
-
-  const record = (text: string, correct: boolean) =>
-    updateProgress((p) => [...text].reduce((next, c) => recordAnswer(next, c, correct, silent), p))
+  const pickNext = useRef('')
 
   const loseLife = () => {
     const g = game.current
@@ -181,7 +153,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
     stop()
     setPlayingId(null)
     keepStorage()
-    updateProgress((p) => ({ ...p, best: { ...p.best, [bestField]: Math.max(p.best[bestField], g.score) } }))
+    updateProgress((p) => ({ ...p, best: { ...p.best, falling: Math.max(p.best.falling, g.score) } }))
     setPhase('over')
   }
 
@@ -197,12 +169,8 @@ export function Falling({ onExit }: { onExit: () => void }) {
       if (signal.y < 1) continue
       signal.y = 1
       signal.state = 'landed'
-      if (!g.missed.includes(signal.text)) g.missed.push(signal.text)
-      const copied = signal.text.startsWith(g.typed) ? g.typed : ''
-      // Of a word, the letters typed were right and the next one was not. The rest were not reached.
-      record(copied, true)
-      record(signal.text[copied.length], false)
-      if (!lowest(g.typed)) g.typed = ''
+      if (!g.missed.includes(signal.char)) g.missed.push(signal.char)
+      updateProgress((p) => recordAnswer(p, signal.char, false, silent))
       loseLife()
       if (g.lives <= 0) return
     }
@@ -250,32 +218,30 @@ export function Falling({ onExit }: { onExit: () => void }) {
 
   const start = () => {
     game.current = newGame()
+    pickNext.current = pickReview(getData().progress, pool)
     setPhase('playing')
   }
 
-  /** The falling signal nearest the ground that starts with these letters. */
-  function lowest(start = ''): Signal | undefined {
-    return game.current.signals
-      .filter((x) => x.state === 'falling' && x.text.startsWith(start))
-      .sort((a, b) => b.y - a.y)[0]
-  }
+  /** The falling signal nearest the ground, optionally of one character. */
+  const lowest = (char?: string) =>
+    game.current.signals
+      .filter((x) => x.state === 'falling' && (!char || x.char === char))
+      .sort((a, b) => b.y - a.y)[0] as Signal | undefined
 
   const respond = (char: string) => {
-    const g = game.current
-    if (phase !== 'playing' || g.lives <= 0) return
-    const typed = g.typed + char
-    const hit = lowest(typed)
-    if (hit?.text === typed) {
+    if (phase !== 'playing' || game.current.lives <= 0) return
+    const hit = lowest(char)
+    if (hit) {
       hit.state = 'cleared'
-      g.score++
-      g.typed = ''
+      game.current.score++
       if (hit.id === playingId) {
         stop()
         setPlayingId(null)
       }
-      record(hit.text, true)
-    } else if (hit) g.typed = typed
-    else if (lowest()) loseLife()
+      updateProgress((p) => recordAnswer(p, hit.char, true, silent))
+    } else if (lowest()) {
+      loseLife()
+    }
     render()
   }
 
@@ -284,7 +250,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
     if (phase !== 'playing' || inToolbar(e)) return
     const char = e.key.toUpperCase()
     if (e.key === ' ') {
-      const signal = lowest(game.current.typed)
+      const signal = lowest()
       if (signal) hear(signal)
     } else if (pool.includes(char)) respond(char)
     else if (e.key !== 'Enter') return
@@ -292,8 +258,6 @@ export function Falling({ onExit }: { onExit: () => void }) {
   })
 
   const g = game.current
-  /** The word being typed. */
-  const current = g.typed ? lowest(g.typed) : undefined
   const active = phase === 'playing' || phase === 'paused'
   return (
     <div className={s.root}>
@@ -316,21 +280,15 @@ export function Falling({ onExit }: { onExit: () => void }) {
       {phase === 'ready' && (
         <StartScreen
           title="Falling signals"
-          options={
-            <TabList selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as Mode)}>
-              <Tab value="characters">Characters</Tab>
-              <Tab value="words">Words</Tab>
-            </TabList>
-          }
           text={
             <>
-              Type each {mode === 'words' ? 'word' : 'character'} before its signal reaches the bottom. You lose a life
-              if you miss one or press the wrong key. {!silent && 'Tap a signal to hear it again.'}
+              Type each character before its signal reaches the bottom. You lose a life if you miss one or press the
+              wrong key. {!silent && 'Tap a signal to hear it again.'}
             </>
           }
           stats={[
-            { label: 'Best characters', value: progress.best.falling || '–' },
-            { label: 'Best words', value: progress.best.fallingWords || '–' },
+            { label: 'Best score', value: progress.best.falling || '–' },
+            { label: 'Characters in play', value: pool.length },
             { label: 'Characters mastered', value: masteredCount(progress) },
           ]}
           settings={!silent && <SpeedSettings />}
@@ -352,10 +310,8 @@ export function Falling({ onExit }: { onExit: () => void }) {
       {phase === 'over' && (
         <div className={s.panel}>
           <Text className={s.big}>{g.score}</Text>
-          <Text size={500}>Best {progress.best[bestField]}</Text>
-          {g.missed.length > 0 && (
-            <Text className={s.muted}>Missed: {g.missed.join(mode === 'words' ? ', ' : ' ')}</Text>
-          )}
+          <Text size={500}>Best {progress.best.falling}</Text>
+          {g.missed.length > 0 && <Text className={s.muted}>Missed: {g.missed.join(' ')}</Text>}
           <div className={s.buttons}>
             <Button size="large" onClick={() => setPhase('ready')}>
               Change
@@ -385,17 +341,15 @@ export function Falling({ onExit }: { onExit: () => void }) {
                   top: `${x.y * 100}%`,
                   transform: `translate(${-x.x * 100}%, ${-x.y * 100}%)`,
                 }}
-                aria-label={x.state === 'falling' ? 'Signal' : x.text}
+                aria-label={x.state === 'falling' ? 'Signal' : x.char}
                 onClick={() => x.state === 'falling' && hear(x)}
               >
-                {(x.state !== 'falling' || x === current) && (
+                {x.state !== 'falling' && (
                   <Text size={500} weight="semibold">
-                    {x.state === 'falling' ? g.typed : x.text}
+                    {x.char}
                   </Text>
                 )}
-                {silent || (x.state !== 'falling' && mode === 'characters')
-                  ? [...x.text].map((c, i) => <Code key={i} char={c} className={mode === 'words' ? s.small : s.code} />)
-                  : x.state === 'falling' && <Speaker220Regular />}
+                {silent || x.state !== 'falling' ? <Code char={x.char} className={s.code} /> : <Speaker220Regular />}
               </Button>
             ))}
           </div>

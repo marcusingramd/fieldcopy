@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Text, makeStyles, tokens } from '@fluentui/react-components'
 import { ChevronRight20Regular } from '@fluentui/react-icons'
-import { DecoderThumb, FallingThumb, KeyingThumb, ProsignsThumb, SpeedThumb, WordsThumb } from './Thumbs'
+import { DecoderThumb, FallingThumb, KeyingThumb, SpeedThumb, WordsThumb } from './Thumbs'
 
 export interface Activity {
   href: string
@@ -14,7 +14,7 @@ export interface Activity {
 export const FALLING: Activity = {
   href: '#falling',
   name: 'Falling signals',
-  text: 'Type each character or word before its signal reaches the bottom. It gets faster as you go.',
+  text: 'Type each character before its signal reaches the bottom. It gets faster as you go.',
   thumb: <FallingThumb />,
 }
 
@@ -44,13 +44,6 @@ export const KEYING: Activity = {
   name: 'Keying',
   text: 'Practice sending Morse with a straight key or paddles. You can choose which keys to use.',
   thumb: <KeyingThumb />,
-}
-
-export const PROSIGNS: Activity = {
-  href: '#prosigns',
-  name: 'Prosigns',
-  text: 'Learn the prosigns, Q-codes and abbreviations used on amateur radio, and what they mean.',
-  thumb: <ProsignsThumb />,
 }
 
 const useStyles = makeStyles({

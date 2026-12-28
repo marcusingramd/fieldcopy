@@ -3,6 +3,7 @@ import { FluentProvider, Link, Tab, TabList, Text, makeStyles, tokens } from '@f
 import {
   BookOpen24Regular,
   Apps24Regular,
+  HeadphonesSoundWave24Regular,
   HatGraduation24Regular,
   Home24Regular,
   Settings24Regular,
@@ -15,9 +16,9 @@ import type { Mode } from './lib/levels'
 import { useData } from './lib/store'
 import { Decoder } from './pages/Decoder'
 import { Falling } from './pages/Falling'
-import { ActivitiesPage } from './pages/ActivitiesPage'
 import { Home } from './pages/Home'
 import { Keying } from './pages/Keying'
+import { PracticePage } from './pages/PracticePage'
 import { Prosigns } from './pages/Prosigns'
 import { Learn } from './pages/Learn'
 import { Reference } from './pages/Reference'
@@ -30,12 +31,15 @@ import { Options } from './pages/Options'
 const PAGES = [
   { id: 'home', name: 'Home', icon: <Home24Regular /> },
   { id: 'learn', name: 'Learn', icon: <HatGraduation24Regular /> },
-  { id: 'activities', name: 'Activities', icon: <Apps24Regular /> },
+  { id: 'practice', name: 'Practice', icon: <Apps24Regular /> },
+  { id: 'decoder', name: 'Decoder', icon: <HeadphonesSoundWave24Regular /> },
   { id: 'reference', name: 'Reference', icon: <BookOpen24Regular /> },
   { id: 'options', name: 'Settings', icon: <Settings24Regular /> },
 ]
 
 const NARROW = '@media (max-width: 599px)'
+/** Where the tabs no longer fit beside the title. */
+const BOTTOM_NAV = '@media (max-width: 679px)'
 
 const useStyles = makeStyles({
   root: {
@@ -53,10 +57,10 @@ const useStyles = makeStyles({
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
     [NARROW]: { height: '48px', padding: '0 16px' },
   },
-  topNav: { marginLeft: 'auto', marginRight: '8px', [NARROW]: { display: 'none' } },
+  topNav: { marginLeft: 'auto', marginRight: '8px', [BOTTOM_NAV]: { display: 'none' } },
   bottomNav: {
     display: 'none',
-    [NARROW]: {
+    [BOTTOM_NAV]: {
       display: 'grid',
       gridTemplateColumns: `repeat(${PAGES.length}, 1fr)`,
       position: 'fixed',
@@ -75,6 +79,7 @@ const useStyles = makeStyles({
     padding: '8px 0 6px',
     textDecorationLine: 'none',
     fontSize: tokens.fontSizeBase200,
+    '@media (max-width: 359px)': { fontSize: tokens.fontSizeBase100 },
     color: tokens.colorNeutralForeground2,
     '&[aria-current]': {
       color: tokens.colorBrandForeground1,
@@ -96,7 +101,7 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground3,
     '& a': { fontSize: 'inherit' },
-    [NARROW]: { padding: '16px 16px calc(76px + env(safe-area-inset-bottom))' },
+    [BOTTOM_NAV]: { padding: '16px 16px calc(76px + env(safe-area-inset-bottom))' },
   },
 })
 
@@ -114,15 +119,14 @@ function useSystemDark() {
 
 function pageFromHash(): string {
   const id = location.hash.slice(1)
-  // The page's old name, for saved links.
-  if (id === 'games') return 'activities'
+  // Old names, for saved links.
+  if (id === 'games' || id === 'activities') return 'practice'
   if (
     id === 'falling' ||
     id === 'words' ||
     id === 'keying' ||
     id === 'prosigns' ||
     id === 'speed' ||
-    id === 'decoder' ||
     PAGES.some((p) => p.id === id)
   )
     return id
@@ -137,7 +141,9 @@ export function App() {
   const dark = theme === 'dark' || (theme === 'system' && systemDark)
   const activeTheme = themeFor(color, dark)
   const [page, setPage] = useState(pageFromHash)
-  const [level, setLevel] = useState<{ mode: Mode; level: number } | null>(null)
+  const [level, setLevel] = useState<{ mode: Mode | 'codes'; level: number } | null>(null)
+  // Prosigns are a tab of Learn with their own address.
+  const tab = page === 'prosigns' ? 'learn' : page
 
   useEffect(() => {
     const onHash = () => {
@@ -158,27 +164,31 @@ export function App() {
   return (
     <FluentProvider theme={activeTheme}>
       <SilentBanner />
-      {level ? (
+      {level?.mode === 'codes' ? (
+        <Prosigns
+          key={level.level}
+          level={level.level}
+          onExit={() => setLevel(null)}
+          onNext={() => setLevel({ ...level, level: level.level + 1 })}
+        />
+      ) : level ? (
         <Session
           key={`${level.mode}-${level.level}`}
-          {...level}
+          mode={level.mode}
+          level={level.level}
           onExit={() => setLevel(null)}
           onNext={() => setLevel({ ...level, level: level.level + 1 })}
         />
       ) : page === 'home' && !progress.experience ? (
         <Welcome />
-      ) : page === 'decoder' ? (
-        <Decoder onExit={() => (location.hash = 'activities')} />
       ) : page === 'speed' ? (
-        <Speed onExit={() => (location.hash = 'activities')} />
+        <Speed onExit={() => (location.hash = 'practice')} />
       ) : page === 'falling' ? (
-        <Falling onExit={() => (location.hash = 'activities')} />
-      ) : page === 'prosigns' ? (
-        <Prosigns onExit={() => (location.hash = 'activities')} />
+        <Falling onExit={() => (location.hash = 'practice')} />
       ) : page === 'keying' ? (
-        <Keying onExit={() => (location.hash = 'activities')} />
+        <Keying onExit={() => (location.hash = 'practice')} />
       ) : page === 'words' ? (
-        <WordCopy onExit={() => (location.hash = 'activities')} />
+        <WordCopy onExit={() => (location.hash = 'practice')} />
       ) : (
         <div className={s.root}>
           <header className={s.header}>
@@ -187,7 +197,7 @@ export function App() {
             </Text>
             <TabList
               className={s.topNav}
-              selectedValue={page}
+              selectedValue={tab}
               onTabSelect={(_, d) => (location.hash = d.value as string)}
             >
               {PAGES.map((p) => (
@@ -200,8 +210,11 @@ export function App() {
           </header>
           <main className={s.main}>
             {page === 'home' ? <Home onStart={() => setLevel({ mode: progress.mode, level: 0 })} /> : null}
-            {page === 'activities' ? <ActivitiesPage /> : null}
-            {page === 'learn' ? <Learn onStart={(mode, l) => setLevel({ mode, level: l })} /> : null}
+            {page === 'practice' ? <PracticePage /> : null}
+            {page === 'decoder' ? <Decoder /> : null}
+            {tab === 'learn' ? (
+              <Learn codes={page === 'prosigns'} onStart={(mode, l) => setLevel({ mode, level: l })} />
+            ) : null}
             {page === 'reference' ? <Reference /> : null}
             {page === 'options' ? <Options /> : null}
           </main>
@@ -213,7 +226,7 @@ export function App() {
           </footer>
           <nav className={s.bottomNav}>
             {PAGES.map((p) => (
-              <a key={p.id} href={`#${p.id}`} className={s.bottomTab} aria-current={p.id === page ? 'page' : undefined}>
+              <a key={p.id} href={`#${p.id}`} className={s.bottomTab} aria-current={p.id === tab ? 'page' : undefined}>
                 {p.icon}
                 {p.name}
               </a>

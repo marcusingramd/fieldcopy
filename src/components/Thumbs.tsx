@@ -88,21 +88,6 @@ export const KeyingThumb = () => (
   </Thumb>
 )
 
-export const ProsignsThumb = () => (
-  <Thumb>
-    <rect x="30" y="12" width="36" height="2.5" />
-    <text x="48" y="38" fontSize="24" {...letter}>
-      SK
-    </text>
-    <circle cx="25" cy="50" r="2.5" />
-    <circle cx="33" cy="50" r="2.5" />
-    <circle cx="41" cy="50" r="2.5" />
-    <rect x="46" y="47.5" width="12" height="5" rx="2.5" />
-    <circle cx="63" cy="50" r="2.5" />
-    <rect x="68" y="47.5" width="12" height="5" rx="2.5" />
-  </Thumb>
-)
-
 export const SpeedThumb = () => (
   <Thumb>
     <g fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round">

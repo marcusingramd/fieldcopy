@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Button, Link, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Play20Regular, Speaker224Regular, SpeakerMute24Regular } from '@fluentui/react-icons'
-import { Activities, DECODER, FALLING, KEYING, PROSIGNS, SPEED, WORDS, type Activity } from '../components/Activities'
+import { Activities, DECODER, FALLING, KEYING, SPEED, WORDS, type Activity } from '../components/Activities'
 import { Code } from '../components/Code'
 import { Hero } from '../components/Hero'
 import { Profile } from '../components/Profile'
@@ -14,7 +14,7 @@ import { useData } from '../lib/store'
 const LEARN: Activity = {
   href: '#learn',
   name: 'Learn',
-  text: 'Learn a few new characters in each level, then answer 20 prompts. You need 90% to pass.',
+  text: 'Learn a few new characters in each level, then test yourself. There are also levels for prosigns, Q-codes and abbreviations.',
   thumb: <LearnThumb />,
 }
 
@@ -24,8 +24,6 @@ const REFERENCE: Activity = {
   text: 'Look up any character, or translate between text and Morse.',
   thumb: <ReferenceThumb />,
 }
-
-const ALL = [LEARN, FALLING, WORDS, SPEED, PROSIGNS, KEYING, DECODER, REFERENCE]
 
 // The default speeds, where the gap between letters works out at about 11 dits.
 const FARNSWORTH = { wpm: 20, effectiveWpm: 10 }
@@ -233,8 +231,15 @@ export function Home({ onStart }: { onStart: () => void }) {
       <Profile onStart={onStart} />
 
       <section className={s.section}>
-        {heading('Activities')}
-        <Activities items={practiced ? [SPEED, WORDS, FALLING, PROSIGNS, KEYING, DECODER, LEARN, REFERENCE] : ALL} />
+        {heading('Learn and practice')}
+        <Activities
+          items={practiced ? [SPEED, WORDS, FALLING, KEYING, LEARN] : [LEARN, FALLING, WORDS, SPEED, KEYING]}
+        />
+      </section>
+
+      <section className={s.section}>
+        {heading('Tools')}
+        <Activities items={[DECODER, REFERENCE]} />
       </section>
 
       <section className={s.section}>

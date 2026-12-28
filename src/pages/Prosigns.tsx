@@ -1,33 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, ProgressBar, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
+import { Button, ProgressBar, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Dismiss24Regular, Speaker248Regular } from '@fluentui/react-icons'
 import { CodeText, Signal } from '../components/CodeText'
-import { SpeedSettings } from '../components/SpeedSettings'
-import { StartScreen } from '../components/StartScreen'
 import { SilentToggle } from '../components/SilentToggle'
 import { play, stop } from '../lib/audio'
-import {
-  CODE_GROUPS,
-  CODE_PROMPTS,
-  buildCodeRound,
-  codePrompt,
-  isLearned,
-  type CodeGroup,
-  type CodeStep,
-} from '../lib/codes'
+import { CODE_GROUPS, CODE_LEVELS, CODE_PROMPTS, buildCodeRound, codePrompt } from '../lib/codes'
 import { keepStorage } from '../lib/device'
-import { recordCode } from '../lib/levels'
+import { PASS, recordCode } from '../lib/levels'
 import { getData, updateProgress, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
 
 const REQUEUE_AFTER = 2
 const NEXT_DELAY = 1300
-
-const TEXT: Record<CodeGroup, string> = {
-  prosigns: 'Short signals that keep a contact running smoothly. Letters with a line above are sent as one signal.',
-  qcodes: 'Three-letter codes that stand for common phrases. Add a question mark to turn most of them into a question.',
-  abbreviations: 'Shortened words and phrases you will hear in most contacts.',
-}
 
 const useStyles = makeStyles({
   root: {
@@ -80,26 +64,31 @@ const useStyles = makeStyles({
   choice: { minWidth: 0, minHeight: '60px', padding: '8px 12px', touchAction: 'manipulation' },
 })
 
-export function Prosigns({ onExit }: { onExit: () => void }) {
+interface Props {
+  level: number
+  onExit: () => void
+  onNext: () => void
+}
+
+/** A level of prosigns, Q-codes or abbreviations. */
+export function Prosigns({ level, onExit, onNext }: Props) {
   const s = useStyles()
-  const { settings, progress } = useData()
-  const { silent } = settings
-  const [group, setGroup] = useState<CodeGroup>('prosigns')
-  const [steps, setSteps] = useState<CodeStep[] | null>(null)
+  const { silent } = useData().settings
+  const { group, number } = CODE_LEVELS[level]
+  const [steps, setSteps] = useState(() => buildCodeRound(getData().progress, level))
   const [index, setIndex] = useState(0)
   const [answer, setAnswer] = useState<string | null>(null)
   // Forward one for each right answer, back one for each wrong, as in Learn.
   const [position, setPosition] = useState(0)
   const [results, setResults] = useState<{ id: string; correct: boolean }[]>([])
 
-  const step = steps?.[index]
+  const step = steps.at(index)
   const correct = answer !== null && answer === step?.item.meaning
   const wrong = answer !== null && !correct
-  const { items } = CODE_GROUPS[group]
-  const learned = items.filter((c) => isLearned(progress, c.id)).length
+  const score = results.length ? results.filter((r) => r.correct).length / results.length : 0
 
-  const start = () => {
-    setSteps(buildCodeRound(getData().progress, group))
+  const restart = () => {
+    setSteps(buildCodeRound(getData().progress, level))
     setIndex(0)
     setAnswer(null)
     setPosition(0)
@@ -116,7 +105,7 @@ export function Prosigns({ onExit }: { onExit: () => void }) {
   }, [])
 
   const respond = (meaning: string) => {
-    if (!steps || step?.kind !== 'prompt' || answer !== null) return
+    if (step?.kind !== 'prompt' || answer !== null) return
     const ok = meaning === step.item.meaning
     setAnswer(meaning)
     updateProgress((p) => recordCode(p, step.item.id, ok, silent))
@@ -144,10 +133,15 @@ export function Prosigns({ onExit }: { onExit: () => void }) {
     return () => clearTimeout(timer)
   }, [correct, advance])
 
-  const finished = steps !== null && !step
+  const finished = !step
   useEffect(() => {
-    if (finished) keepStorage()
-  }, [finished])
+    if (!finished) return
+    keepStorage()
+    updateProgress((p) => ({
+      ...p,
+      scores: { ...p.scores, codes: { ...p.scores.codes, [level]: Math.max(score, p.scores.codes[level] ?? 0) } },
+    }))
+  }, [finished, level, score])
 
   useKeydown((e) => {
     if (e.key === 'Escape') return onExit()
@@ -183,43 +177,17 @@ export function Prosigns({ onExit }: { onExit: () => void }) {
     </div>
   )
 
-  if (!steps) {
-    return (
-      <div className={s.root}>
-        {bar}
-        <StartScreen
-          title="Prosigns"
-          options={
-            <TabList selectedValue={group} onTabSelect={(_, d) => setGroup(d.value as CodeGroup)}>
-              {Object.entries(CODE_GROUPS).map(([id, g]) => (
-                <Tab key={id} value={id}>
-                  {g.name}
-                </Tab>
-              ))}
-            </TabList>
-          }
-          text={TEXT[group]}
-          stats={Object.values(CODE_GROUPS).map((g) => ({
-            label: `${g.name} learned`,
-            value: `${g.items.filter((c) => isLearned(progress, c.id)).length}/${g.items.length}`,
-          }))}
-          settings={!silent && <SpeedSettings />}
-          onStart={start}
-        />
-      </div>
-    )
-  }
-
   if (!step) {
     const missed = [...new Set(results.filter((r) => !r.correct).map((r) => r.id))]
-    const score = results.filter((r) => r.correct).length / (results.length || 1)
+    const passed = score >= PASS
+    const hasNext = passed && level + 1 < CODE_LEVELS.length
     return (
       <div className={s.root}>
         {bar}
         <div className={s.stage}>
           <Text className={s.big}>{Math.round(score * 100)}%</Text>
           <Text size={500}>
-            {learned} of {items.length} learned
+            {passed ? `${CODE_GROUPS[group].name} level ${number} passed` : `${PASS * 100}% to pass`}
           </Text>
           {missed.length > 0 && (
             <Text className={mergeClasses(s.body, s.muted)}>
@@ -233,12 +201,14 @@ export function Prosigns({ onExit }: { onExit: () => void }) {
             </Text>
           )}
           <div className={s.slot}>
-            <Button size="large" onClick={() => setSteps(null)}>
-              Change
+            <Button size="large" appearance={hasNext ? 'secondary' : 'primary'} onClick={restart}>
+              {passed ? 'Repeat' : 'Try again'}
             </Button>
-            <Button size="large" appearance="primary" onClick={start}>
-              Continue
-            </Button>
+            {hasNext && (
+              <Button size="large" appearance="primary" onClick={onNext}>
+                Next level
+              </Button>
+            )}
           </div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { PASS } from './levels'
 import { signals } from './morse'
 import type { Progress } from './store'
 
@@ -119,13 +120,39 @@ export const findProsign = (code: string): CodeItem | undefined =>
 
 export const CODE_IDS = new Set(ALL_CODES.map((c) => c.id))
 
-export const CODE_PROMPTS = 12
-const NEW_PER_ROUND = 4
+export const CODE_PROMPTS = 16
+const LEVEL_SIZE = 4
 const CHOICES = 4
 const LEARNED_RUN = '111'
 
 /** Learned once the last three answers were right. */
 export const isLearned = (progress: Progress, id: string) => !!progress.codes[id]?.recent.endsWith(LEARNED_RUN)
+
+export interface CodeLevel {
+  group: CodeGroup
+  /** Position within the group. */
+  number: number
+  items: CodeItem[]
+}
+
+export const CODE_LEVELS: CodeLevel[] = (Object.keys(CODE_GROUPS) as CodeGroup[]).flatMap((group) => {
+  const { items } = CODE_GROUPS[group]
+  const count = Math.ceil(items.length / LEVEL_SIZE)
+  // Split evenly, so the last level is not left with a single code.
+  const edge = (i: number) => Math.ceil((i * items.length) / count)
+  return Array.from({ length: count }, (_, i) => ({ group, number: i + 1, items: items.slice(edge(i), edge(i + 1)) }))
+})
+
+/** A level is done once passed, or once all its codes are learned. */
+export const isCodeLevelDone = (progress: Progress, level: number) =>
+  (progress.scores.codes[level] ?? 0) >= PASS || CODE_LEVELS[level].items.every((c) => isLearned(progress, c.id))
+
+/** Each group can be started at any time. */
+export const isCodeLevelUnlocked = (progress: Progress, level: number) =>
+  progress.experience === 'alphabet' ||
+  CODE_LEVELS[level].number === 1 ||
+  isCodeLevelDone(progress, level) ||
+  isCodeLevelDone(progress, level - 1)
 
 export type CodeStep = { kind: 'teach'; item: CodeItem } | { kind: 'prompt'; item: CodeItem; choices: string[] }
 
@@ -145,24 +172,21 @@ export function codePrompt(group: CodeGroup, item: CodeItem): CodeStep {
   return { kind: 'prompt', item, choices: shuffle([item.meaning, ...shuffle([...others]).slice(0, CHOICES - 1)]) }
 }
 
-/** Introduces a few new codes, then mixes them with ones met before, those not yet learned first. */
-export function buildCodeRound(progress: Progress, group: CodeGroup): CodeStep[] {
-  const { items } = CODE_GROUPS[group]
-  const fresh = items.filter((c) => !progress.codes[c.id]).slice(0, NEW_PER_ROUND)
-  const met = shuffle(items.filter((c) => progress.codes[c.id])).sort(
-    (a, b) => Number(isLearned(progress, a.id)) - Number(isLearned(progress, b.id)),
-  )
-  const review = met.slice(0, CODE_PROMPTS - fresh.length * 2)
-  const pool = [...fresh, ...review]
+/** Introduces the level's codes, then mixes them with ones from earlier levels, those not yet learned first. */
+export function buildCodeRound(progress: Progress, level: number): CodeStep[] {
+  const { group, number, items } = CODE_LEVELS[level]
+  const teach = isCodeLevelDone(progress, level) ? [] : items.filter((c) => !isLearned(progress, c.id))
+  const earlier = CODE_LEVELS.slice(level - number + 1, level).flatMap((l) => l.items)
+  const review = shuffle(earlier).sort((a, b) => Number(isLearned(progress, a.id)) - Number(isLearned(progress, b.id)))
   const prompts: CodeItem[] = []
   while (prompts.length < CODE_PROMPTS) {
-    // Each pass covers everything once, without the same code twice in a row.
-    let pass = shuffle(pool)
-    if (pass.length > 1 && pass[0] === prompts.at(-1)) pass = [...pass.slice(1), pass[0]]
+    // Each pass covers the level and one earlier code, without the same code twice in a row.
+    let pass = shuffle([...items, ...review.splice(0, 1)])
+    if (pass[0] === prompts.at(-1)) pass = [...pass.slice(1), pass[0]]
     prompts.push(...pass)
   }
   return [
-    ...fresh.map((item): CodeStep => ({ kind: 'teach', item })),
+    ...teach.map((item): CodeStep => ({ kind: 'teach', item })),
     ...prompts.slice(0, CODE_PROMPTS).map((item) => codePrompt(group, item)),
   ]
 }

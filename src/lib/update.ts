@@ -13,8 +13,8 @@ export function keepUpdated() {
   let waiting = false
 
   const reload = () => {
-    // Practice screens have no navigation bar.
-    if (waiting && document.querySelector('nav')) location.reload()
+    // Practice screens have no navigation bar, and the decoder is marked while in use.
+    if (waiting && document.querySelector('nav') && !document.querySelector('[data-busy]')) location.reload()
   }
   serviceWorker.addEventListener('controllerchange', () => {
     waiting = true

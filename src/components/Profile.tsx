@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Input, Link, ProgressBar, Text, makeStyles, tokens } from '@fluentui/react-components'
 import { Edit20Regular, LockClosed20Regular } from '@fluentui/react-icons'
-import { ALL_CODES, isLearned } from '../lib/codes'
+import { ALL_CODES, CODE_LEVELS, isCodeLevelDone, isLearned } from '../lib/codes'
 import { MODES, isDone, masteredCount } from '../lib/levels'
 import { ALL_CHARS } from '../lib/morse'
 import { NAME_LENGTH, updateName, useData } from '../lib/store'
@@ -40,6 +40,7 @@ export function Profile({ onStart }: { onStart: () => void }) {
   const { levels } = MODES[mode]
   const mastered = masteredCount(progress)
   const done = levels.filter((_, i) => isDone(progress, mode, i)).length
+  const codesDone = CODE_LEVELS.filter((_, i) => isCodeLevelDone(progress, i)).length
   const practiced = progress.experience === 'alphabet'
   const fresh = !practiced && !Object.keys(progress.chars).length && !Object.keys(progress.codes).length
 
@@ -52,10 +53,10 @@ export function Profile({ onStart }: { onStart: () => void }) {
     },
   ]
   const stats = [
-    { label: 'Levels complete', value: `${done}/${levels.length}` },
+    { label: 'Character levels', value: `${done}/${levels.length}` },
+    { label: 'Prosign levels', value: `${codesDone}/${CODE_LEVELS.length}` },
     { label: 'Speed (WPM)', value: best.speed || '–' },
     { label: 'Falling signals', value: best.falling || '–' },
-    { label: 'Falling words', value: best.fallingWords || '–' },
     { label: 'Word copy', value: best.words ? `${best.words}/${ROUND}` : '–' },
     { label: 'Callsigns', value: best.callsigns ? `${best.callsigns}/${ROUND}` : '–' },
     { label: 'Keyed characters', value: best.keyedCharacters ? `${best.keyedCharacters}%` : '–' },
@@ -114,7 +115,7 @@ export function Profile({ onStart }: { onStart: () => void }) {
               Start level 1
             </Button>
           ) : (
-            <Button as="a" href={practiced ? '#activities' : '#learn'} appearance="primary" className={s.push}>
+            <Button as="a" href={practiced ? '#practice' : '#learn'} appearance="primary" className={s.push}>
               {practiced ? 'Practice' : 'Continue'}
             </Button>
           ))}

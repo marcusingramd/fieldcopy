@@ -63,11 +63,10 @@ export interface Progress {
   /** Prosigns, Q-codes and abbreviations. */
   codes: Record<string, Stats>
   /** Best score per level, 0–1. */
-  scores: Record<Mode, Record<number, number>>
+  scores: Record<Mode | 'codes', Record<number, number>>
   /** Best activity scores. */
   best: {
     falling: number
-    fallingWords: number
     words: number
     callsigns: number
     keyedCharacters: number
@@ -112,8 +111,8 @@ const emptyProgress = (): Progress => ({
   mode: 'simple',
   chars: {},
   codes: {},
-  scores: { simple: {}, koch: {} },
-  best: { falling: 0, fallingWords: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0, speed: 0 },
+  scores: { simple: {}, koch: {}, codes: {} },
+  best: { falling: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0, speed: 0 },
 })
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -185,7 +184,7 @@ function parse(raw: unknown): Data {
   // Saved before the question was added.
   else if (Object.keys(progress.chars).length || Object.keys(progress.codes).length) progress.experience = 'new'
   if (isObject(p.scores)) {
-    for (const mode of ['simple', 'koch'] as const) {
+    for (const mode of ['simple', 'koch', 'codes'] as const) {
       const scores = p.scores[mode]
       if (!isObject(scores)) continue
       for (const [level, score] of Object.entries(scores)) {
@@ -196,7 +195,6 @@ function parse(raw: unknown): Data {
   if (isObject(p.best)) {
     progress.best = {
       falling: Math.round(clamp(p.best.falling, 0, 1e6, 0)),
-      fallingWords: Math.round(clamp(p.best.fallingWords, 0, 1e6, 0)),
       words: Math.round(clamp(p.best.words, 0, 10, 0)),
       callsigns: Math.round(clamp(p.best.callsigns, 0, 10, 0)),
       keyedCharacters: Math.round(clamp(p.best.keyedCharacters, 0, 100, 0)),

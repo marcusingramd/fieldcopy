@@ -15,7 +15,7 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components'
-import { Dismiss24Regular, Mic20Regular, Stop20Regular, TabDesktop20Regular } from '@fluentui/react-icons'
+import { Mic20Regular, Stop20Regular, TabDesktop20Regular } from '@fluentui/react-icons'
 import { DecoderModes } from '../components/DecoderModes'
 import { Waterfall } from '../components/Waterfall'
 import { ValueSlider } from '../components/ValueSlider'
@@ -23,7 +23,6 @@ import { MODELS } from '../decoder/models'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 import { DEFAULT_SETTINGS, updateSettings, useData, type DecoderSettings } from '../lib/store'
 import { canShare, useDecoder, type Problem } from '../decoder/listen'
-import { useKeydown } from '../lib/useKeydown'
 
 const PROBLEMS: Record<Problem, string> = {
   denied: "The microphone is blocked. Allow it for this site in your browser's settings.",
@@ -36,14 +35,9 @@ const PROBLEMS: Record<Problem, string> = {
 
 const useStyles = makeStyles({
   root: {
-    minHeight: '100dvh',
     display: 'flex',
     flexDirection: 'column',
     gap: '16px',
-    width: '100%',
-    maxWidth: '720px',
-    margin: '0 auto',
-    padding: '12px 16px calc(16px + env(safe-area-inset-bottom))',
   },
   bar: { display: 'flex', alignItems: 'center', gap: '12px', height: '40px' },
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px' },
@@ -75,7 +69,7 @@ const useStyles = makeStyles({
   },
 })
 
-export function Decoder({ onExit }: { onExit: () => void }) {
+export function Decoder() {
   const s = useStyles()
   const { decoder } = useData().settings
   const {
@@ -103,19 +97,12 @@ export function Decoder({ onExit }: { onExit: () => void }) {
     output.current?.scrollTo(0, output.current.scrollHeight)
   }, [text, pending])
 
-  useKeydown((e) => {
-    if (e.key === 'Escape') onExit()
-  })
-
   const state = status !== 'listening' ? '' : hz ? `${Math.round(hz)} Hz${wpm ? `, ${wpm} WPM` : ''}` : 'Listening…'
 
   if (status === 'none' || status === 'loading') {
     const { model } = MODELS[decoder.mode]
     return (
-      <div className={s.root}>
-        <div className={s.bar}>
-          <Button data-toolbar appearance="subtle" icon={<Dismiss24Regular />} aria-label="Exit" onClick={onExit} />
-        </div>
+      <div className={s.root} data-busy={status === 'loading' || undefined}>
         {status === 'none' ? (
           <DecoderModes
             mode={decoder.mode}
@@ -138,9 +125,8 @@ export function Decoder({ onExit }: { onExit: () => void }) {
   }
 
   return (
-    <div className={s.root}>
+    <div className={s.root} data-busy>
       <div className={s.bar}>
-        <Button data-toolbar appearance="subtle" icon={<Dismiss24Regular />} aria-label="Exit" onClick={onExit} />
         <Text as="h1" size={500} weight="semibold" style={{ margin: 0 }}>
           Decoder
         </Text>
