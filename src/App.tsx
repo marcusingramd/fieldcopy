@@ -1,11 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { FluentProvider, Link, Tab, TabList, Text, makeStyles, tokens } from '@fluentui/react-components'
+import { Button, FluentProvider, Link, Tab, TabList, Text, makeStyles, tokens } from '@fluentui/react-components'
 import {
   BookOpen24Regular,
   Apps24Regular,
   HeadphonesSoundWave24Regular,
   HatGraduation24Regular,
   Home24Regular,
+  Keyboard24Regular,
+  Settings24Filled,
   Settings24Regular,
 } from '@fluentui/react-icons'
 import { SilentBanner } from './components/SilentBanner'
@@ -17,6 +19,7 @@ import { useData } from './lib/store'
 import { Decoder } from './pages/Decoder'
 import { Falling } from './pages/Falling'
 import { Home } from './pages/Home'
+import { KeyerPage } from './pages/Keyer'
 import { Keying } from './pages/Keying'
 import { PracticePage } from './pages/PracticePage'
 import { Prosigns } from './pages/Prosigns'
@@ -32,14 +35,14 @@ const PAGES = [
   { id: 'home', name: 'Home', icon: <Home24Regular /> },
   { id: 'learn', name: 'Learn', icon: <HatGraduation24Regular /> },
   { id: 'practice', name: 'Practice', icon: <Apps24Regular /> },
+  { id: 'keyer', name: 'Keyer', icon: <Keyboard24Regular /> },
   { id: 'decoder', name: 'Decoder', icon: <HeadphonesSoundWave24Regular /> },
   { id: 'reference', name: 'Reference', icon: <BookOpen24Regular /> },
-  { id: 'options', name: 'Settings', icon: <Settings24Regular /> },
 ]
 
 const NARROW = '@media (max-width: 599px)'
 /** Where the tabs no longer fit beside the title. */
-const BOTTOM_NAV = '@media (max-width: 679px)'
+const BOTTOM_NAV = '@media (max-width: 719px)'
 
 const useStyles = makeStyles({
   root: {
@@ -55,8 +58,10 @@ const useStyles = makeStyles({
     height: '56px',
     padding: '0 max(24px, env(safe-area-inset-left))',
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    [NARROW]: { height: '48px', padding: '0 16px' },
+    [NARROW]: { height: '48px', padding: '0 8px 0 16px' },
   },
+  current: { color: tokens.colorBrandForeground1 },
+  title: { margin: '0 auto 0 0' },
   topNav: { marginLeft: 'auto', marginRight: '8px', [BOTTOM_NAV]: { display: 'none' } },
   bottomNav: {
     display: 'none',
@@ -127,6 +132,7 @@ function pageFromHash(): string {
     id === 'keying' ||
     id === 'prosigns' ||
     id === 'speed' ||
+    id === 'options' ||
     PAGES.some((p) => p.id === id)
   )
     return id
@@ -192,7 +198,7 @@ export function App() {
       ) : (
         <div className={s.root}>
           <header className={s.header}>
-            <Text as="h1" size={400} weight="semibold" style={{ margin: 0 }}>
+            <Text as="h1" size={400} weight="semibold" className={s.title}>
               Morse Trainer
             </Text>
             <TabList
@@ -207,10 +213,20 @@ export function App() {
               ))}
             </TabList>
             <SilentToggle />
+            <Button
+              as="a"
+              href="#options"
+              appearance="subtle"
+              icon={page === 'options' ? <Settings24Filled className={s.current} /> : <Settings24Regular />}
+              aria-label="Settings"
+              title="Settings"
+              aria-current={page === 'options' ? 'page' : undefined}
+            />
           </header>
           <main className={s.main}>
             {page === 'home' ? <Home onStart={() => setLevel({ mode: progress.mode, level: 0 })} /> : null}
             {page === 'practice' ? <PracticePage /> : null}
+            {page === 'keyer' ? <KeyerPage /> : null}
             {page === 'decoder' ? <Decoder /> : null}
             {tab === 'learn' ? (
               <Learn codes={page === 'prosigns'} onStart={(mode, l) => setLevel({ mode, level: l })} />

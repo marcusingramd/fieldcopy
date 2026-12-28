@@ -138,7 +138,7 @@ function parseKeying(raw: unknown): KeyingSettings {
     straight: binding(raw.straight, base.straight),
     dit: same ? base.dit : dit,
     dah: same ? base.dah : dah,
-    wpm: clamp(raw.wpm, 5, 30, base.wpm),
+    wpm: clamp(raw.wpm, 5, 40, base.wpm),
     dahLength: clamp(raw.dahLength, 2, 4, base.dahLength),
   }
 }

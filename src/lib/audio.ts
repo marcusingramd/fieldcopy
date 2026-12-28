@@ -68,6 +68,24 @@ export function stop() {
   playing?.cut()
 }
 
+/** Seconds on the clock that `sendCode` uses. */
+export const clock = (settings: AudioSettings) => (settings.silent ? performance.now() / 1000 : context().currentTime)
+
+/** Schedules one character at a set time. Returns when it ends and a way to cut it short. */
+export function sendCode(code: string, at: number, dit: number, settings: AudioSettings) {
+  const tone = settings.silent ? null : createTone(settings)
+  let t = at
+  let end = at
+  for (const symbol of code) {
+    end = t + (symbol === '-' ? 3 : 1) * dit
+    tone?.on(t)
+    tone?.off(end)
+    t = end + dit
+  }
+  tone?.end(end + 0.05)
+  return { end, cut: () => tone?.cut() }
+}
+
 /** Seconds of silence between characters and between words. */
 function gaps({ wpm, effectiveWpm }: AudioSettings) {
   if (effectiveWpm >= wpm) return { char: 3.6 / wpm, word: 8.4 / wpm }

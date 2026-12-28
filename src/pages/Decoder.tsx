@@ -1,9 +1,5 @@
 import { useEffect, useRef } from 'react'
 import {
-  Accordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
   Button,
   Field,
   Link,
@@ -20,6 +16,7 @@ import {
   tokens,
 } from '@fluentui/react-components'
 import { Mic20Regular, Stop20Regular, TabDesktop20Regular } from '@fluentui/react-icons'
+import { Box, Boxes } from '../components/Box'
 import { DecoderDetails } from '../components/DecoderDetails'
 import { DecoderModes } from '../components/DecoderModes'
 import { Waterfall } from '../components/Waterfall'
@@ -58,9 +55,6 @@ const useStyles = makeStyles({
     textAlign: 'center',
     justifyItems: 'center',
   },
-  boxes: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '12px' },
-  box: { borderRadius: tokens.borderRadiusLarge, backgroundColor: tokens.colorNeutralBackground3 },
-  panel: { margin: '0 12px 12px' },
   muted: { color: tokens.colorNeutralForeground3 },
   output: {
     height: '200px',
@@ -214,118 +208,108 @@ export function Decoder() {
         {text}
         <span className={s.muted}>{pending}</span>
       </div>
-      <Accordion multiple collapsible defaultOpenItems={['settings']} className={s.boxes}>
-        <AccordionItem value="settings" className={s.box}>
-          <AccordionHeader as="h2" expandIconPosition="end">
-            <Text weight="semibold">Settings</Text>
-          </AccordionHeader>
-          <AccordionPanel className={s.panel}>
-            <div className={s.controls}>
-              {!shared && inputs.length > 1 && (
-                <Field label="Input">
-                  <Select
-                    value={inputs.some((d) => d.deviceId === decoder.input) ? decoder.input : ''}
-                    onChange={(_, d) => {
-                      stop()
-                      change({ input: d.value })
-                    }}
-                  >
-                    <option value="">Default</option>
-                    {inputs.map((d) => (
-                      <option key={d.deviceId} value={d.deviceId}>
-                        {d.label}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              )}
-              <Field hint="Turn it up for faint signals, or down if random letters appear.">
-                <ValueSlider
-                  label="Sensitivity"
-                  unit=""
-                  min={1}
-                  max={10}
-                  step={1}
-                  value={decoder.sensitivity}
-                  onChange={(sensitivity) => change({ sensitivity })}
-                />
-              </Field>
-              <Field
-                label="Noise reduction"
-                hint="Cuts voices and other sounds close to the signal. Strong can also lose some letters."
-              >
-                <RadioGroup
-                  layout="horizontal"
-                  value={decoder.noise}
-                  onChange={(_, d) => change({ noise: d.value as DecoderSettings['noise'] })}
-                  style={{ marginLeft: -8 }}
+      <Boxes open={['Settings']}>
+        <Box title="Settings">
+          <div className={s.controls}>
+            {!shared && inputs.length > 1 && (
+              <Field label="Input">
+                <Select
+                  value={inputs.some((d) => d.deviceId === decoder.input) ? decoder.input : ''}
+                  onChange={(_, d) => {
+                    stop()
+                    change({ input: d.value })
+                  }}
                 >
-                  <Radio value="off" label="Off" />
-                  <Radio value="light" label="Light" />
-                  <Radio value="strong" label="Strong" />
-                </RadioGroup>
+                  <option value="">Default</option>
+                  {inputs.map((d) => (
+                    <option key={d.deviceId} value={d.deviceId}>
+                      {d.label}
+                    </option>
+                  ))}
+                </Select>
               </Field>
-              <Field
-                label="Pitch"
-                hint={
-                  decoder.hz === null
-                    ? 'Follows the strongest signal. Tap a signal in the picture above to stay on it.'
-                    : 'Only listens to this pitch and ignores other sounds.'
+            )}
+            <Field hint="Turn it up for faint signals, or down if random letters appear.">
+              <ValueSlider
+                label="Sensitivity"
+                unit=""
+                min={1}
+                max={10}
+                step={1}
+                value={decoder.sensitivity}
+                onChange={(sensitivity) => change({ sensitivity })}
+              />
+            </Field>
+            <Field
+              label="Noise reduction"
+              hint="Cuts voices and other sounds close to the signal. Strong can also lose some letters."
+            >
+              <RadioGroup
+                layout="horizontal"
+                value={decoder.noise}
+                onChange={(_, d) => change({ noise: d.value as DecoderSettings['noise'] })}
+                style={{ marginLeft: -8 }}
+              >
+                <Radio value="off" label="Off" />
+                <Radio value="light" label="Light" />
+                <Radio value="strong" label="Strong" />
+              </RadioGroup>
+            </Field>
+            <Field
+              label="Pitch"
+              hint={
+                decoder.hz === null
+                  ? 'Follows the strongest signal. Tap a signal in the picture above to stay on it.'
+                  : 'Only listens to this pitch and ignores other sounds.'
+              }
+            >
+              <RadioGroup
+                layout="horizontal"
+                value={decoder.hz === null ? 'auto' : 'fixed'}
+                onChange={(_, d) => change({ hz: d.value === 'auto' ? null : Math.round((hz ?? 600) / 10) * 10 })}
+                style={{ marginLeft: -8 }}
+              >
+                <Radio value="auto" label="Automatic" />
+                <Radio value="fixed" label="Fixed" />
+              </RadioGroup>
+            </Field>
+            {decoder.hz !== null && (
+              <ValueSlider
+                label="Fixed pitch"
+                unit="Hz"
+                min={MIN_HZ}
+                max={MAX_HZ}
+                step={10}
+                value={decoder.hz}
+                onChange={(hz) => change({ hz })}
+              />
+            )}
+            <div>
+              <Button
+                onClick={() =>
+                  change({
+                    ...DEFAULT_SETTINGS.decoder,
+                    mode: decoder.mode,
+                    source: decoder.source,
+                    input: decoder.input,
+                  })
                 }
               >
-                <RadioGroup
-                  layout="horizontal"
-                  value={decoder.hz === null ? 'auto' : 'fixed'}
-                  onChange={(_, d) => change({ hz: d.value === 'auto' ? null : Math.round((hz ?? 600) / 10) * 10 })}
-                  style={{ marginLeft: -8 }}
-                >
-                  <Radio value="auto" label="Automatic" />
-                  <Radio value="fixed" label="Fixed" />
-                </RadioGroup>
-              </Field>
-              {decoder.hz !== null && (
-                <ValueSlider
-                  label="Fixed pitch"
-                  unit="Hz"
-                  min={MIN_HZ}
-                  max={MAX_HZ}
-                  step={10}
-                  value={decoder.hz}
-                  onChange={(hz) => change({ hz })}
-                />
-              )}
-              <div>
-                <Button
-                  onClick={() =>
-                    change({
-                      ...DEFAULT_SETTINGS.decoder,
-                      mode: decoder.mode,
-                      source: decoder.source,
-                      input: decoder.input,
-                    })
-                  }
-                >
-                  Reset settings
-                </Button>
-              </div>
+                Reset settings
+              </Button>
             </div>
-          </AccordionPanel>
-        </AccordionItem>
-        <AccordionItem value="advanced" className={s.box}>
-          <AccordionHeader as="h2" expandIconPosition="end">
-            <Text weight="semibold">Advanced</Text>
-          </AccordionHeader>
-          <AccordionPanel className={s.panel}>
-            <DecoderDetails
-              mode={decoder.mode}
-              engine={engine}
-              stats={stats}
-              inputRate={inputRate}
-              count={(text + pending).replaceAll(' ', '').length}
-            />
-          </AccordionPanel>
-        </AccordionItem>
-      </Accordion>
+          </div>
+        </Box>
+        <Box title="Advanced">
+          <DecoderDetails
+            mode={decoder.mode}
+            engine={engine}
+            stats={stats}
+            inputRate={inputRate}
+            count={(text + pending).replaceAll(' ', '').length}
+          />
+        </Box>
+      </Boxes>
       <Text size={200} className={s.muted}>
         The sound is decoded on your device and is never uploaded. Uses{' '}
         <Link inline href="https://github.com/e04/web-deep-cw-decoder" target="_blank" rel="noreferrer">

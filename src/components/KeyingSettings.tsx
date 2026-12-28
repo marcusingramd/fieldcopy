@@ -28,7 +28,7 @@ export function KeyingSpeed() {
       label="Keying speed"
       unit="WPM"
       min={5}
-      max={30}
+      max={40}
       value={keying.wpm}
       onChange={(wpm) => updateSettings({ keying: { ...keying, wpm } })}
     />

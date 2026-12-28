@@ -67,6 +67,17 @@ const MORE_PUNCTUATION: Record<string, string> = {
   '.-..-.': '"',
   '.--.-.': '@',
 }
+/** Sent when typed, but keyed they are read as prosigns. */
+const SEND_ONLY: Record<string, string> = { '(': '-.--.', '+': '.-.-.' }
+const TO_MORSE: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(MORE_PUNCTUATION).map(([code, char]) => [char, code])),
+  ...SEND_ONLY,
+  ...MORSE,
+}
+/** Phones often type curly quotes. */
+const PLAIN: Record<string, string> = { '‘': "'", '’': "'", '“': '"', '”': '"', '–': '-', '—': '-' }
+export const encodeAny = (char: string): string | undefined => TO_MORSE[PLAIN[char] ?? char.toUpperCase()]
+
 export const decodeAny = (code: string): string | undefined => FROM_MORSE.get(code) ?? MORE_PUNCTUATION[code]
 
 export const decodeChar = (code: string): string | undefined => FROM_MORSE.get(code)

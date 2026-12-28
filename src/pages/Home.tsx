@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Button, Link, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Play20Regular, Speaker224Regular, SpeakerMute24Regular } from '@fluentui/react-icons'
-import { Activities, DECODER, FALLING, KEYING, SPEED, WORDS, type Activity } from '../components/Activities'
+import { Activities, DECODER, FALLING, KEYER, KEYING, SPEED, WORDS, type Activity } from '../components/Activities'
 import { Code } from '../components/Code'
 import { Hero } from '../components/Hero'
 import { Profile } from '../components/Profile'
@@ -239,7 +239,7 @@ export function Home({ onStart }: { onStart: () => void }) {
 
       <section className={s.section}>
         {heading('Tools')}
-        <Activities items={[DECODER, REFERENCE]} />
+        <Activities items={[KEYER, DECODER, REFERENCE]} />
       </section>
 
       <section className={s.section}>

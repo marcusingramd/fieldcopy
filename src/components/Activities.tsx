@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Text, makeStyles, tokens } from '@fluentui/react-components'
 import { ChevronRight20Regular } from '@fluentui/react-icons'
-import { DecoderThumb, FallingThumb, KeyingThumb, SpeedThumb, WordsThumb } from './Thumbs'
+import { DecoderThumb, FallingThumb, KeyerThumb, KeyingThumb, SpeedThumb, WordsThumb } from './Thumbs'
 
 export interface Activity {
   href: string
@@ -37,6 +37,13 @@ export const DECODER: Activity = {
   name: 'Decoder',
   text: 'Listen to Morse code from your microphone or another browser tab and turn it into text.',
   thumb: <DecoderThumb />,
+}
+
+export const KEYER: Activity = {
+  href: '#keyer',
+  name: 'Keyer',
+  text: 'Send Morse with a key and see it as text, or type text and hear it sent in Morse.',
+  thumb: <KeyerThumb />,
 }
 
 export const KEYING: Activity = {

@@ -98,6 +98,19 @@ export const SpeedThumb = () => (
   </Thumb>
 )
 
+export const KeyerThumb = () => (
+  <Thumb>
+    <rect x="16" y="14" width="64" height="36" rx="4" fill="none" stroke="currentColor" strokeWidth="2.5" />
+    {[24, 34, 44, 54, 64].map((x) => (
+      <g key={x}>
+        <rect x={x} y="22" width="6" height="5" rx="1" />
+        <rect x={x} y="30" width="6" height="5" rx="1" opacity="0.6" />
+      </g>
+    ))}
+    <rect x="32" y="39" width="30" height="5" rx="2.5" />
+  </Thumb>
+)
+
 export const DecoderThumb = () => (
   <Thumb>
     <rect x="25" y="14" width="12" height="22" rx="6" />
