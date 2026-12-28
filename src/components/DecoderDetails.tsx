@@ -26,7 +26,7 @@ const useStyles = makeStyles({
     width: '100%',
     display: 'flex',
     alignItems: 'flex-end',
-    backgroundColor: tokens.colorNeutralBackground3,
+    backgroundColor: tokens.colorNeutralBackground6,
   },
   bar: { width: '100%', backgroundColor: tokens.colorBrandBackground },
   muted: { color: tokens.colorNeutralForeground3 },

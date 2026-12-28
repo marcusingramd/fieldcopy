@@ -59,7 +59,7 @@ const useStyles = makeStyles({
     justifyItems: 'center',
   },
   boxes: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '12px' },
-  box: { border: `1px solid ${tokens.colorNeutralStroke1}`, borderRadius: tokens.borderRadiusMedium },
+  box: { borderRadius: tokens.borderRadiusLarge, backgroundColor: tokens.colorNeutralBackground3 },
   panel: { margin: '0 12px 12px' },
   muted: { color: tokens.colorNeutralForeground3 },
   output: {
