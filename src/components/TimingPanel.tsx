@@ -30,6 +30,7 @@ const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase200,
     '@media (max-width: 599px)': { padding: '10px 12px' },
   },
+  wide: { maxWidth: 'none' },
   speed: { display: 'flex', justifyContent: 'space-between', gap: '4px 12px', flexWrap: 'wrap' },
   strips: { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '4px 12px', alignItems: 'center' },
   strip: { position: 'relative', height: '10px' },
@@ -65,10 +66,12 @@ interface Props {
   kinds: Kind[]
   /** Leaves out the last character. */
   summary?: boolean
+  /** Fills the space it is in. */
+  wide?: boolean
 }
 
 /** The user's timing beside the standard at the chosen speed. */
-export function TimingPanel({ timing, keying, kinds, summary }: Props) {
+export function TimingPanel({ timing, keying, kinds, summary, wide }: Props) {
   const s = useStyles()
   const dit = ditLength(keying)
   const wpm = keyedWpm(timing)
@@ -93,7 +96,7 @@ export function TimingPanel({ timing, keying, kinds, summary }: Props) {
   )
 
   return (
-    <div className={s.root}>
+    <div className={mergeClasses(s.root, wide && s.wide)}>
       <div className={s.speed}>
         <Text size={200} weight="semibold">
           Your speed: {wpm ? speed(wpm) : '–'}

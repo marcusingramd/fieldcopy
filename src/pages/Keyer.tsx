@@ -123,14 +123,12 @@ function Key() {
           </Button>
         </div>
       </div>
+      <TimingPanel wide timing={timing} keying={keying} kinds={KINDS} />
       <Boxes open={['Settings']}>
         <Box title="Settings">
           <div className={s.settings}>
             <KeyingSettings />
           </div>
-        </Box>
-        <Box title="Timing">
-          <TimingPanel timing={timing} keying={keying} kinds={KINDS} />
         </Box>
       </Boxes>
     </div>
