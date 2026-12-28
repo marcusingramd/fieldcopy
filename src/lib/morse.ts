@@ -56,6 +56,19 @@ export function signals(word: string): string[] {
   return [...word].map((c) => MORSE[c]).filter(Boolean)
 }
 
+/** Recognized when keyed freely, but not taught. */
+const MORE_PUNCTUATION: Record<string, string> = {
+  '.----.': "'",
+  '-.-.--': '!',
+  '-.--.-': ')',
+  '---...': ':',
+  '-.-.-.': ';',
+  '-....-': '-',
+  '.-..-.': '"',
+  '.--.-.': '@',
+}
+export const decodeAny = (code: string): string | undefined => FROM_MORSE.get(code) ?? MORE_PUNCTUATION[code]
+
 export const decodeChar = (code: string): string | undefined => FROM_MORSE.get(code)
 
 export function encode(text: string): string {

@@ -2,15 +2,19 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Button, ProgressBar, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { Dismiss24Regular } from '@fluentui/react-icons'
 import { Code } from '../components/Code'
+import { CodeText } from '../components/CodeText'
 import { KeyingSettings, KeyingSpeed } from '../components/KeyingSettings'
 import { StartScreen } from '../components/StartScreen'
+import { TimingPanel } from '../components/TimingPanel'
 import { SilentToggle } from '../components/SilentToggle'
 import { wake } from '../lib/audio'
+import { ALL_CODES, findProsign } from '../lib/codes'
 import { keepStorage } from '../lib/device'
 import { Keyer, type Contact } from '../lib/keyer'
 import { knownChars, pickReview } from '../lib/levels'
-import { MORSE, decodeChar } from '../lib/morse'
+import { MORSE, decodeAny, decodeChar } from '../lib/morse'
 import { getData, updateProgress, updateSettings, useData } from '../lib/store'
+import { addTiming, ditLength, emptyTiming, type Kind, type Mark } from '../lib/timing'
 import { buildRound } from '../lib/words'
 
 type Mode = 'characters' | 'words' | 'free'
@@ -19,10 +23,20 @@ const CHARACTERS = 20
 const NEXT_DELAY = 500
 const FREE_LENGTH = 60
 
+/** What was keyed freely: text, a prosign's id, or a signal that means nothing. */
+type Item = { char: string } | { prosign: string } | { unknown: string }
+
+/** Gaps that can be measured in each mode, along with the tones. */
+const MEASURED: Record<Mode, Kind[]> = {
+  characters: ['dit', 'dah', 'element'],
+  words: ['dit', 'dah', 'element', 'letter'],
+  free: ['dit', 'dah', 'element', 'letter', 'word'],
+}
+
 const TEXT: Record<Mode, string> = {
   characters: 'Key each character shown.',
   words: 'Key each word shown, pausing between letters.',
-  free: 'Key anything you like and see it as text.',
+  free: 'Key anything you like and see it as text. Prosigns are recognized too.',
 }
 
 const useStyles = makeStyles({
@@ -46,7 +60,8 @@ const useStyles = makeStyles({
     justifyContent: 'center',
     gap: '16px',
     minHeight: '320px',
-    '@media (min-width: 600px)': { maxHeight: '480px' },
+    paddingBottom: '16px',
+    '@media (min-width: 600px)': { maxHeight: '560px' },
   },
   body: { maxWidth: '400px', textAlign: 'center' },
   slot: { display: 'flex', gap: '8px', marginTop: '8px' },
@@ -69,6 +84,9 @@ const useStyles = makeStyles({
   },
   signal: { height: '28px', fontSize: '24px', display: 'flex', alignItems: 'center' },
   note: { minHeight: '20px', display: 'flex', alignItems: 'center', gap: '12px' },
+  item: { margin: '0 0.2em' },
+  prosign: { color: tokens.colorBrandForeground1 },
+  unknown: { fontSize: '16px', verticalAlign: 'middle' },
   hint: { fontSize: '12px' },
   right: { color: tokens.colorPaletteGreenForeground1 },
   wrong: { color: tokens.colorPaletteRedForeground1 },
@@ -78,6 +96,7 @@ const useStyles = makeStyles({
   pad: {
     flex: 1,
     height: '128px',
+    '@media (max-height: 700px)': { height: '88px' },
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
@@ -108,7 +127,8 @@ export function Keying({ onExit }: { onExit: () => void }) {
   const [results, setResults] = useState<{ char: string; correct: boolean }[]>([])
   /** The last wrong signal, until the letter is keyed correctly. */
   const [mistake, setMistake] = useState<string | null>(null)
-  const [text, setText] = useState('')
+  const [items, setItems] = useState<Item[]>([])
+  const [timing, setTiming] = useState(emptyTiming)
   const [signal, setSignal] = useState({ code: '', on: false })
   const [down, setDown] = useState<Contact[]>([])
 
@@ -116,10 +136,18 @@ export function Keying({ onExit }: { onExit: () => void }) {
   const complete = phase === 'playing' && mode !== 'free' && letter >= prompt.length
   const score = results.length ? Math.round((results.filter((r) => r.correct).length / results.length) * 100) : 0
 
-  const onChar = (code: string) => {
+  const addItem = (item: Item) => setItems((all) => [...all, item].slice(-FREE_LENGTH))
+
+  const onChar = (code: string, marks: Mark[]) => {
     if (phase !== 'playing') return
+    setTiming((t) => ({ ...t, last: { code, marks } }))
+    if (mode === 'free') {
+      // First, because BT is the same signal as an equals sign.
+      const prosign = findProsign(code)
+      const char = decodeAny(code)
+      return addItem(prosign ? { prosign: prosign.id } : char ? { char } : { unknown: code })
+    }
     const char = decodeChar(code)
-    if (mode === 'free') return setText((t) => (t + (char ?? '?')).slice(-FREE_LENGTH))
     if (complete) return
     const target = prompt[letter]
     if (char !== target) return setMistake(code)
@@ -128,18 +156,36 @@ export function Keying({ onExit }: { onExit: () => void }) {
     setLetter(letter + 1)
   }
   const onWord = () => {
-    if (phase === 'playing' && mode === 'free') setText((t) => (t && !t.endsWith(' ') ? t + ' ' : t))
+    if (phase === 'playing' && mode === 'free') addItem({ char: ' ' })
   }
-  const handlers = useRef({ onChar, onWord })
+  const onTiming = (kind: Kind, seconds: number) => {
+    if (phase !== 'playing') return
+    if (kind === 'letter' || kind === 'word') {
+      if (mode === 'characters') return
+      // Within a prompted word every pause is between letters. Pauses before a word or after a mistake do not count.
+      if (mode === 'words') {
+        if (letter === 0 || complete || mistake !== null) return
+        kind = 'letter'
+      }
+    }
+    setTiming((t) => addTiming(t, kind, seconds, ditLength(keying)))
+  }
+  const isUnfinished = (code: string) => {
+    const target = MORSE[prompt[letter]]
+    return mode !== 'free' && !!target && target !== code && target.startsWith(code)
+  }
+  const handlers = useRef({ onChar, onWord, onTiming, isUnfinished })
   useEffect(() => {
-    handlers.current = { onChar, onWord }
+    handlers.current = { onChar, onWord, onTiming, isUnfinished }
   })
 
   const [keyer] = useState(
     () =>
       new Keyer({
         onSignal: (code, on) => setSignal({ code, on }),
-        onChar: (code) => handlers.current.onChar(code),
+        onChar: (code, marks) => handlers.current.onChar(code, marks),
+        onTiming: (kind, seconds) => handlers.current.onTiming(kind, seconds),
+        isUnfinished: (code) => handlers.current.isUnfinished(code),
         onWord: () => handlers.current.onWord(),
       }),
   )
@@ -220,7 +266,8 @@ export function Keying({ onExit }: { onExit: () => void }) {
     setLetter(0)
     setResults([])
     setMistake(null)
-    setText('')
+    setItems([])
+    setTiming(emptyTiming())
     setPhase('playing')
   }
 
@@ -316,6 +363,7 @@ export function Keying({ onExit }: { onExit: () => void }) {
           <Text className={s.big}>{score}%</Text>
           <Text size={500}>Best {mode === 'words' ? progress.best.keyedWords : progress.best.keyedCharacters}%</Text>
           {missed.length > 0 && <Text className={mergeClasses(s.body, s.muted)}>Missed: {missed.join(' ')}</Text>}
+          <TimingPanel summary timing={timing} keying={keying} kinds={MEASURED[mode]} />
           <div className={s.slot}>
             <Button size="large" onClick={() => setPhase('ready')}>
               Change
@@ -352,13 +400,30 @@ export function Keying({ onExit }: { onExit: () => void }) {
   )
 
   const wrongChar = mistake === null ? null : decodeChar(mistake)
+  const wrongProsign = mistake === null ? undefined : findProsign(mistake)
+  /** The last thing keyed, whether or not a space followed. */
+  const latest = items.findLast((x) => !('char' in x && x.char === ' '))
   return (
     <div className={s.root}>
       {bar}
       <div className={s.stage}>
         {mode === 'free' ? (
           <div className={s.free} aria-live="polite">
-            {text}
+            {items.map((item, i) =>
+              'char' in item ? (
+                item.char
+              ) : (
+                <span key={i} className={s.item}>
+                  {'prosign' in item ? (
+                    <span className={s.prosign}>
+                      <CodeText id={item.prosign} />
+                    </span>
+                  ) : (
+                    <Code code={item.unknown} className={mergeClasses(s.unknown, s.wrong)} />
+                  )}
+                </span>
+              ),
+            )}
           </div>
         ) : (
           <div className={mergeClasses(s.target, prompt.length > 5 && s.small, complete && s.right)}>
@@ -379,19 +444,44 @@ export function Keying({ onExit }: { onExit: () => void }) {
         <div className={s.signal}>{signal.code && <Code code={signal.code} />}</div>
         <div className={s.note} aria-live="polite">
           {mode === 'free' ? (
-            <Button disabledFocusable={!text} onClick={() => setText('')}>
-              Clear
-            </Button>
+            <>
+              {latest && 'prosign' in latest && (
+                <Text>
+                  Prosign <CodeText id={latest.prosign} />: {ALL_CODES.find((c) => c.id === latest.prosign)?.meaning}
+                </Text>
+              )}
+              {latest && 'unknown' in latest && <Text className={s.wrong}>Not a character or prosign</Text>}
+              <Button
+                disabledFocusable={!items.length}
+                onClick={() => {
+                  setItems([])
+                  setTiming(emptyTiming())
+                }}
+              >
+                Clear
+              </Button>
+            </>
           ) : (
             mistake !== null && (
               <>
-                <Text className={s.wrong}>{wrongChar ? `You keyed ${wrongChar}` : 'Not a character'}</Text>
+                <Text className={s.wrong}>
+                  {wrongChar ? (
+                    `You keyed ${wrongChar}`
+                  ) : wrongProsign ? (
+                    <>
+                      You keyed <CodeText id={wrongProsign.id} />
+                    </>
+                  ) : (
+                    'Not a character'
+                  )}
+                </Text>
                 <Text>{prompt[letter]} is</Text>
                 <Code code={MORSE[prompt[letter]]} className={s.hint} />
               </>
             )
           )}
         </div>
+        <TimingPanel timing={timing} keying={keying} kinds={MEASURED[mode]} />
       </div>
       <div className={s.pads}>
         {keying.type === 'straight' ? pad('straight', 'Key') : [pad('dit', 'Dit'), pad('dah', 'Dah')]}

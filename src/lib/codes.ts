@@ -1,3 +1,4 @@
+import { signals } from './morse'
 import type { Progress } from './store'
 
 /** Angle brackets mean the letters are sent as one signal, with no gaps. */
@@ -110,6 +111,12 @@ export const CODE_GROUPS = Object.fromEntries(
 ) as Record<CodeGroup, { name: string; items: CodeItem[] }>
 
 export const ALL_CODES = Object.values(CODE_GROUPS).flatMap((g) => g.items)
+
+const PROSIGNS = new Map(ALL_CODES.filter((c) => c.id.startsWith('<')).map((c) => [signals(c.id)[0], c]))
+/** The prosign a signal stands for. The mistake signal is eight dits, but few people count them. */
+export const findProsign = (code: string): CodeItem | undefined =>
+  PROSIGNS.get(/^\.{7,}$/.test(code) ? '........' : code)
+
 export const CODE_IDS = new Set(ALL_CODES.map((c) => c.id))
 
 export const CODE_PROMPTS = 12
