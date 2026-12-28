@@ -36,7 +36,7 @@ export const MODELS: Record<
     model: 'DeepCW small and Fieldcopy reader',
     text: 'Works out which station is sending and shows the contact as a chat, with times in UTC, callsigns, names and reports.',
     parameters: '1 million',
-    files: [file(narrowUrl, 1_185_741, 0.8), file(readerUrl, 3_100_000, 2.8), RUNTIME],
+    files: [file(narrowUrl, 1_185_741, 0.8), file(readerUrl, 3_744_876, 3.1), RUNTIME],
   },
   accurate: {
     name: 'Accurate',
