@@ -3,7 +3,7 @@ import * as ort from 'onnxruntime-web/wasm'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import modelUrl from './deepcw-narrow.onnx?url'
 import type { DecoderSettings } from '../lib/store'
-import { findSpeed } from './speed'
+import { findPace } from './speed'
 import { RATE, STEP, findTone, spectrogram } from './signal'
 
 export type FromWorker =
@@ -19,9 +19,11 @@ const VOCABULARY = ',./0123456789?ABCDEFGHIJKLMNOPQRSTUVWXYZ '
 const BLANK = VOCABULARY.length
 
 const WINDOW_SECONDS = 12
-const EVERY_SECONDS = 1
-/** Characters this close to the end may still be cut off. */
-const SETTLE_SECONDS = 2.5
+const EVERY_SECONDS = 0.5
+/** The share of the time that may be spent decoding, for slow devices. */
+const LOAD = 0.4
+/** Characters this close to the end may still be cut off. The longest takes 19 dits, but most are much shorter. */
+const SETTLE = { min: 1, max: 2.5, dits: 12 }
 /** Unsure characters wait this long for more context. */
 const WAIT_SECONDS = 5
 const SURE = 0.65
@@ -62,6 +64,10 @@ let earlier: Character[] = []
 let speeds: number[] = []
 let busy = false
 let generation = 0
+/** Seconds the last run took. */
+let took = 0
+/** The last final character, to tell whether a word ended after it. */
+let final: Character | null = null
 let settings: DecoderSettings = { source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null }
 
 const REDUCTION = { off: 0, light: 0.6, strong: 1 }
@@ -77,6 +83,11 @@ function push(samples: Float32Array) {
 /** Needs two readings before it shows anything. */
 const steadySpeed = () =>
   speeds.length < 2 ? null : Math.round(speeds.toSorted((a, b) => a - b)[Math.floor(speeds.length / 2)])
+
+const settleSeconds = () => {
+  const wpm = steadySpeed()
+  return wpm === null ? SETTLE.max : Math.min(SETTLE.max, Math.max(SETTLE.min, (SETTLE.dits * 1.2) / wpm))
+}
 
 interface Character {
   char: string
@@ -125,13 +136,15 @@ async function run() {
   const { data, dims } = spectrogram(input, hz, REDUCTION[settings.noise])
   const results = await model.run({ [model.inputNames[0]]: new ort.Tensor('float32', data, dims) })
   if (turn !== generation) return
-  const speed = findSpeed(input, hz)
-  if (speed !== null) speeds = [...speeds, speed].slice(-STEADY)
+  const pace = findPace(input, hz)
+  if (pace) speeds = [...speeds, pace.wpm].slice(-STEADY)
+  const settle = settleSeconds()
   const start = now - WINDOW_SECONDS
   let text = ''
   let pending = ''
   let holding = false
   const readings: Character[] = []
+  let previous = final
   for (const read of characters(results[model.outputNames[0]])) {
     const at = start + read.time
     if (at <= settled + SHIFT_SECONDS) continue
@@ -139,14 +152,21 @@ async function run() {
     const before = earlier.find((c) => Math.abs(c.time - at) <= SHIFT_SECONDS)
     const { char, sure } = before && before.sure > read.sure ? before : read
     readings.push({ char, sure, time: at })
+    // The model sometimes misses the space between words, mostly in fast Morse.
+    const from = previous?.time
+    const spaced = previous?.char === ' ' || char === ' '
+    const gap = from !== undefined && !spaced && pace?.wordGaps.some((g) => start + g > from && start + g < at)
+    const shown = gap ? ' ' + char : char
+    previous = { char, sure, time: at }
     const age = now - at
     // Once one character has to wait, so do those after it.
-    if (!holding && age >= (sure >= SURE ? SETTLE_SECONDS : WAIT_SECONDS)) {
-      if (sure >= minSure(settings.sensitivity)) text += char
+    if (!holding && age >= (sure >= SURE ? settle : WAIT_SECONDS)) {
+      if (sure >= minSure(settings.sensitivity)) text += shown
       settled = at
+      final = previous
     } else {
       holding = true
-      if (sure >= minSure(settings.sensitivity)) pending += char
+      if (sure >= minSure(settings.sensitivity)) pending += shown
     }
   }
   waiting = pending
@@ -161,6 +181,7 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
       earlier = []
       speeds = []
       waiting = ''
+      final = null
       if (heard) post({ type: 'result', text: ' ', pending: '', hz: null, wpm: null })
     }
     settings = data.settings
@@ -173,13 +194,18 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     waiting = ''
     earlier = []
     speeds = []
+    final = null
     return
   }
   push(data.samples)
-  if (busy || heard - decodedAt < EVERY_SECONDS * RATE) return
+  if (busy || heard - decodedAt < Math.max(EVERY_SECONDS, took / LOAD) * RATE) return
   busy = true
   decodedAt = heard
+  const began = performance.now()
   run()
     .catch(() => post({ type: 'failed' }))
-    .finally(() => (busy = false))
+    .finally(() => {
+      took = (performance.now() - began) / 1000
+      busy = false
+    })
 }

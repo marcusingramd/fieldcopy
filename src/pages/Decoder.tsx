@@ -112,7 +112,7 @@ export function Decoder({ onExit }: { onExit: () => void }) {
         {shared
           ? 'Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio is shared.'
           : 'Hold your device near the sound.'}{' '}
-        Text appears a few seconds after it is sent.
+        Text appears a second or two after it is sent.
       </Text>
       {!shared && inputs.length > 1 && (
         <Field label="Input" style={{ maxWidth: 440 }}>
