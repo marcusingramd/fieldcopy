@@ -75,8 +75,69 @@ function agreed(values: string[], valid: (v: string) => boolean = () => true): s
   return best
 }
 
+const list = (words: string) => new Set(words.trim().split(/\s+/))
+
 /** Never a name or place, whatever the model makes of them. */
-const PLAIN = new Set('NAME OP QTH RST UR HR IS HW BT AR SK KN BK DE ES FB TU TNX R K RIG ANT WX PWR'.split(' '))
+const PLAIN = list('NAME OP QTH RST UR HR IS HW BT AR SK KN BK DE ES FB TU TNX R K RIG ANT WX PWR')
+
+/** Words that come right before someone's own name. */
+const CUES = list('NAME OP NM HANDLE')
+/** Words that are followed by a thing, not by someone's name. */
+const LINKS = list('A AN THE ON IN AT OF INTO WITH BY MY UR YOUR OUR HIS HER THIS THAT NO ANY SOME I WE')
+/** Ordinary words that are sometimes sent where a name could be. Leaves out those that are also names. */
+const ORDINARY = list(`
+A AN THE AND BUT OR IF SO AS AT BY IN ON OF OFF OUT UP DOWN TO FOR FROM WITH I ME MY WE US OUR YOU YOUR U HE SHE HIS HER IT ITS
+THEY THIS THAT THESE THERE HERE WHERE WHEN WHAT WHO HOW WHY AM IS ARE BE BEEN WAS WERE DO DID DOES DOING DONE GO GOING GONE WENT
+COME CAME GET GOT GIVE GAVE TAKE TOOK MAKE MADE SEE SAW SEEN HEAR HEARD COPY CALL CALLS CALLING WORK WORKED WORKING JOB RUN RUNNING
+USE USED USING BUILD BUILT KIT KEY KEYS RIG RIGS RADIO STATION SIGNAL SIGNALS SIG SIGS BAND BANDS POWER WIRE ANTENNA BEAM DIPOLE
+VERTICAL TOWER TUNER AMP PADDLE PADDLES FIST SPEED CODE NOISE WEATHER RAIN SNOW SUN SUNNY WIND WINDY COLD WARM HOT WET DRY CLOUDY
+GOOD GUD GREAT NICE FINE BEST BETTER BAD OLD NEW BIG SMALL LONG SHORT HIGH LOW FAST SLOW HARD EASY VERY MUCH MANY MORE MOST SOME
+ANY ALL BOTH EACH EVERY OTHER SAME ONLY JUST STILL ALSO AGAIN AGN NOW NW THEN TODAY TONIGHT TOMORROW YESTERDAY MORNING EVENING
+NIGHT DAY WEEK MONTH YEAR YEARS YR YRS TIME HOUR HOURS LICENSED RETIRED HOME HOUSE GARDEN TREE TREES HILL MOUNTAIN LAKE RIVER PARK
+FIELD TOWN CITY ROAD CAR DOG CAT WIFE FAMILY FRIEND FRIENDS COFFEE TEA BEER DINNER LUNCH CLUB CONTEST TEST NET BOOK MUSIC GAME PLAY
+TRY LISTEN SEND SENDING SENT QRT QRZ QRX QRP QRO QRM QRN QSB QSY QSL QSO PSE PLS THANKS WELCOME HAPPY GLAD SURE MAYBE SORRY WOW YES
+NO NOT ONE TWO THREE FOUR FIVE SIX TEN FIRST LAST NEXT BACK AWAY NEAR FAR BUG HAND STRAIGHT HPE HOPE CUAGN CUL WID ABT INTO OVER
+`)
+
+/**
+ * The model sometimes takes an ordinary word for a name. Those go back to being ordinary, unless they follow a word
+ * such as NAME or were given as a name elsewhere in the conversation.
+ */
+function checkNames(letters: Letter[], readings: Reading[]): Reading[] {
+  const words: (Word & { from: number; to: number })[] = []
+  letters.forEach((l, i) => {
+    if (l.char === ' ' || (i && letters[i - 1].char !== ' ')) return
+    let to = i + 1
+    while (to < letters.length && letters[to].char !== ' ') to++
+    const [word] = toWords(letters.slice(i, to), readings.slice(i, to))
+    words.push({ ...word, from: i, to })
+  })
+  // The word before, or before that when a name is sent several times.
+  const before = words.map((w, i) => {
+    while (i && words[i - 1].text === w.text) i--
+    return words[i - 1] as Word | undefined
+  })
+  const cued = (i: number) => {
+    const word = before[i]?.text ?? ''
+    return CUES.has(word) || (word.length > 2 && !ORDINARY.has(word) && distance(word, 'NAME') < 2)
+  }
+  const given = new Set<string>()
+  words.forEach((w, i) => {
+    if (w.label === 'name' && (cued(i) || (/^(IS|HR)$/.test(before[i]?.text ?? '') && !ORDINARY.has(w.text))))
+      given.add(w.text)
+  })
+  const isGiven = (text: string) =>
+    given.has(text) || (text.length > 3 && !ORDINARY.has(text) && [...given].some((n) => distance(n, text) < 2))
+
+  const checked = readings.slice()
+  words.forEach((w, i) => {
+    if (w.label !== 'name' || cued(i) || isGiven(w.text)) return
+    if (!ORDINARY.has(w.text) && !LINKS.has(before[i]?.text ?? '')) return
+    w.label = 'other'
+    for (let k = w.from; k < w.to; k++) checked[k] = { ...checked[k], label: 'other' }
+  })
+  return checked
+}
 
 /** Joins the letters of each word, and gives it the label most of its letters have. */
 function toWords(letters: Letter[], readings: Reading[]): Word[] {
@@ -219,7 +280,8 @@ function assign(turns: Turn[], fresh: number): Turn[][] {
 }
 
 /** Turns read letters into who said what. `fresh` is the first letter the model read in its latest run. */
-export function converse(letters: Letter[], readings: Reading[], fresh: number): Conversation {
+export function converse(letters: Letter[], read: Reading[], fresh: number): Conversation {
+  const readings = checkNames(letters, read)
   const begins = starts(letters, readings)
   const firstLetter = letters.findIndex((l) => l.char !== ' ')
   if (firstLetter < 0) return { stations: [], messages: [] }
@@ -263,6 +325,8 @@ export function converse(letters: Letter[], readings: Reading[], fresh: number):
   // Names, places and reports say something about the sender or about whoever they are talking to.
   const names = stations.map((): string[] => [])
   const places = stations.map((): string[] => [])
+  const said = new Set<string>()
+  const introduces = (turn: Turn, at: number) => INTRODUCES.has(turn.words[at - 1]?.text)
   turns.forEach((turn, i) => {
     const addressed = agreed(turn.other, isCall)
     const partner =
@@ -271,7 +335,18 @@ export function converse(letters: Letter[], readings: Reading[], fresh: number):
       turns.slice(i + 1).find((t) => t.station !== turn.station)?.station
     let introduced = false
     for (const { text, at } of groups(turn.words, 'name', ' ')) {
-      introduced = INTRODUCES.has(turn.words[at - 1]?.text) || (introduced && turn.words[at - 1]?.label === 'name')
+      introduced = introduces(turn, at) || (introduced && turn.words[at - 1]?.label === 'name')
+      // Someone who only sends their name, as in UR 599 PAUL 73, has it repeated back by the other station.
+      const repeated = () =>
+        turns
+          .slice(i + 1)
+          .some(
+            (t) =>
+              t.station === partner &&
+              groups(t.words, 'name', ' ').some((g) => g.text === text && !introduces(t, g.at)),
+          )
+      if (!introduced && !said.has(text) && repeated()) introduced = true
+      said.add(text)
       if (introduced) names[turn.station].push(text)
       else if (partner !== undefined) names[partner].push(text)
     }
