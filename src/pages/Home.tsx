@@ -226,20 +226,16 @@ export function Home({ onStart }: { onStart: () => void }) {
     )
   }
 
-  const activities = (
-    <section className={s.section}>
-      {heading('Activities')}
-      <Activities items={practiced ? [SPEED, WORDS, FALLING, PROSIGNS, KEYING, DECODER, LEARN, REFERENCE] : ALL} />
-    </section>
-  )
-
   return (
     <>
       <Hero />
 
       <Profile onStart={onStart} />
 
-      {practiced && activities}
+      <section className={s.section}>
+        {heading('Activities')}
+        <Activities items={practiced ? [SPEED, WORDS, FALLING, PROSIGNS, KEYING, DECODER, LEARN, REFERENCE] : ALL} />
+      </section>
 
       <section className={s.section}>
         {heading('What is Morse code?')}
@@ -325,8 +321,6 @@ export function Home({ onStart }: { onStart: () => void }) {
           </div>
         </div>
       </section>
-
-      {!practiced && activities}
     </>
   )
 }

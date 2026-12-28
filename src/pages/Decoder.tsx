@@ -65,7 +65,7 @@ const useStyles = makeStyles({
 export function Decoder({ onExit }: { onExit: () => void }) {
   const s = useStyles()
   const { decoder } = useData().settings
-  const { inputs, status, problem, text, pending, hz, analyser, start, stop, clear } = useDecoder(decoder)
+  const { inputs, status, problem, text, pending, hz, wpm, analyser, start, stop, clear } = useDecoder(decoder)
   const shared = decoder.source === 'shared' && canShare
   const change = (patch: Partial<DecoderSettings>) => updateSettings({ decoder: { ...decoder, ...patch } })
   const output = useRef<HTMLDivElement>(null)
@@ -79,7 +79,13 @@ export function Decoder({ onExit }: { onExit: () => void }) {
   })
 
   const state =
-    status === 'loading' ? 'Loading…' : status === 'idle' ? '' : hz ? `Signal at ${Math.round(hz)} Hz` : 'Listening…'
+    status === 'loading'
+      ? 'Loading…'
+      : status === 'idle'
+        ? ''
+        : hz
+          ? `${Math.round(hz)} Hz${wpm ? `, ${wpm} WPM` : ''}`
+          : 'Listening…'
 
   return (
     <div className={s.root}>

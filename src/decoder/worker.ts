@@ -3,13 +3,14 @@ import * as ort from 'onnxruntime-web/wasm'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import modelUrl from './deepcw-narrow.onnx?url'
 import type { DecoderSettings } from '../lib/store'
+import { findSpeed } from './speed'
 import { RATE, STEP, findTone, spectrogram } from './signal'
 
 export type FromWorker =
   | { type: 'ready' }
   | { type: 'failed' }
   /** `text` is final. `pending` may still change as more is heard. */
-  | { type: 'result'; text: string; pending: string; hz: number | null }
+  | { type: 'result'; text: string; pending: string; hz: number | null; wpm: number | null }
 
 export type ToWorker =
   { type: 'audio'; samples: Float32Array } | { type: 'settings'; settings: DecoderSettings } | { type: 'reset' }
@@ -26,6 +27,8 @@ const WAIT_SECONDS = 5
 const SURE = 0.65
 /** Sound older than this is not read again, because characters get cut off as they leave the window. */
 const OLDEST_SECONDS = 8
+/** Speed readings to take the middle of, so an odd one does not show. */
+const STEADY = 5
 /** The same character can move a little between runs. */
 const SHIFT_SECONDS = 0.12
 
@@ -55,6 +58,8 @@ let settled = 0
 let waiting = ''
 /** The last run's readings, timed from the start of listening. */
 let earlier: Character[] = []
+/** The latest speed readings, one per run. */
+let speeds: number[] = []
 let busy = false
 let generation = 0
 let settings: DecoderSettings = { source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null }
@@ -68,6 +73,10 @@ function push(samples: Float32Array) {
   audio.set(samples, audio.length - samples.length)
   heard += samples.length
 }
+
+/** Needs two readings before it shows anything. */
+const steadySpeed = () =>
+  speeds.length < 2 ? null : Math.round(speeds.toSorted((a, b) => a - b)[Math.floor(speeds.length / 2)])
 
 interface Character {
   char: string
@@ -109,12 +118,15 @@ async function run() {
     // The signal has ended, so nothing more will change what was left.
     const rest = waiting
     waiting = ''
+    speeds = []
     if (rest) settled = now
-    return post({ type: 'result', text: rest, pending: '', hz: null })
+    return post({ type: 'result', text: rest, pending: '', hz: null, wpm: null })
   }
   const { data, dims } = spectrogram(input, hz, REDUCTION[settings.noise])
   const results = await model.run({ [model.inputNames[0]]: new ort.Tensor('float32', data, dims) })
   if (turn !== generation) return
+  const speed = findSpeed(input, hz)
+  if (speed !== null) speeds = [...speeds, speed].slice(-STEADY)
   const start = now - WINDOW_SECONDS
   let text = ''
   let pending = ''
@@ -139,7 +151,7 @@ async function run() {
   }
   waiting = pending
   earlier = readings
-  post({ type: 'result', text, pending, hz })
+  post({ type: 'result', text, pending, hz, wpm: steadySpeed() })
 }
 
 onmessage = ({ data }: MessageEvent<ToWorker>) => {
@@ -147,8 +159,9 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     // Readings at another pitch belong to another signal.
     if (data.settings.hz !== settings.hz) {
       earlier = []
+      speeds = []
       waiting = ''
-      if (heard) post({ type: 'result', text: ' ', pending: '', hz: null })
+      if (heard) post({ type: 'result', text: ' ', pending: '', hz: null, wpm: null })
     }
     settings = data.settings
     return
@@ -159,6 +172,7 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     heard = decodedAt = settled = 0
     waiting = ''
     earlier = []
+    speeds = []
     return
   }
   push(data.samples)

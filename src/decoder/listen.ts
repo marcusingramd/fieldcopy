@@ -63,6 +63,7 @@ export function useDecoder(settings: DecoderSettings) {
   const [text, setText] = useState('')
   const [pending, setPending] = useState('')
   const [hz, setHz] = useState<number | null>(null)
+  const [wpm, setWpm] = useState<number | null>(null)
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null)
   const session = useRef<Session | null>(null)
 
@@ -77,6 +78,7 @@ export function useDecoder(settings: DecoderSettings) {
     setStatus('idle')
     setAnalyser(null)
     setHz(null)
+    setWpm(null)
     // Keep what was still being worked out.
     setPending((rest) => {
       if (rest) setText((t) => t + rest)
@@ -124,6 +126,7 @@ export function useDecoder(settings: DecoderSettings) {
           if (data.text) setText((t) => (t + data.text).replace(/ {2,}/g, ' ').slice(-MAX_TEXT))
           setPending(data.pending)
           setHz(data.hz)
+          setWpm(data.wpm)
         }
       }
       s.worker.onerror = () => fail('load')
@@ -173,5 +176,5 @@ export function useDecoder(settings: DecoderSettings) {
     session.current?.worker.postMessage({ type: 'reset' } satisfies ToWorker)
   }
 
-  return { inputs, status, problem, text, pending, hz, analyser, start, stop, clear }
+  return { inputs, status, problem, text, pending, hz, wpm, analyser, start, stop, clear }
 }
