@@ -39,6 +39,26 @@ function envelope(audio: Float32Array, hz: number): Float32Array {
   return out
 }
 
+/** Recent sound used to notice the end of a letter. */
+const TAIL = 3 * RATE
+/** A gap this many dits long ends a letter. */
+export const LETTER_ENDS = 2
+
+/** Seconds since the last tone ended, and since the letter it belongs to began. */
+export function lastLetter(audio: Float32Array, hz: number, dit: number): { quiet: number; age: number } {
+  const levels = envelope(audio.subarray(audio.length - TAIL), hz)
+  const peak = levels.reduce((a, x) => Math.max(a, x), 0)
+  let end = -1
+  let start = 0
+  for (let f = levels.length - 1; f >= 0; f--) {
+    if (levels[f] > peak * 0.4) {
+      if (end < 0) end = f
+      start = f
+    } else if (end >= 0 && (start - f) * FRAME > LETTER_ENDS * dit) break
+  }
+  return { quiet: (levels.length - 1 - end) * FRAME, age: (levels.length - start) * FRAME }
+}
+
 interface Run {
   start: number
   length: number

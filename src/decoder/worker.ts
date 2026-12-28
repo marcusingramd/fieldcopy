@@ -3,7 +3,7 @@ import * as ort from 'onnxruntime-web/wasm'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import modelUrl from './deepcw-narrow.onnx?url'
 import type { DecoderSettings } from '../lib/store'
-import { findPace } from './speed'
+import { LETTER_ENDS, findPace, lastLetter } from './speed'
 import { RATE, STEP, findTone, spectrogram } from './signal'
 
 export type FromWorker =
@@ -20,8 +20,14 @@ const BLANK = VOCABULARY.length
 
 const WINDOW_SECONDS = 12
 const EVERY_SECONDS = 0.5
+/** Until the speed is known. */
+const EVERY_AT_FIRST = 0.2
 /** The share of the time that may be spent decoding, for slow devices. */
-const LOAD = 0.4
+const LOAD = 0.6
+/** Dits after a tone at which to decode again, so a letter shows as soon as it ends. */
+const CHECKS = [2, 3.5]
+/** Dits that must follow a letter before its reading can outlast later ones. */
+const CONTEXT = 4
 /** Characters this close to the end may still be cut off. The longest takes 19 dits, but most are much shorter. */
 const SETTLE = { min: 1, max: 2.5, dits: 12 }
 /** Unsure characters wait this long for more context. */
@@ -62,6 +68,8 @@ let waiting = ''
 let earlier: Character[] = []
 /** The latest speed readings, one per run. */
 let speeds: number[] = []
+/** The pitch of the last run. */
+let pitch: number | null = null
 let busy = false
 let generation = 0
 /** Seconds the last run took. */
@@ -84,6 +92,17 @@ function push(samples: Float32Array) {
 const steadySpeed = () =>
   speeds.length < 2 ? null : Math.round(speeds.toSorted((a, b) => a - b)[Math.floor(speeds.length / 2)])
 
+/** Whether a letter has ended, or its reading is worth another look, since the last run. */
+function letterEnded(since: number): boolean {
+  const wpm = steadySpeed()
+  if (wpm === null || pitch === null) return false
+  const dit = 1.2 / wpm
+  const { quiet, age } = lastLetter(audio, pitch, dit)
+  // The next letter may already have begun.
+  if (quiet < LETTER_ENDS * dit && since > age + dit) return true
+  return CHECKS.some((dits) => quiet >= dits * dit && quiet - since < dits * dit)
+}
+
 const settleSeconds = () => {
   const wpm = steadySpeed()
   return wpm === null ? SETTLE.max : Math.min(SETTLE.max, Math.max(SETTLE.min, (SETTLE.dits * 1.2) / wpm))
@@ -94,6 +113,8 @@ interface Character {
   time: number
   /** The model's confidence, 0–1. */
   sure: number
+  /** Seconds of sound heard after it. */
+  after?: number
 }
 
 /** Best class per step, with repeats merged. */
@@ -125,6 +146,7 @@ async function run() {
   const input = audio.slice()
   settled = Math.max(settled, now - OLDEST_SECONDS)
   const hz = findTone(input, settings.sensitivity, settings.hz)
+  pitch = hz
   if (hz === null) {
     // The signal has ended, so nothing more will change what was left.
     const rest = waiting
@@ -144,14 +166,21 @@ async function run() {
   let pending = ''
   let holding = false
   const readings: Character[] = []
+  const wpm = steadySpeed()
+  const dit = wpm === null ? null : 1.2 / wpm
+  // A letter still being sent would show as a wrong one.
+  const letter = dit === null ? null : lastLetter(input, hz, dit)
+  const unfinished = letter && dit && letter.quiet < LETTER_ENDS * dit * 0.9 ? now - letter.age : Infinity
   let previous = final
   for (const read of characters(results[model.outputNames[0]])) {
     const at = start + read.time
     if (at <= settled + SHIFT_SECONDS) continue
     // Keep the surest reading, since each one gets worse as the signal leaves the window.
     const before = earlier.find((c) => Math.abs(c.time - at) <= SHIFT_SECONDS)
-    const { char, sure } = before && before.sure > read.sure ? before : read
-    readings.push({ char, sure, time: at })
+    if (at >= unfinished) break
+    const kept = before && before.sure > read.sure && (before.after ?? 0) >= CONTEXT * (dit ?? 0.1) ? before : read
+    const { char, sure } = kept
+    readings.push({ char, sure, time: at, after: kept === before ? before.after : now - at })
     // The model sometimes misses the space between words, mostly in fast Morse.
     const from = previous?.time
     const spaced = previous?.char === ' ' || char === ' '
@@ -171,7 +200,7 @@ async function run() {
   }
   waiting = pending
   earlier = readings
-  post({ type: 'result', text, pending, hz, wpm: steadySpeed() })
+  post({ type: 'result', text, pending, hz, wpm })
 }
 
 onmessage = ({ data }: MessageEvent<ToWorker>) => {
@@ -198,7 +227,13 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     return
   }
   push(data.samples)
-  if (busy || heard - decodedAt < Math.max(EVERY_SECONDS, took / LOAD) * RATE) return
+  const since = (heard - decodedAt) / RATE
+  if (
+    busy ||
+    since < took / LOAD ||
+    !(since >= (speeds.length < 2 ? EVERY_AT_FIRST : EVERY_SECONDS) || letterEnded(since))
+  )
+    return
   busy = true
   decodedAt = heard
   const began = performance.now()
