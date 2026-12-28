@@ -7,6 +7,9 @@ export function ActivitiesPage() {
   const { progress } = useData()
   const { best } = progress
   const learned = ALL_CODES.filter((c) => isLearned(progress, c.id)).length
+  const falling = [best.falling && `Best ${best.falling}`, best.fallingWords && `Words ${best.fallingWords}`].filter(
+    Boolean,
+  )
   const copy = [
     best.words && `Best ${best.words}/${ROUND}`,
     best.callsigns && `Callsigns ${best.callsigns}/${ROUND}`,
@@ -18,7 +21,7 @@ export function ActivitiesPage() {
   return (
     <Activities
       items={[
-        { ...FALLING, detail: best.falling ? `Best ${best.falling}` : undefined },
+        { ...FALLING, detail: falling.join(', ') },
         { ...WORDS, detail: copy.join(', ') },
         { ...SPEED, detail: best.speed ? `Best ${best.speed} WPM` : undefined },
         { ...PROSIGNS, detail: learned ? `${learned} of ${ALL_CODES.length} learned` : undefined },

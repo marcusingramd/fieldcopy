@@ -68,10 +68,18 @@ export function stop() {
   playing?.cut()
 }
 
-/** Seconds one character takes to play. */
-export function duration(char: string, { wpm }: AudioSettings): number {
-  const units = [...MORSE[char]].reduce((sum, c) => sum + (c === '-' ? 4 : 2), -1)
-  return (units * 1.2) / wpm
+/** Seconds of silence between characters and between words. */
+function gaps({ wpm, effectiveWpm }: AudioSettings) {
+  if (effectiveWpm >= wpm) return { char: 3.6 / wpm, word: 8.4 / wpm }
+  // Farnsworth timing (ARRL): stretch only the gaps between characters and words.
+  const extra = (60 * wpm - 37.2 * effectiveWpm) / (effectiveWpm * wpm)
+  return { char: (3 * extra) / 19, word: (7 * extra) / 19 }
+}
+
+/** Seconds one character or word takes to play. */
+export function duration(word: string, settings: AudioSettings): number {
+  const units = [...word].reduce((sum, c) => [...MORSE[c]].reduce((n, x) => n + (x === '-' ? 4 : 2), sum - 1), 0)
+  return (units * 1.2) / settings.wpm + (word.length - 1) * gaps(settings).char
 }
 
 /** Plays text as Morse, replacing anything already playing. `onEnd` is not called if interrupted. */
@@ -80,11 +88,7 @@ export function play(text: string, settings: AudioSettings, onEnd?: () => void) 
   if (settings.silent) return
   const ac = context()
   const dit = 1.2 / settings.wpm
-  // Farnsworth timing (ARRL): stretch only the gaps between characters and words.
-  const eff = Math.min(settings.effectiveWpm, settings.wpm)
-  const extra = (60 * settings.wpm - 37.2 * eff) / (eff * settings.wpm)
-  const charGap = eff < settings.wpm ? (3 * extra) / 19 : 3 * dit
-  const wordGap = eff < settings.wpm ? (7 * extra) / 19 : 7 * dit
+  const gap = gaps(settings)
 
   const tone = createTone(settings, () => {
     if (current !== tone) return
@@ -103,9 +107,9 @@ export function play(text: string, settings: AudioSettings, onEnd?: () => void) 
         end = t + length
         t = end + dit
       }
-      t = end + charGap
+      t = end + gap.char
     }
-    t = end + wordGap
+    t = end + gap.word
   }
 
   tone.end(end + 0.05)

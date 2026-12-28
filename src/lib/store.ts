@@ -64,6 +64,7 @@ export interface Progress {
   /** Best activity scores. */
   best: {
     falling: number
+    fallingWords: number
     words: number
     callsigns: number
     keyedCharacters: number
@@ -109,7 +110,7 @@ const emptyProgress = (): Progress => ({
   chars: {},
   codes: {},
   scores: { simple: {}, koch: {} },
-  best: { falling: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0, speed: 0 },
+  best: { falling: 0, fallingWords: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0, speed: 0 },
 })
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -191,6 +192,7 @@ function parse(raw: unknown): Data {
   if (isObject(p.best)) {
     progress.best = {
       falling: Math.round(clamp(p.best.falling, 0, 1e6, 0)),
+      fallingWords: Math.round(clamp(p.best.fallingWords, 0, 1e6, 0)),
       words: Math.round(clamp(p.best.words, 0, 10, 0)),
       callsigns: Math.round(clamp(p.best.callsigns, 0, 10, 0)),
       keyedCharacters: Math.round(clamp(p.best.keyedCharacters, 0, 100, 0)),

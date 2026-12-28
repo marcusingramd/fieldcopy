@@ -22,7 +22,10 @@ const useStyles = makeStyles({
   push: { marginLeft: 'auto', flexShrink: 0 },
   mastered: { display: 'grid', gap: '8px' },
   line: { display: 'flex', justifyContent: 'space-between', gap: '16px', '& > :last-child': { whiteSpace: 'nowrap' } },
-  stats: { '@media (max-width: 599px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } },
+  stats: {
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    '@media (max-width: 599px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+  },
   muted: { color: tokens.colorNeutralForeground3 },
   notice: { textAlign: 'justify', '@media (max-width: 599px)': { textAlign: 'left' } },
   local: { display: 'flex', gap: '8px', '& svg': { flexShrink: 0 } },
@@ -49,10 +52,10 @@ export function Profile({ onStart }: { onStart: () => void }) {
     },
   ]
   const stats = [
-    practiced
-      ? { label: 'Speed (WPM)', value: best.speed || '–' }
-      : { label: 'Levels complete', value: `${done}/${levels.length}` },
+    { label: 'Levels complete', value: `${done}/${levels.length}` },
+    { label: 'Speed (WPM)', value: best.speed || '–' },
     { label: 'Falling signals', value: best.falling || '–' },
+    { label: 'Falling words', value: best.fallingWords || '–' },
     { label: 'Word copy', value: best.words ? `${best.words}/${ROUND}` : '–' },
     { label: 'Callsigns', value: best.callsigns ? `${best.callsigns}/${ROUND}` : '–' },
     { label: 'Keyed characters', value: best.keyedCharacters ? `${best.keyedCharacters}%` : '–' },

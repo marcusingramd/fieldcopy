@@ -14,7 +14,7 @@ export interface Activity {
 export const FALLING: Activity = {
   href: '#falling',
   name: 'Falling signals',
-  text: 'Type each character before its signal reaches the bottom. It gets faster as you go.',
+  text: 'Type each character or word before its signal reaches the bottom. It gets faster as you go.',
   thumb: <FallingThumb />,
 }
 

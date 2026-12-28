@@ -83,6 +83,21 @@ export function buildRound(progress: Progress, mode: CopyMode): string[] {
   return [...round].sort((a, b) => a.length - b.length)
 }
 
+const ENOUGH_WORDS = 8
+
+/** A word using only `chars`. It never begins with, or begins, one of `others`, so typing can tell them apart. */
+export function pickWord(chars: string[], maxLength: number, others: string[]): string {
+  const set = new Set(chars)
+  const words = WORDS.filter((w) => w.length <= maxLength && usable(w, set))
+  const clash = (word: string) => others.some((o) => o.startsWith(word) || word.startsWith(o))
+  let word = ''
+  for (let i = 0; i < 30 && (!word || clash(word)); i++) {
+    // Too few real words early on: use letter groups.
+    word = words.length >= ENOUGH_WORDS ? pick(words) : group(chars).slice(0, maxLength)
+  }
+  return word
+}
+
 /** Marks which characters of `target` were copied, allowing for missed or extra ones (longest common subsequence). */
 export function compare(target: string, typed: string): boolean[] {
   const n = target.length
