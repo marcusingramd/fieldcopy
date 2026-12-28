@@ -62,8 +62,16 @@ const AROUND = [-12, -11, -10, -9, -8, -7, -6, -5, 5, 6, 7, 8, 9, 10, 11, 12]
 
 const decibels = (a: number, b: number) => 10 * Math.log10(Math.max(a, 1e-9) / Math.max(b, 1e-9))
 
-/** The pitch of the strongest tone, near `fixed` if given, or null if there is only noise. */
-export function findTone(audio: Float32Array, sensitivity: number, fixed: number | null): number | null {
+export interface Tone {
+  /** Null if there is only noise. */
+  hz: number | null
+  /** Decibels the strongest tone stands above the background, and how many it needs. */
+  above: number
+  needed: number
+}
+
+/** The strongest tone, near `fixed` if given. */
+export function findTone(audio: Float32Array, sensitivity: number, fixed: number | null): Tone {
   const first = Math.ceil(MIN_HZ / BIN_HZ)
   const count = Math.floor(MAX_HZ / BIN_HZ) - first + 1
   const frames = Math.floor((audio.length - WINDOW) / DETECT_HOP) + 1
@@ -83,12 +91,10 @@ export function findTone(audio: Float32Array, sensitivity: number, fixed: number
   let best = from
   for (let b = from + 1; b <= to; b++) if (peaks[b] > peaks[best]) best = b
   const others = quantile(peaks.slice().sort(), 0.5)
-  if (
-    decibels(peaks[best], noise) < aboveNoise(sensitivity) ||
-    decibels(peaks[best], others) < aboveOthers(sensitivity, fixed !== null)
-  )
-    return null
-  return (first + best) * BIN_HZ
+  const above = decibels(peaks[best], noise)
+  const needed = aboveNoise(sensitivity)
+  const found = above >= needed && decibels(peaks[best], others) >= aboveOthers(sensitivity, fixed !== null)
+  return { hz: found ? (first + best) * BIN_HZ : null, above, needed }
 }
 
 /**

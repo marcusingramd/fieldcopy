@@ -3,13 +3,44 @@ import * as ort from 'onnxruntime-web/wasm'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
 import { MODELS, type ModelFile } from './models'
 import { LETTER_ENDS, findPace, lastLetter } from './speed'
-import { RATE, STEP, findTone, spectrogram } from './signal'
+import { RATE, STEP, findTone, spectrogram, type Tone } from './signal'
+
+export interface Engine {
+  /** ONNX Runtime version. */
+  version: string
+  threads: number
+  /** Seconds to prepare the model, after downloading. */
+  started: number
+  /** Seconds of sound read at a time. */
+  window: number
+  /** Time steps and pitches the model reads. */
+  input: [number, number]
+}
+
+/** Details of the latest reading. */
+export interface DecoderStats {
+  hz: number | null
+  wpm: number | null
+  above: number
+  needed: number
+  /** Loudness in decibels, where 0 is the loudest possible. */
+  level: number
+  /** Milliseconds a reading takes. */
+  took: number
+  /** Readings per second. */
+  rate: number
+  /** Seconds until a letter is final. */
+  settle: number
+  /** The latest characters and how sure the model is of each, 0–1. */
+  letters: { char: string; sure: number }[]
+}
 
 export type FromWorker =
   /** 0–1 */
   | { type: 'progress'; progress: number }
   /** `slow` if this device can barely keep up. */
-  | { type: 'ready'; slow: boolean }
+  | { type: 'ready'; slow: boolean; engine: Engine }
+  | { type: 'stats'; stats: DecoderStats }
   | { type: 'failed' }
   /** `text` is final. `pending` may still change as more is heard. */
   | { type: 'result'; text: string; pending: string; hz: number | null; wpm: number | null }
@@ -102,6 +133,7 @@ async function load() {
     ),
   )
   post({ type: 'progress', progress: 1 })
+  const starting = performance.now()
   ort.env.wasm.wasmBinary = runtime
   const created = await ort.InferenceSession.create(model)
   audio = new Float32Array(MODES[mode].window * RATE)
@@ -111,7 +143,15 @@ async function load() {
   await infer(created, audio, 600)
   took = (performance.now() - began) / 1000
   session = created
-  post({ type: 'ready', slow: took > SLOW_SECONDS })
+  const { dims } = spectrogram(audio, 600, 0, mode === 'accurate')
+  const engine: Engine = {
+    version: ort.env.versions.web ?? ort.env.versions.common,
+    threads: ort.env.wasm.numThreads ?? 1,
+    started: (performance.now() - starting) / 1000,
+    window: MODES[mode].window,
+    input: [dims[2], dims[3]],
+  }
+  post({ type: 'ready', slow: took > SLOW_SECONDS, engine })
 }
 
 /** The model's output for one pitch. */
@@ -141,6 +181,34 @@ let generation = 0
 let took = 0
 /** The last final character, to tell whether a word ended after it. */
 let final: Character | null = null
+/** The latest final characters. */
+let finals: Character[] = []
+/** When the latest runs began, in seconds of sound. */
+let runs: number[] = []
+let tone: Tone | null = null
+
+const LETTERS_SHOWN = 12
+const RUNS_COUNTED = 10
+
+function stats(): DecoderStats {
+  const recent = audio.subarray(audio.length - RATE / 2)
+  const loudness = Math.sqrt(recent.reduce((sum, x) => sum + x * x, 0) / recent.length)
+  return {
+    hz: pitch,
+    wpm: steadySpeed(),
+    above: tone?.above ?? 0,
+    needed: tone?.needed ?? 0,
+    level: 20 * Math.log10(Math.max(loudness, 1e-5)),
+    took: took * 1000,
+    rate: runs.length < 2 ? 0 : (runs.length - 1) / (runs[runs.length - 1] - runs[0]),
+    settle: settleSeconds(),
+    letters: [...finals, ...(pitch === null ? [] : earlier.filter((c) => c.time > settled))]
+      .filter((c) => c.char !== ' ')
+      .slice(-LETTERS_SHOWN)
+      .map(({ char, sure }) => ({ char, sure })),
+  }
+}
+
 let settings: DecoderSettings = {
   mode: 'fast',
   source: 'microphone',
@@ -220,14 +288,18 @@ async function run() {
   const input = audio.slice()
   const recent = input.subarray(input.length - RECENT_SECONDS * RATE)
   settled = Math.max(settled, now - oldest)
-  const hz = findTone(recent, settings.sensitivity, settings.hz)
+  tone = findTone(recent, settings.sensitivity, settings.hz)
+  const { hz } = tone
   pitch = hz
   if (hz === null) {
     // The signal has ended, so nothing more will change what was left.
     const rest = waiting
     waiting = ''
     speeds = []
-    if (rest) settled = now
+    if (rest) {
+      finals = [...finals, ...earlier.filter((c) => c.time > settled)].slice(-LETTERS_SHOWN * 2)
+      settled = now
+    }
     return post({ type: 'result', text: rest, pending: '', hz: null, wpm: null })
   }
   const output = await infer(session, input, hz)
@@ -269,6 +341,7 @@ async function run() {
       if (sure >= minSure(settings.sensitivity)) text += shown
       settled = at
       final = previous
+      finals = [...finals, final].slice(-LETTERS_SHOWN * 2)
     } else {
       holding = true
       if (sure >= minSure(settings.sensitivity)) pending += shown
@@ -300,6 +373,8 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     earlier = []
     speeds = []
     final = null
+    finals = []
+    runs = []
     return
   }
   if (data.type === 'load') {
@@ -318,11 +393,14 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     return
   busy = true
   decodedAt = heard
+  runs = [...runs, heard / RATE].slice(-RUNS_COUNTED)
+  const turn = generation
   const began = performance.now()
   run()
     .catch(() => post({ type: 'failed' }))
     .finally(() => {
       took = (performance.now() - began) / 1000
       busy = false
+      if (turn === generation) post({ type: 'stats', stats: stats() })
     })
 }

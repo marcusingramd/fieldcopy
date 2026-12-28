@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { setCapturing } from '../lib/audio'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
 import { RATE } from './signal'
-import type { FromWorker, ToWorker } from './worker'
+import type { DecoderStats, Engine, FromWorker, ToWorker } from './worker'
 
 /** `none` until a model has been loaded. */
 export type Status = 'none' | 'loading' | 'idle' | 'listening'
@@ -62,6 +62,10 @@ export function useDecoder(settings: DecoderSettings) {
   /** Share of the download that is done, 0–1. */
   const [progress, setProgress] = useState(0)
   const [slow, setSlow] = useState(false)
+  const [engine, setEngine] = useState<Engine | null>(null)
+  /** Kept after stopping, until the next start. */
+  const [stats, setStats] = useState<DecoderStats | null>(null)
+  const [inputRate, setInputRate] = useState<number | null>(null)
   const worker = useRef<Worker | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [text, setText] = useState('')
@@ -95,6 +99,7 @@ export function useDecoder(settings: DecoderSettings) {
     stop()
     worker.current?.terminate()
     worker.current = null
+    setStats(null)
     setStatus('none')
   }, [stop])
 
@@ -135,8 +140,11 @@ export function useDecoder(settings: DecoderSettings) {
         else if (data.type === 'failed') fail()
         else if (data.type === 'ready') {
           setSlow(data.slow)
+          setEngine(data.engine)
           setStatus('idle')
-        } else if (session.current) {
+        } else if (!session.current) return
+        else if (data.type === 'stats') setStats(data.stats)
+        else {
           if (data.text) setText((t) => (t + data.text).replace(/ {2,}/g, ' ').slice(-MAX_TEXT))
           setPending(data.pending)
           setHz(data.hz)
@@ -186,6 +194,8 @@ export function useDecoder(settings: DecoderSettings) {
       low.frequency.value = lower.frequency.value = 2200
       const tap = new AudioWorkletNode(context, 'capture', { numberOfOutputs: 0 })
       source.connect(low).connect(lower).connect(tap)
+      setInputRate(context.sampleRate)
+      setStats(null)
       const resample = resampler(context.sampleRate)
       tap.port.onmessage = ({ data }: MessageEvent<Float32Array>) =>
         active() && worker.current?.postMessage({ type: 'audio', samples: resample(data) } satisfies ToWorker)
@@ -202,8 +212,28 @@ export function useDecoder(settings: DecoderSettings) {
   const clear = () => {
     setText('')
     setPending('')
+    setStats(null)
     worker.current?.postMessage({ type: 'reset' } satisfies ToWorker)
   }
 
-  return { load, unload, progress, slow, inputs, status, problem, text, pending, hz, wpm, analyser, start, stop, clear }
+  return {
+    load,
+    unload,
+    progress,
+    slow,
+    engine,
+    stats,
+    inputRate,
+    inputs,
+    status,
+    problem,
+    text,
+    pending,
+    hz,
+    wpm,
+    analyser,
+    start,
+    stop,
+    clear,
+  }
 }
