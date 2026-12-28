@@ -103,7 +103,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   decoder: { mode: 'fast', source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null },
   theme: 'system',
-  color: 'blue',
+  color: 'amber',
 }
 
 const emptyProgress = (): Progress => ({
@@ -215,7 +215,7 @@ function parse(raw: unknown): Data {
       keying: parseKeying(s.keying),
       decoder: parseDecoder(s.decoder),
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
-      color: typeof s.color === 'string' && Object.hasOwn(COLORS, s.color) ? (s.color as Color) : 'blue',
+      color: typeof s.color === 'string' && Object.hasOwn(COLORS, s.color) ? (s.color as Color) : 'amber',
     },
     progress,
   }

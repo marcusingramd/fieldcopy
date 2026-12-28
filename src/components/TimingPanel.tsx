@@ -35,7 +35,7 @@ const useStyles = makeStyles({
   strips: { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '4px 12px', alignItems: 'center' },
   strip: { position: 'relative', height: '10px' },
   mark: { position: 'absolute', height: '100%', borderRadius: '2px', backgroundColor: tokens.colorNeutralForeground3 },
-  yours: { backgroundColor: tokens.colorBrandBackground },
+  yours: { backgroundColor: tokens.colorCompoundBrandBackground },
   table: {
     width: '100%',
     borderCollapse: 'collapse',

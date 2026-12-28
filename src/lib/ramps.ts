@@ -2,6 +2,24 @@ import type { BrandVariants } from '@fluentui/react-components'
 
 /** Brand ramps with the same luminance steps as Fluent's blue, so contrast stays the same. */
 export const RAMPS = {
+  amber: {
+    10: '#1f1300',
+    20: '#2e1d00',
+    30: '#3d2700',
+    40: '#4f3300',
+    50: '#624000',
+    60: '#754c00',
+    70: '#835500',
+    80: '#925f00',
+    90: '#c98200',
+    100: '#ffb22e',
+    110: '#ffbd4d',
+    120: '#ffc766',
+    130: '#ffd285',
+    140: '#ffdea8',
+    150: '#ffe9c7',
+    160: '#ffefd4',
+  },
   teal: {
     10: '#00191a',
     20: '#002626',

@@ -56,7 +56,7 @@ const useStyles = makeStyles({
   wave: { display: 'block', width: '100%', maxWidth: '240px', color: tokens.colorBrandForeground1 },
   muted: { color: tokens.colorNeutralForeground3 },
   timing: { display: 'grid', rowGap: '8px', alignItems: 'center', justifyItems: 'center' },
-  mark: { width: '100%', height: '16px', borderRadius: '8px', backgroundColor: tokens.colorBrandBackground },
+  mark: { width: '100%', height: '16px', borderRadius: '8px', backgroundColor: tokens.colorCompoundBrandBackground },
   gap: { width: 'calc(100% - 8px)', borderTop: `1px dashed ${tokens.colorNeutralStroke1}` },
   small: { height: '10px' },
   diagram: {

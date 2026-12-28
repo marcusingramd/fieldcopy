@@ -28,7 +28,7 @@ const useStyles = makeStyles({
     alignItems: 'flex-end',
     backgroundColor: tokens.colorNeutralBackground6,
   },
-  bar: { width: '100%', backgroundColor: tokens.colorBrandBackground },
+  bar: { width: '100%', backgroundColor: tokens.colorCompoundBrandBackground },
   muted: { color: tokens.colorNeutralForeground3 },
 })
 
