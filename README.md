@@ -1,6 +1,6 @@
 # Fieldcopy
 
-https://morsetrainer.ingrams.cloud/
+https://fieldcopy.net/
 
 Learn to copy Morse code by ear, with levels, practice games, a microphone decoder and a reference. Static site, no account; progress stays in the browser.
 
