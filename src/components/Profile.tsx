@@ -15,7 +15,7 @@ const useStyles = makeStyles({
     gridTemplateColumns: 'minmax(0, 1fr)',
     gap: '20px',
   },
-  top: { display: 'flex', alignItems: 'center', gap: '8px', minHeight: '32px' },
+  top: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', minHeight: '32px' },
   heading: { margin: 0, minWidth: 0, overflowWrap: 'anywhere' },
   form: { display: 'flex', gap: '8px', flex: 1, maxWidth: '400px' },
   input: { flex: 1, minWidth: 0 },

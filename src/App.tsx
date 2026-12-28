@@ -61,7 +61,7 @@ const useStyles = makeStyles({
     [NARROW]: { height: '48px', padding: '0 8px 0 16px' },
   },
   current: { color: tokens.colorBrandForeground1 },
-  title: { margin: '0 auto 0 0' },
+  title: { margin: '0 auto 0 0', display: 'flex', alignItems: 'center', gap: '8px' },
   topNav: { marginLeft: 'auto', marginRight: '8px', [BOTTOM_NAV]: { display: 'none' } },
   bottomNav: {
     display: 'none',
@@ -199,7 +199,8 @@ export function App() {
         <div className={s.root}>
           <header className={s.header}>
             <Text as="h1" size={400} weight="semibold" className={s.title}>
-              Morse Trainer
+              <img src="./icon.svg" alt="" width={24} height={24} />
+              Sidetone
             </Text>
             <TabList
               className={s.topNav}

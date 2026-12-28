@@ -1,4 +1,4 @@
-# Morse Trainer
+# Sidetone
 
 https://morsetrainer.ingrams.cloud/
 

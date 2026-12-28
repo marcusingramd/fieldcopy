@@ -6,7 +6,7 @@ const NARROW = '@media (max-width: 599px)'
 const useStyles = makeStyles({
   hero: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(5, auto)',
+    gridTemplateColumns: 'repeat(8, auto)',
     justifyContent: 'space-evenly',
     alignItems: 'end',
     padding: '36px 16px 32px',
@@ -21,17 +21,17 @@ const useStyles = makeStyles({
     fontSize: '56px',
     lineHeight: '56px',
     fontWeight: tokens.fontWeightSemibold,
-    [NARROW]: { fontSize: '36px', lineHeight: '36px' },
+    [NARROW]: { fontSize: '28px', lineHeight: '28px' },
   },
-  heroCode: { fontSize: '16px', [NARROW]: { fontSize: '9px' } },
+  heroCode: { fontSize: '16px', [NARROW]: { fontSize: '7px' } },
 })
 
 export function Hero() {
   const s = useStyles()
   return (
-    <div className={s.hero} role="img" aria-label="MORSE in Morse code">
-      {[...'MORSE'].map((c) => (
-        <span key={c} className={s.heroLetter}>
+    <div className={s.hero} role="img" aria-label="SIDETONE in Morse code">
+      {[...'SIDETONE'].map((c, i) => (
+        <span key={i} className={s.heroLetter}>
           <span className={s.heroChar}>{c}</span>
           <Code char={c} className={s.heroCode} />
         </span>

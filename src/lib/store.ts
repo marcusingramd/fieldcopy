@@ -173,7 +173,7 @@ function parseStats(raw: unknown, valid: (id: string) => boolean): Record<string
 
 /** Rebuilds data field by field, so a damaged or edited file cannot break the app. */
 function parse(raw: unknown): Data {
-  if (!isObject(raw) || raw.version !== 1 || !isObject(raw.progress)) throw new Error('Not a Morse Trainer backup')
+  if (!isObject(raw) || raw.version !== 1 || !isObject(raw.progress)) throw new Error('Not a Sidetone backup')
   const s = isObject(raw.settings) ? raw.settings : {}
   const p = raw.progress
   const progress = emptyProgress()

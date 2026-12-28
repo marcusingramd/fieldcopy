@@ -21,12 +21,12 @@ export default defineConfig({
         ],
       },
       manifest: {
-        name: 'Morse Trainer',
-        short_name: 'Morse',
+        name: 'Sidetone: Learn Morse Code',
+        short_name: 'Sidetone',
         description: 'Learn to copy Morse code by ear.',
         display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#0f6cbd',
+        background_color: '#1B1D22',
+        theme_color: '#1B1D22',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

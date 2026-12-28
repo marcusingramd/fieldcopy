@@ -101,7 +101,7 @@ export const markBackedUp = () => update({ backedUpAt: answers(), remindAfter: D
 export async function backup() {
   const now = new Date()
   const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
-  const file = new File([JSON.stringify(getData(), null, 2)], `morse-trainer-${date}.json`, {
+  const file = new File([JSON.stringify(getData(), null, 2)], `sidetone-${date}.json`, {
     type: 'application/json',
   })
   if (isIOS && navigator.canShare?.({ files: [file] })) {
