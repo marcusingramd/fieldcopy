@@ -21,10 +21,10 @@ const PROSIGNS = CODE_GROUPS.prosigns.items.filter((c) => c.id.startsWith('<'))
 
 const writing = {
   padding: '16px',
-  fontFamily: 'inherit',
+  fontFamily: tokens.fontFamilyMonospace,
   fontSize: tokens.fontSizeBase600,
   lineHeight: tokens.lineHeightBase600,
-  fontWeight: tokens.fontWeightSemibold,
+  fontWeight: tokens.fontWeightMedium,
   letterSpacing: 'normal',
   overflowWrap: 'anywhere',
   whiteSpace: 'pre-wrap',
@@ -61,7 +61,12 @@ const useStyles = makeStyles({
     backgroundColor: 'transparent',
     color: 'transparent',
     caretColor: tokens.colorNeutralForeground1,
-    '::placeholder': { color: tokens.colorNeutralForeground4, textTransform: 'none', opacity: 1 },
+    '::placeholder': {
+      color: tokens.colorNeutralForeground4,
+      textTransform: 'none',
+      fontFamily: tokens.fontFamilyBase,
+      opacity: 1,
+    },
   },
   now: { color: tokens.colorBrandForeground1 },
   waiting: { color: tokens.colorNeutralForegroundDisabled },
@@ -276,7 +281,11 @@ export function KeyerPage() {
   useEffect(wake, [])
   return (
     <div className={s.root}>
-      <TabList selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as typeof mode)} style={{ marginLeft: -10 }}>
+      <TabList
+        appearance="subtle-circular"
+        selectedValue={mode}
+        onTabSelect={(_, d) => setMode(d.value as typeof mode)}
+      >
         <Tab value="key">Key</Tab>
         <Tab value="keyboard">Keyboard</Tab>
       </TabList>

@@ -65,7 +65,7 @@ export function Welcome() {
   return (
     <main className={s.root}>
       <Hero />
-      <Text as="h1" size={600} weight="semibold" className={s.heading}>
+      <Text as="h1" size={600} weight="bold" className={s.heading}>
         How much Morse code do you know?
       </Text>
       {choice('new', <LearnThumb />, "I'm new to it", 'Start with two letters and learn a few more in each level.')}

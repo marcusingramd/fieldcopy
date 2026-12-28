@@ -70,9 +70,10 @@ const useStyles = makeStyles({
     alignItems: 'center',
     justifyContent: 'center',
     fontSize: '40px',
-    fontWeight: tokens.fontWeightSemibold,
-    letterSpacing: '0.12em',
-    paddingLeft: '0.12em',
+    fontFamily: tokens.fontFamilyMonospace,
+    fontWeight: tokens.fontWeightMedium,
+    letterSpacing: '0.04em',
+    paddingLeft: '0.04em',
     borderBottom: `2px solid ${tokens.colorNeutralStroke1}`,
   },
   note: { height: '20px' },
@@ -211,7 +212,11 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
         <StartScreen
           title="Word copy"
           options={
-            <TabList selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as CopyMode)}>
+            <TabList
+              appearance="subtle-circular"
+              selectedValue={mode}
+              onTabSelect={(_, d) => setMode(d.value as CopyMode)}
+            >
               <Tab value="words">Words</Tab>
               <Tab value="callsigns" disabled={!callsigns}>
                 Callsigns

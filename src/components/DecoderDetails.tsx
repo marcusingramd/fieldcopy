@@ -52,7 +52,7 @@ export function DecoderDetails({ mode, engine, stats, inputRate, count }: Props)
   const sure = letters.reduce((sum, l) => sum + l.sure, 0) / letters.length
   const group = (title: string, rows: [string, string | 0 | false | null | undefined][], extra?: ReactNode) => (
     <section className={s.group}>
-      <Text as="h3" weight="semibold" className={s.heading}>
+      <Text as="h3" weight="bold" className={s.heading}>
         {title}
       </Text>
       {extra}

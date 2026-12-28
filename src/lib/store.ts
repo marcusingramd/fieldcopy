@@ -105,7 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   decoder: { mode: 'fast', source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null, plain: true },
   theme: 'system',
-  color: 'amber',
+  color: 'spruce',
 }
 
 const emptyProgress = (): Progress => ({
@@ -176,7 +176,7 @@ function parseStats(raw: unknown, valid: (id: string) => boolean): Record<string
 
 /** Rebuilds data field by field, so a damaged or edited file cannot break the app. */
 function parse(raw: unknown): Data {
-  if (!isObject(raw) || raw.version !== 1 || !isObject(raw.progress)) throw new Error('Not a Sidetone backup')
+  if (!isObject(raw) || raw.version !== 1 || !isObject(raw.progress)) throw new Error('Not a Fieldcopy backup')
   const s = isObject(raw.settings) ? raw.settings : {}
   const p = raw.progress
   const progress = emptyProgress()
@@ -218,7 +218,7 @@ function parse(raw: unknown): Data {
       keying: parseKeying(s.keying),
       decoder: parseDecoder(s.decoder),
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
-      color: typeof s.color === 'string' && Object.hasOwn(COLORS, s.color) ? (s.color as Color) : 'amber',
+      color: typeof s.color === 'string' && Object.hasOwn(COLORS, s.color) ? (s.color as Color) : 'spruce',
     },
     progress,
   }

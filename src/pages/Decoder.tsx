@@ -67,7 +67,8 @@ const useStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     fontSize: tokens.fontSizeBase600,
     lineHeight: tokens.lineHeightBase600,
-    fontWeight: tokens.fontWeightSemibold,
+    fontFamily: tokens.fontFamilyMonospace,
+    fontWeight: tokens.fontWeightMedium,
     overflowWrap: 'anywhere',
     whiteSpace: 'pre-wrap',
   },
@@ -136,7 +137,7 @@ export function Decoder() {
   return (
     <div className={s.root} data-busy>
       <div className={s.bar}>
-        <Text as="h1" size={500} weight="semibold" style={{ margin: 0 }}>
+        <Text as="h1" size={500} weight="bold" style={{ margin: 0 }}>
           Decoder
         </Text>
         <div className={s.push}>
@@ -147,12 +148,12 @@ export function Decoder() {
       </div>
       {canShare && (
         <TabList
+          appearance="subtle-circular"
           selectedValue={shared ? 'shared' : 'microphone'}
           onTabSelect={(_, d) => {
             stop()
             change({ source: d.value as DecoderSettings['source'] })
           }}
-          style={{ marginLeft: -10 }}
         >
           <Tab value="microphone">Microphone</Tab>
           <Tab value="shared">Browser tab</Tab>

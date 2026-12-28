@@ -1,4 +1,4 @@
-# Sidetone
+# Fieldcopy
 
 https://morsetrainer.ingrams.cloud/
 

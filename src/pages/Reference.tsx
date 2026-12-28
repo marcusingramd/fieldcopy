@@ -54,7 +54,7 @@ export function Reference() {
   return (
     <>
       <section className={s.section}>
-        <Text as="h2" size={500} weight="semibold" className={s.heading}>
+        <Text as="h2" size={500} weight="bold" className={s.heading}>
           Translator
         </Text>
         <div className={s.translator}>
@@ -95,7 +95,7 @@ export function Reference() {
       </section>
       {GROUPS.map((g) => (
         <section key={g.name} className={s.section}>
-          <Text as="h2" size={500} weight="semibold" className={s.heading}>
+          <Text as="h2" size={500} weight="bold" className={s.heading}>
             {g.name}
           </Text>
           <div className={s.grid}>
@@ -119,7 +119,7 @@ export function Reference() {
       ))}
       {Object.values(CODE_GROUPS).map((g) => (
         <section key={g.name} className={s.section}>
-          <Text as="h2" size={500} weight="semibold" className={s.heading}>
+          <Text as="h2" size={500} weight="bold" className={s.heading}>
             {g.name}
           </Text>
           <div className={s.codes}>

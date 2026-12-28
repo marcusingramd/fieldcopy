@@ -2,8 +2,8 @@ import { createDarkTheme, createLightTheme, webDarkTheme, webLightTheme, type Th
 import { RAMPS } from './ramps'
 
 export const COLORS = {
-  amber: { name: 'Amber', swatch: '#ffb22e' },
-  // Not called blue: that was the default before amber, saved for everyone whether chosen or not.
+  spruce: { name: 'Spruce', swatch: '#2f7a5c' },
+  // Not called blue: that was once the default, saved for everyone whether chosen or not.
   classic: { name: 'Blue', swatch: webLightTheme.colorBrandBackground },
   teal: { name: 'Teal', swatch: RAMPS.teal[80] },
   green: { name: 'Green', swatch: RAMPS.green[80] },
@@ -14,27 +14,37 @@ export const COLORS = {
 
 export type Color = keyof typeof COLORS
 
-// The colors of the logo.
-const AMBER = '#ffb22e'
-const INK = '#1b1d22'
+/** Fluent's theme plus the banner's own colors, which FluentProvider also turns into CSS variables. */
+export type AppTheme = Theme & { heroBackground: string; heroForeground: string; heroSignal: string }
 
-/** Gives the grays of a theme a tint: cool like the logo's tile, or warm for light backgrounds. */
-function tintGrays(theme: Theme, warm: boolean): Theme {
-  const tint = ([, hex]: RegExpMatchArray) => {
+// The brand colors.
+const SPRUCE = '#14382e'
+const BLAZE = '#ff6a2b'
+const FERN = '#2f7a5c'
+const FROST = '#eaf1e6'
+const NIGHT = '#0e1f1a'
+
+const FONTS: Partial<Theme> = {
+  fontFamilyBase: "'National Park Variable', 'Segoe UI', system-ui, -apple-system, sans-serif",
+  fontFamilyMonospace: "'IBM Plex Mono', Consolas, 'Courier New', monospace",
+  fontWeightBold: 800,
+}
+
+/** Rounder than Fluent's own, like the lettering and the logo. */
+const SHAPE: Partial<Theme> = {
+  borderRadiusSmall: '6px',
+  borderRadiusMedium: '10px',
+  borderRadiusLarge: '14px',
+  borderRadiusXLarge: '20px',
+}
+
+/** Gives the grays of a theme a slight green tint. White and black stay as they are. */
+function tintGrays(theme: Theme): Theme {
+  const tint = (hex: string) => {
     const v = parseInt(hex, 16)
-    const parts =
-      v > 0xf0
-        ? warm
-          ? [1, 0.985, 0.95]
-          : [1, 1, 1]
-        : v > 0xb0
-          ? warm
-            ? [1, 0.98, 0.93]
-            : [0.98, 0.99, 1.03]
-          : [0.96, 0.99, 1.06]
     return (
       '#' +
-      parts
+      [0.95, 1.01, 0.97]
         .map((p) =>
           Math.min(255, Math.round(v * p))
             .toString(16)
@@ -45,64 +55,89 @@ function tintGrays(theme: Theme, warm: boolean): Theme {
   }
   return Object.fromEntries(
     Object.entries(theme).map(([name, value]) => {
-      const gray = /^color(Neutral|Subtle)/.test(name) && String(value).match(/^#([0-9a-f]{2})\1\1$/i)
-      return [name, gray && !/^#(fff|000)/i.test(String(value)) ? tint(gray) : value]
+      const gray = /^color(Neutral|Subtle)/.test(name) && /^#([0-9a-f]{2})\1\1$/i.exec(String(value))
+      return [name, gray && !/^(ff|00)$/i.test(gray[1]) ? tint(gray[1]) : value]
     }),
   ) as unknown as Theme
 }
 
-/** Amber is too bright for white text or for thin lines on a light page, so it gets dark text and darker lines. */
-const ON_AMBER: Partial<Theme> = {
-  colorBrandBackground: AMBER,
-  colorBrandBackgroundHover: '#f7a516',
-  colorBrandBackgroundPressed: '#e09200',
-  colorBrandBackgroundSelected: '#f7a516',
-  colorBrandBackgroundStatic: AMBER,
-  colorNeutralForegroundOnBrand: INK,
-}
-
-function amberTheme(dark: boolean): Theme {
+/** Spruce is almost the dark page color, so buttons there are fern instead. */
+function spruceTheme(dark: boolean): Theme {
   if (dark) {
     return {
-      ...tintGrays(createDarkTheme(RAMPS.amber), false),
-      ...ON_AMBER,
-      colorBrandForeground1: AMBER,
-      colorBrandBackground2: '#33291a',
-      colorNeutralBackground1: INK,
-      colorNeutralBackground1Hover: '#282b32',
-      colorNeutralBackground1Pressed: '#15171b',
-      colorNeutralBackground1Selected: '#2d3038',
-      colorNeutralBackground2: '#22252b',
-      colorNeutralBackground3: '#282b32',
-      colorNeutralStroke1: '#565b67',
-      colorNeutralStroke2: '#3a3e47',
+      ...tintGrays(createDarkTheme(RAMPS.spruce)),
+      colorBrandBackground: FERN,
+      colorBrandBackgroundHover: '#286b50',
+      colorBrandBackgroundPressed: '#215a43',
+      colorBrandBackgroundSelected: '#286b50',
+      colorBrandBackground2: SPRUCE,
+      colorBrandForeground1: '#8fcdb2',
+      colorNeutralForeground1: FROST,
+      colorNeutralForeground2: '#cfdcd2',
+      colorNeutralForeground3: '#a9bdb3',
+      colorNeutralBackground1: NIGHT,
+      colorNeutralBackground1Hover: '#182e27',
+      colorNeutralBackground1Pressed: '#0a1713',
+      colorNeutralBackground1Selected: '#1b342c',
+      colorNeutralBackground2: '#142a23',
+      colorNeutralBackground3: '#1a332b',
+      colorNeutralBackground6: '#29463c',
+      colorNeutralBackgroundDisabled: '#142a23',
+      colorNeutralStrokeDisabled: '#2b463c',
+      colorNeutralForegroundDisabled: '#62786e',
+      colorNeutralStroke1: '#557468',
+      colorNeutralStroke2: '#3c5a4e',
     }
   }
   return {
-    ...tintGrays(createLightTheme(RAMPS.amber), true),
-    ...ON_AMBER,
-    colorCompoundBrandBackground: '#b97a00',
-    colorCompoundBrandBackgroundHover: '#a56c00',
-    colorCompoundBrandBackgroundPressed: '#925f00',
-    colorCompoundBrandStroke: '#b97a00',
-    colorCompoundBrandStrokeHover: '#a56c00',
-    colorBrandStroke1: '#b97a00',
-    colorNeutralForeground1: INK,
-    colorNeutralBackground1: '#fffdf8',
-    colorNeutralBackground2: '#fbf6ec',
-    colorNeutralBackground3: '#f7f0e2',
+    ...tintGrays(createLightTheme(RAMPS.spruce)),
+    colorBrandBackground: SPRUCE,
+    colorBrandBackgroundHover: '#1d4a3d',
+    colorBrandBackgroundPressed: '#0d2820',
+    colorBrandBackgroundSelected: '#1d4a3d',
+    colorBrandBackgroundStatic: SPRUCE,
+    colorBrandBackground2: FROST,
+    colorBrandForeground1: FERN,
+    colorCompoundBrandBackground: FERN,
+    colorCompoundBrandBackgroundHover: '#286b50',
+    colorCompoundBrandBackgroundPressed: '#215a43',
+    colorCompoundBrandStroke: FERN,
+    colorCompoundBrandStrokeHover: '#286b50',
+    colorBrandStroke1: FERN,
+    colorNeutralForeground1: SPRUCE,
+    colorNeutralForeground2: '#2c4a40',
+    colorNeutralForeground3: '#4c6158',
+    colorNeutralBackground2: '#f5f8f3',
+    colorNeutralBackground3: FROST,
+    colorNeutralStroke2: '#d5dfd6',
   }
 }
 
-const cache = new Map<string, Theme>()
+const cache = new Map<string, AppTheme>()
 
-export function themeFor(color: Color, dark: boolean): Theme {
-  if (color === 'classic') return dark ? webDarkTheme : webLightTheme
+export function themeFor(color: Color, dark: boolean): AppTheme {
   const key = `${color}-${dark}`
   let theme = cache.get(key)
   if (!theme) {
-    // Keeps the web themes' neutrals and font; only the brand colors change.
-    theme = color === 'amber' ? amberTheme(dark) : dark ? createDarkTheme(RAMPS[color]) : createLightTheme(RAMPS[color])
+    const base =
+      color === 'spruce'
+        ? spruceTheme(dark)
+        : color === 'classic'
+          ? dark
+            ? webDarkTheme
+            : webLightTheme
+          : dark
+            ? createDarkTheme(RAMPS[color])
+            : createLightTheme(RAMPS[color])
+    theme = {
+      ...base,
+      ...FONTS,
+      ...SHAPE,
+      // The banner keeps the brand colors in light and dark, unless the user has picked another color.
+      heroBackground: color === 'spruce' ? SPRUCE : base.colorBrandBackground,
+      heroForeground: color === 'spruce' ? FROST : base.colorNeutralForegroundOnBrand,
+      heroSignal: color === 'spruce' ? BLAZE : base.colorNeutralForegroundOnBrand,
+    }
     cache.set(key, theme)
   }
   return theme

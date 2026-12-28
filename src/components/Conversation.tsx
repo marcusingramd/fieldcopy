@@ -3,7 +3,7 @@ import { Avatar, Text, makeStyles, mergeClasses, tokens, type AvatarProps } from
 import { plain } from '../decoder/plain'
 import type { Conversation as Talk, Message, Station } from '../decoder/conversation'
 
-const COLORS: AvatarProps['color'][] = ['marigold', 'steel', 'forest', 'grape', 'cranberry', 'teal', 'brown', 'plum']
+const COLORS: AvatarProps['color'][] = ['forest', 'pumpkin', 'steel', 'grape', 'cranberry', 'teal', 'brown', 'plum']
 const NARROW = '@media (max-width: 599px)'
 
 const useStyles = makeStyles({
@@ -49,7 +49,8 @@ const useStyles = makeStyles({
     lineHeight: tokens.lineHeightBase300,
   },
   bubbleRight: { backgroundColor: tokens.colorBrandBackground2 },
-  pending: { color: tokens.colorNeutralForeground3 },
+  call: { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightMedium },
+  pending: { fontFamily: tokens.fontFamilyMonospace, color: tokens.colorNeutralForeground3 },
 })
 
 const time = (utc: number) => new Date(utc).toISOString().slice(11, 19)
@@ -81,17 +82,23 @@ function Bubble({ message, station, full }: { message: Message; station: Station
       />
       <div className={mergeClasses(s.body, right && s.bodyRight)}>
         <div className={s.head}>
-          <Text weight="semibold">{stationName(station)}</Text>
+          <Text weight="semibold" className={mergeClasses(station.call !== null && s.call)}>
+            {stationName(station)}
+          </Text>
           {station.name && <Text size={200}>{title(station.name)}</Text>}
           <Text size={200} className={s.muted}>
             <time dateTime={new Date(message.from).toISOString()}>{time(message.from)} UTC</time>
           </Text>
         </div>
-        <div className={mergeClasses(s.bubble, right && s.bubbleRight)}>
+        <div className={mergeClasses(s.bubble, right && s.bubbleRight, !full && s.call)}>
           {pieces.map((w, i) => (
             <span key={i}>
               {i > 0 && !/^[.,?]$/.test(w.text) && ' '}
-              {w.label === 'other' ? w.text : <strong>{w.text}</strong>}
+              {w.label === 'other' ? (
+                w.text
+              ) : (
+                <strong className={mergeClasses((w.label === 'from' || w.label === 'to') && s.call)}>{w.text}</strong>
+              )}
             </span>
           ))}
         </div>
@@ -134,7 +141,9 @@ export function Conversation({ conversation: { stations, messages }, pending, fu
             <div key={x.id} className={s.station}>
               <Avatar size={32} name={stationName(x)} initials={initials(x)} color={COLORS[x.id % COLORS.length]} />
               <div>
-                <Text weight="semibold">{stationName(x)}</Text>
+                <Text weight="semibold" className={mergeClasses(x.call !== null && s.call)}>
+                  {stationName(x)}
+                </Text>
                 {(x.name || x.place) && (
                   <Text size={200}>
                     {[x.name, x.place]
