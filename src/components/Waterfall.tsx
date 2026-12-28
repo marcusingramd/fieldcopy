@@ -1,23 +1,39 @@
 import { useEffect, useRef } from 'react'
 import { makeStyles, tokens } from '@fluentui/react-components'
+import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 
-const MIN_HZ = 300
-const MAX_HZ = 1500
 const RANGE_DB = 45
 
 const useStyles = makeStyles({
-  root: {
+  root: { position: 'relative', overflow: 'hidden', height: '120px', cursor: 'crosshair', touchAction: 'manipulation' },
+  marker: {
+    position: 'absolute',
+    insetInline: 0,
+    height: '18px',
+    transform: 'translateY(50%)',
+    borderTop: `1px solid ${tokens.colorNeutralForeground3}`,
+    borderBottom: `1px solid ${tokens.colorNeutralForeground3}`,
+    pointerEvents: 'none',
+  },
+  canvas: {
     display: 'block',
     width: '100%',
-    height: '96px',
+    height: '100%',
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground3,
     color: tokens.colorBrandForeground1,
   },
 })
 
-/** Sound over time, low pitches at the bottom. Morse shows as a broken line. */
-export function Waterfall({ analyser }: { analyser: AnalyserNode | null }) {
+interface Props {
+  analyser: AnalyserNode | null
+  /** Pitch being decoded. */
+  hz: number | null
+  onPick: (hz: number) => void
+}
+
+/** Sound over time, low pitches at the bottom. Morse shows as a broken line. Pressing it picks a pitch. */
+export function Waterfall({ analyser, hz, onPick }: Props) {
   const s = useStyles()
   const ref = useRef<HTMLCanvasElement>(null)
 
@@ -54,5 +70,17 @@ export function Waterfall({ analyser }: { analyser: AnalyserNode | null }) {
     return () => cancelAnimationFrame(frame)
   }, [analyser])
 
-  return <canvas ref={ref} width={1200} height={192} className={s.root} aria-hidden="true" />
+  return (
+    <div
+      className={s.root}
+      aria-hidden="true"
+      onClick={(e) => {
+        const box = e.currentTarget.getBoundingClientRect()
+        onPick(Math.round((MAX_HZ - ((e.clientY - box.top) / box.height) * (MAX_HZ - MIN_HZ)) / 10) * 10)
+      }}
+    >
+      <canvas ref={ref} width={1200} height={240} className={s.canvas} />
+      {hz !== null && <div className={s.marker} style={{ bottom: `${((hz - MIN_HZ) / (MAX_HZ - MIN_HZ)) * 100}%` }} />}
+    </div>
+  )
 }

@@ -24,7 +24,16 @@ export interface KeyingSettings {
   dahLength: number
 }
 
+export interface DecoderSettings {
+  /** 1–10 */
+  sensitivity: number
+  noise: 'off' | 'light' | 'strong'
+  /** Pitch to listen to, or null to follow the strongest. */
+  hz: number | null
+}
+
 export interface Settings extends AudioSettings {
+  decoder: DecoderSettings
   keying: KeyingSettings
   theme: 'system' | 'light' | 'dark'
   color: Color
@@ -86,6 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
     wpm: 12,
     dahLength: 2.5,
   },
+  decoder: { sensitivity: 5, noise: 'off', hz: null },
   theme: 'system',
   color: 'blue',
 }
@@ -124,6 +134,16 @@ function parseKeying(raw: unknown): KeyingSettings {
     dah: same ? base.dah : dah,
     wpm: clamp(raw.wpm, 5, 30, base.wpm),
     dahLength: clamp(raw.dahLength, 2, 4, base.dahLength),
+  }
+}
+
+function parseDecoder(raw: unknown): DecoderSettings {
+  const base = DEFAULT_SETTINGS.decoder
+  if (!isObject(raw)) return base
+  return {
+    sensitivity: Math.round(clamp(raw.sensitivity, 1, 10, base.sensitivity)),
+    noise: raw.noise === 'light' || raw.noise === 'strong' ? raw.noise : 'off',
+    hz: typeof raw.hz === 'number' ? clamp(raw.hz, 300, 1500, 600) : null,
   }
 }
 
@@ -184,6 +204,7 @@ function parse(raw: unknown): Data {
       tone: typeof s.tone === 'string' && Object.hasOwn(TONES, s.tone) ? (s.tone as ToneType) : 'clean',
       silent: s.silent === true,
       keying: parseKeying(s.keying),
+      decoder: parseDecoder(s.decoder),
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
       color: typeof s.color === 'string' && Object.hasOwn(COLORS, s.color) ? (s.color as Color) : 'blue',
     },

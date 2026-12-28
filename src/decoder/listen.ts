@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { setCapturing } from '../lib/audio'
+import type { DecoderSettings } from '../lib/store'
 import { RATE } from './signal'
 import type { FromWorker, ToWorker } from './worker'
 
@@ -34,7 +35,7 @@ function resampler(from: number) {
   }
 }
 
-export function useDecoder() {
+export function useDecoder(settings: DecoderSettings) {
   const [status, setStatus] = useState<Status>('idle')
   const [problem, setProblem] = useState<Problem | null>(null)
   const [text, setText] = useState('')
@@ -63,12 +64,19 @@ export function useDecoder() {
 
   useEffect(() => stop, [stop])
 
+  const latest = useRef(settings)
+  useEffect(() => {
+    latest.current = settings
+    session.current?.worker.postMessage({ type: 'settings', settings } satisfies ToWorker)
+  }, [settings])
+
   const start = useCallback(async () => {
     if (session.current) return
     setProblem(null)
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return setProblem('unsupported')
     const s: Session = { worker: new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) }
     session.current = s
+    s.worker.postMessage({ type: 'settings', settings: latest.current } satisfies ToWorker)
     const active = () => session.current === s
     const fail = (p: Problem) => {
       if (!active()) return

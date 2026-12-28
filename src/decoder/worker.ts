@@ -2,6 +2,7 @@
 import * as ort from 'onnxruntime-web/wasm'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import modelUrl from './deepcw-narrow.onnx?url'
+import type { DecoderSettings } from '../lib/store'
 import { RATE, STEP, findTone, spectrogram } from './signal'
 
 export type FromWorker =
@@ -10,7 +11,8 @@ export type FromWorker =
   /** `text` is final. `pending` may still change as more is heard. */
   | { type: 'result'; text: string; pending: string; hz: number | null }
 
-export type ToWorker = { type: 'audio'; samples: Float32Array } | { type: 'reset' }
+export type ToWorker =
+  { type: 'audio'; samples: Float32Array } | { type: 'settings'; settings: DecoderSettings } | { type: 'reset' }
 
 const VOCABULARY = ',./0123456789?ABCDEFGHIJKLMNOPQRSTUVWXYZ '
 const BLANK = VOCABULARY.length
@@ -55,6 +57,11 @@ let waiting = ''
 let earlier: Character[] = []
 let busy = false
 let generation = 0
+let settings: DecoderSettings = { sensitivity: 5, noise: 'off', hz: null }
+
+const REDUCTION = { off: 0, light: 0.6, strong: 1 }
+/** Below the middle setting, letters the model is unsure of are left out. */
+const minSure = (sensitivity: number) => Math.max(0, 5 - sensitivity) * 0.2
 
 function push(samples: Float32Array) {
   audio.copyWithin(0, samples.length)
@@ -97,7 +104,7 @@ async function run() {
   const now = heard / RATE
   const input = audio.slice()
   settled = Math.max(settled, now - OLDEST_SECONDS)
-  const hz = findTone(input)
+  const hz = findTone(input, settings.sensitivity, settings.hz)
   if (hz === null) {
     // The signal has ended, so nothing more will change what was left.
     const rest = waiting
@@ -105,12 +112,13 @@ async function run() {
     if (rest) settled = now
     return post({ type: 'result', text: rest, pending: '', hz: null })
   }
-  const { data, dims } = spectrogram(input, hz)
+  const { data, dims } = spectrogram(input, hz, REDUCTION[settings.noise])
   const results = await model.run({ [model.inputNames[0]]: new ort.Tensor('float32', data, dims) })
   if (turn !== generation) return
   const start = now - WINDOW_SECONDS
   let text = ''
   let pending = ''
+  let holding = false
   const readings: Character[] = []
   for (const read of characters(results[model.outputNames[0]])) {
     const at = start + read.time
@@ -121,10 +129,13 @@ async function run() {
     readings.push({ char, sure, time: at })
     const age = now - at
     // Once one character has to wait, so do those after it.
-    if (!pending && age >= (sure >= SURE ? SETTLE_SECONDS : WAIT_SECONDS)) {
-      text += char
+    if (!holding && age >= (sure >= SURE ? SETTLE_SECONDS : WAIT_SECONDS)) {
+      if (sure >= minSure(settings.sensitivity)) text += char
       settled = at
-    } else pending += char
+    } else {
+      holding = true
+      if (sure >= minSure(settings.sensitivity)) pending += char
+    }
   }
   waiting = pending
   earlier = readings
@@ -132,6 +143,16 @@ async function run() {
 }
 
 onmessage = ({ data }: MessageEvent<ToWorker>) => {
+  if (data.type === 'settings') {
+    // Readings at another pitch belong to another signal.
+    if (data.settings.hz !== settings.hz) {
+      earlier = []
+      waiting = ''
+      if (heard) post({ type: 'result', text: ' ', pending: '', hz: null })
+    }
+    settings = data.settings
+    return
+  }
   if (data.type === 'reset') {
     generation++
     audio.fill(0)

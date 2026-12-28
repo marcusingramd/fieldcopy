@@ -1,7 +1,21 @@
 import { useEffect, useRef } from 'react'
-import { Button, Link, MessageBar, MessageBarBody, Text, makeStyles, tokens } from '@fluentui/react-components'
+import {
+  Button,
+  Field,
+  Link,
+  MessageBar,
+  MessageBarBody,
+  Radio,
+  RadioGroup,
+  Text,
+  makeStyles,
+  tokens,
+} from '@fluentui/react-components'
 import { Dismiss24Regular, Mic20Regular, Stop20Regular } from '@fluentui/react-icons'
 import { Waterfall } from '../components/Waterfall'
+import { ValueSlider } from '../components/ValueSlider'
+import { MAX_HZ, MIN_HZ } from '../decoder/signal'
+import { DEFAULT_SETTINGS, updateSettings, useData, type DecoderSettings } from '../lib/store'
 import { useDecoder, type Problem } from '../decoder/listen'
 import { useKeydown } from '../lib/useKeydown'
 
@@ -26,9 +40,11 @@ const useStyles = makeStyles({
   bar: { display: 'flex', alignItems: 'center', gap: '12px', height: '40px' },
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px' },
   push: { marginLeft: 'auto', display: 'flex', gap: '8px' },
+  controls: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', maxWidth: '440px', margin: '8px 0' },
   muted: { color: tokens.colorNeutralForeground3 },
   output: {
-    height: '260px',
+    height: '200px',
+    flexShrink: 0,
     overflowY: 'auto',
     padding: '16px',
     border: `1px solid ${tokens.colorNeutralStroke1}`,
@@ -43,7 +59,9 @@ const useStyles = makeStyles({
 
 export function Decoder({ onExit }: { onExit: () => void }) {
   const s = useStyles()
-  const { status, problem, text, pending, hz, analyser, start, stop, clear } = useDecoder()
+  const { decoder } = useData().settings
+  const { status, problem, text, pending, hz, analyser, start, stop, clear } = useDecoder(decoder)
+  const change = (patch: Partial<DecoderSettings>) => updateSettings({ decoder: { ...decoder, ...patch } })
   const output = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -93,10 +111,70 @@ export function Decoder({ onExit }: { onExit: () => void }) {
           <MessageBarBody style={{ whiteSpace: 'normal' }}>{PROBLEMS[problem]}</MessageBarBody>
         </MessageBar>
       )}
-      <Waterfall analyser={analyser} />
+      <Waterfall analyser={analyser} hz={decoder.hz ?? hz} onPick={(hz) => change({ hz })} />
       <div ref={output} className={s.output} role="log" aria-label="Decoded text" tabIndex={0}>
         {text}
         <span className={s.muted}>{pending}</span>
+      </div>
+      <div className={s.controls}>
+        <Field hint="Turn it up for faint signals, or down if random letters appear.">
+          <ValueSlider
+            label="Sensitivity"
+            unit=""
+            min={1}
+            max={10}
+            step={1}
+            value={decoder.sensitivity}
+            onChange={(sensitivity) => change({ sensitivity })}
+          />
+        </Field>
+        <Field
+          label="Noise reduction"
+          hint="Cuts voices and other sounds close to the signal. Strong can also lose some letters."
+        >
+          <RadioGroup
+            layout="horizontal"
+            value={decoder.noise}
+            onChange={(_, d) => change({ noise: d.value as DecoderSettings['noise'] })}
+            style={{ marginLeft: -8 }}
+          >
+            <Radio value="off" label="Off" />
+            <Radio value="light" label="Light" />
+            <Radio value="strong" label="Strong" />
+          </RadioGroup>
+        </Field>
+        <Field
+          label="Pitch"
+          hint={
+            decoder.hz === null
+              ? 'Follows the strongest signal. Tap a signal in the picture above to stay on it.'
+              : 'Only listens to this pitch and ignores other sounds.'
+          }
+        >
+          <RadioGroup
+            layout="horizontal"
+            value={decoder.hz === null ? 'auto' : 'fixed'}
+            onChange={(_, d) => change({ hz: d.value === 'auto' ? null : Math.round((hz ?? 600) / 10) * 10 })}
+            style={{ marginLeft: -8 }}
+          >
+            <Radio value="auto" label="Automatic" />
+            <Radio value="fixed" label="Fixed" />
+          </RadioGroup>
+        </Field>
+        {decoder.hz !== null && (
+          <ValueSlider
+            label="Fixed pitch"
+            unit="Hz"
+            min={MIN_HZ}
+            max={MAX_HZ}
+            step={10}
+            value={decoder.hz}
+            onChange={(hz) => change({ hz })}
+          />
+        )}
+        <div>
+          <Button onClick={() => change(DEFAULT_SETTINGS.decoder)}>Reset controls</Button>
+        </div>
       </div>
       <Text size={200} className={s.muted}>
         The sound is decoded on your device and is never uploaded. Uses{' '}

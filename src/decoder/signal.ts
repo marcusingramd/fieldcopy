@@ -8,8 +8,8 @@ const BINS = 3
 /** Seconds per output step of the model. */
 export const STEP = (HOP * 2) / RATE
 
-const MIN_HZ = 300
-const MAX_HZ = 1500
+export const MIN_HZ = 300
+export const MAX_HZ = 1500
 const DETECT_HOP = 384
 
 interface Bin {
@@ -48,15 +48,19 @@ function power(audio: Float32Array, start: number, { cos, sin }: Bin): number {
 
 const quantile = (sorted: Float32Array, q: number) => sorted[Math.floor(q * (sorted.length - 1))]
 
-/** Noise alone reaches about 7 dB. */
-const MIN_ABOVE_NOISE = 13
-/** Noise that starts or stops is equally loud at every pitch. A tone is not. */
-const MIN_ABOVE_OTHERS = 8
+/** Decibels a tone must stand above the background. Noise alone reaches about 7, so the highest settings let some in. */
+const aboveNoise = (sensitivity: number) => 20.5 - 1.5 * sensitivity
+/** Noise that starts or stops is equally loud at every pitch. A tone is not. Less strict once a pitch is chosen. */
+const aboveOthers = (sensitivity: number, fixed: boolean) => 13 - sensitivity - (fixed ? 4 : 0)
+/** Bins either side to search when the pitch is fixed. */
+const NEAR = 2
+/** Bins near the tone but clear of it. A voice has harmonics here, and Morse has nothing. */
+const AROUND = [-12, -11, -10, -9, -8, -7, -6, -5, 5, 6, 7, 8, 9, 10, 11, 12]
 
 const decibels = (a: number, b: number) => 10 * Math.log10(Math.max(a, 1e-9) / Math.max(b, 1e-9))
 
-/** The pitch of the strongest tone, or null if there is only noise. */
-export function findTone(audio: Float32Array): number | null {
+/** The pitch of the strongest tone, near `fixed` if given, or null if there is only noise. */
+export function findTone(audio: Float32Array, sensitivity: number, fixed: number | null): number | null {
   const first = Math.ceil(MIN_HZ / BIN_HZ)
   const count = Math.floor(MAX_HZ / BIN_HZ) - first + 1
   const frames = Math.floor((audio.length - WINDOW) / DETECT_HOP) + 1
@@ -70,15 +74,29 @@ export function findTone(audio: Float32Array): number | null {
     peaks[b] = quantile(row.slice().sort(), 0.98)
   }
   const noise = quantile(all.sort(), 0.5)
-  let best = 0
-  for (let b = 1; b < count; b++) if (peaks[b] > peaks[best]) best = b
+  const target = fixed === null ? null : Math.round(fixed / BIN_HZ) - first
+  const from = target === null ? 0 : Math.max(0, target - NEAR)
+  const to = target === null ? count - 1 : Math.min(count - 1, target + NEAR)
+  let best = from
+  for (let b = from + 1; b <= to; b++) if (peaks[b] > peaks[best]) best = b
   const others = quantile(peaks.slice().sort(), 0.5)
-  if (decibels(peaks[best], noise) < MIN_ABOVE_NOISE || decibels(peaks[best], others) < MIN_ABOVE_OTHERS) return null
+  if (
+    decibels(peaks[best], noise) < aboveNoise(sensitivity) ||
+    decibels(peaks[best], others) < aboveOthers(sensitivity, fixed !== null)
+  )
+    return null
   return (first + best) * BIN_HZ
 }
 
-/** The model's input: three bins around the tone, scaled by the noise level. */
-export function spectrogram(audio: Float32Array, hz: number): { data: Float32Array; dims: number[] } {
+/**
+ * The model's input: three bins around the tone, scaled by the noise level.
+ * `reduction` is how much of the sound at nearby pitches to take away.
+ */
+export function spectrogram(
+  audio: Float32Array,
+  hz: number,
+  reduction: number,
+): { data: Float32Array; dims: number[] } {
   const pad = WINDOW / 2
   const padded = new Float32Array(audio.length + WINDOW)
   padded.set(audio, pad)
@@ -92,6 +110,13 @@ export function spectrogram(audio: Float32Array, hz: number): { data: Float32Arr
   for (let b = 0; b < BINS; b++) {
     const bin = binFor(center + b - 1)
     for (let f = 0; f < frames; f++) data[f * BINS + b] = Math.sqrt(power(padded, f * HOP, bin))
+  }
+  if (reduction) {
+    const around = AROUND.map((offset) => binFor(center + offset))
+    for (let f = 0; f < frames; f++) {
+      const loudest = Math.sqrt(Math.max(...around.map((bin) => power(padded, f * HOP, bin))))
+      for (let b = 0; b < BINS; b++) data[f * BINS + b] = Math.max(0, data[f * BINS + b] - loudest * reduction)
+    }
   }
   const sorted = data.slice().sort()
   const noise = Math.max(quantile(sorted, 0.9) / Math.sqrt(-2 * Math.log(0.1)), sorted[sorted.length - 1] * 1e-3, 1e-5)
