@@ -9,6 +9,7 @@ import {
   Radio,
   RadioGroup,
   Select,
+  Switch,
   Tab,
   TabList,
   Text,
@@ -17,6 +18,7 @@ import {
 } from '@fluentui/react-components'
 import { Mic20Regular, Stop20Regular, TabDesktop20Regular } from '@fluentui/react-icons'
 import { Box, Boxes } from '../components/Box'
+import { Conversation, conversationText } from '../components/Conversation'
 import { DecoderDetails } from '../components/DecoderDetails'
 import { DecoderModes } from '../components/DecoderModes'
 import { Waterfall } from '../components/Waterfall'
@@ -88,6 +90,7 @@ export function Decoder() {
     problem,
     text,
     pending,
+    conversation,
     hz,
     wpm,
     analyser,
@@ -96,6 +99,7 @@ export function Decoder() {
     clear,
   } = useDecoder(decoder)
   const shared = decoder.source === 'shared' && canShare
+  const talking = decoder.mode === 'conversation'
   const change = (patch: Partial<DecoderSettings>) => updateSettings({ decoder: { ...decoder, ...patch } })
   const output = useRef<HTMLDivElement>(null)
 
@@ -159,9 +163,11 @@ export function Decoder() {
         {shared
           ? 'Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio is shared.'
           : 'Hold your device near the sound.'}{' '}
-        {decoder.mode === 'fast'
-          ? 'Letters appear as soon as they are sent.'
-          : 'Letters appear after a second or two and are corrected for a few seconds more.'}
+        {talking
+          ? 'Each message appears a few seconds after it is sent.'
+          : decoder.mode === 'fast'
+            ? 'Letters appear as soon as they are sent.'
+            : 'Letters appear after a second or two and are corrected for a few seconds more.'}
       </Text>
       <div className={s.row}>
         {status === 'idle' ? (
@@ -182,7 +188,10 @@ export function Decoder() {
           {state}
         </Text>
         <div className={s.push}>
-          <Button disabled={!text} onClick={() => void navigator.clipboard.writeText(text.trim())}>
+          <Button
+            disabled={talking ? !conversation.messages.length : !text}
+            onClick={() => void navigator.clipboard.writeText(talking ? conversationText(conversation) : text.trim())}
+          >
             Copy
           </Button>
           <Button disabled={!text && !pending} onClick={clear}>
@@ -205,13 +214,25 @@ export function Decoder() {
         </MessageBar>
       )}
       <Waterfall analyser={analyser} hz={decoder.hz ?? hz} onPick={(hz) => change({ hz })} />
-      <div ref={output} className={s.output} role="log" aria-label="Decoded text" tabIndex={0}>
-        {text}
-        <span className={s.muted}>{pending}</span>
-      </div>
+      {talking ? (
+        <Conversation conversation={conversation} pending={pending} full={decoder.plain} />
+      ) : (
+        <div ref={output} className={s.output} role="log" aria-label="Decoded text" tabIndex={0}>
+          {text}
+          <span className={s.muted}>{pending}</span>
+        </div>
+      )}
       <Boxes open={['Settings']}>
         <Box title="Settings">
           <div className={s.controls}>
+            {talking && (
+              <Switch
+                label="Write out abbreviations"
+                checked={decoder.plain}
+                onChange={(_, d) => change({ plain: d.checked })}
+                style={{ marginLeft: -8 }}
+              />
+            )}
             {!shared && inputs.length > 1 && (
               <Field label="Input">
                 <Select
@@ -261,7 +282,9 @@ export function Decoder() {
               hint={
                 decoder.hz === null
                   ? 'Follows the strongest signal. Tap a signal in the picture above to stay on it.'
-                  : 'Only listens to this pitch and ignores other sounds.'
+                  : talking
+                    ? 'Only listens within 150 Hz of this pitch, so other contacts are ignored.'
+                    : 'Only listens to this pitch and ignores other sounds.'
               }
             >
               <RadioGroup

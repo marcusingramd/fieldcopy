@@ -2,8 +2,11 @@
 import * as ort from 'onnxruntime-web/wasm'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
 import { MODELS, type ModelFile } from './models'
+import { converse, type Conversation } from './conversation'
+import { LENGTH, SIGNAL_DIMS, read, type Letter, type Reading } from './reader'
 import { LETTER_ENDS, findPace, lastLetter } from './speed'
-import { RATE, STEP, findTone, spectrogram, type Tone } from './signal'
+import { BIN_HZ, RATE, STEP, findTone, spectrogram, toneBins, type Tone } from './signal'
+import { binAt, findTones, followTone, measureLetter, type Tones, type Track } from './track'
 
 export interface Engine {
   /** ONNX Runtime version. */
@@ -44,11 +47,16 @@ export type FromWorker =
   | { type: 'failed' }
   /** `text` is final. `pending` may still change as more is heard. */
   | { type: 'result'; text: string; pending: string; hz: number | null; wpm: number | null }
+  /** Everything so far, sorted into who said what. */
+  | { type: 'conversation'; conversation: Conversation }
 
 export type ToWorker =
   | { type: 'load'; mode: DecoderMode }
   | { type: 'audio'; samples: Float32Array }
   | { type: 'settings'; settings: DecoderSettings }
+  /** Listening has stopped. A conversation goes on from here if it starts again. */
+  | { type: 'end' }
+  /** Forgets everything. */
   | { type: 'reset' }
 
 const VOCABULARY = ',./0123456789?ABCDEFGHIJKLMNOPQRSTUVWXYZ '
@@ -71,9 +79,20 @@ const MODES = {
     /** Dits that must follow a letter before its reading can outlast later ones. */
     context: 4,
   },
+  /** Waits a little longer than fast, for the time it takes to tell one station's pitch from another's. */
+  conversation: {
+    window: 12,
+    settle: { min: 2, max: 3, dits: 20 },
+    wait: 5,
+    oldest: 8,
+    every: 0.7,
+    context: 4,
+  },
   accurate: { window: 24, settle: { min: 6, max: 6, dits: 0 }, wait: 10, oldest: 16, every: 1, context: Infinity },
 }
 const SLOW_SECONDS = 1.5
+/** In conversation mode, how far from a chosen pitch the other stations may be. */
+const NEARBY_HZ = 150
 /** Until the speed is known. */
 const EVERY_AT_FIRST = 0.2
 /** The share of the time that may be spent decoding, for slow devices. */
@@ -92,6 +111,8 @@ ort.env.wasm.numThreads = 1
 
 let mode: DecoderMode = 'fast'
 let session: ort.InferenceSession | null = null
+/** Works out who is talking, in conversation mode. */
+let reader: ort.InferenceSession | null = null
 
 /** Fetches a file, reporting each part as it arrives. */
 async function download({ url }: ModelFile, onBytes: (count: number) => void): Promise<Uint8Array> {
@@ -121,7 +142,7 @@ async function load() {
   const total = files.reduce((sum, f) => sum + f.bytes, 0)
   let loaded = 0
   let reported = 0
-  const [model, runtime] = await Promise.all(
+  const parts = await Promise.all(
     files.map((f) =>
       download(f, (count) => {
         loaded += count
@@ -134,8 +155,12 @@ async function load() {
   )
   post({ type: 'progress', progress: 1 })
   const starting = performance.now()
-  ort.env.wasm.wasmBinary = runtime
-  const created = await ort.InferenceSession.create(model)
+  ort.env.wasm.wasmBinary = parts[parts.length - 1]
+  const created = await ort.InferenceSession.create(parts[0])
+  if (mode === 'conversation') {
+    reader = await ort.InferenceSession.create(parts[1])
+    await understand(new BigInt64Array(LENGTH).fill(1n), new Float32Array(SIGNAL_DIMS[1] * SIGNAL_DIMS[2]))
+  }
   audio = new Float32Array(MODES[mode].window * RATE)
   // The first run is slower, and shows how fast this device is.
   await infer(created, audio, 600)
@@ -155,10 +180,24 @@ async function load() {
 }
 
 /** The model's output for one pitch. */
-async function infer(model: ort.InferenceSession, input: Float32Array, hz: number): Promise<ort.Tensor> {
+async function infer(
+  model: ort.InferenceSession,
+  input: Float32Array,
+  hz: number | ((seconds: number) => number),
+): Promise<ort.Tensor> {
   const { data, dims } = spectrogram(input, hz, REDUCTION[settings.noise], mode === 'accurate')
   const results = await model.run({ [model.inputNames[0]]: new ort.Tensor('float32', data, dims) })
   return results[model.outputNames[0]]
+}
+
+async function understand(ids: BigInt64Array, signal: Float32Array) {
+  const [a, b] = reader!.inputNames
+  const results = await reader!.run({
+    [a]: new ort.Tensor('int64', ids, [1, LENGTH]),
+    [b]: new ort.Tensor('float32', signal, SIGNAL_DIMS),
+  })
+  const [start, label, voice] = reader!.outputNames.map((name) => results[name])
+  return { start, label, voice }
 }
 
 let audio = new Float32Array(MODES.fast.window * RATE)
@@ -186,6 +225,52 @@ let finals: Character[] = []
 /** When the latest runs began, in seconds of sound. */
 let runs: number[] = []
 let tone: Tone | null = null
+
+/** Every letter of the conversation, and what the reader makes of each. */
+let letters: Letter[] = []
+let readings: Reading[] = []
+/** When the last letter that could be measured ended, in seconds of sound. */
+let lastEnd: number | null = null
+/** Keeps memory and the time per reading in check over many hours. */
+const MAX_LETTERS = 12000
+
+/** Adds final letters to the conversation, with what can be measured of each. */
+function hear(final: Character[], start: number, tones: Tones, epoch: number) {
+  for (const { char, time } of final) {
+    const last = letters.at(-1)
+    if (char === ' ') {
+      if (last && last.char !== ' ')
+        letters.push({ char, utc: epoch + time * 1000, gap: 0.2, hz: null, level: null, dit: null })
+      continue
+    }
+    const found = measureLetter(char, time - start, tones)
+    // Without its tones, a letter's own length is not known, so the gap is a guess.
+    const gap = found
+      ? lastEnd === null
+        ? 10
+        : start + found.start - lastEnd
+      : Math.min(10, (time - (lastEnd ?? -10)) * 0.5)
+    lastEnd = found ? start + found.end : time
+    if (last?.char === ' ') last.gap = Math.max(0.02, gap)
+    letters.push({
+      char,
+      utc: Math.round(epoch + time * 1000),
+      gap: Math.max(0.02, gap),
+      hz: found?.hz ?? null,
+      level: found?.level ?? null,
+      dit: found?.dit ?? null,
+    })
+  }
+}
+
+async function follow(turn: number) {
+  if (letters.length > MAX_LETTERS) {
+    letters = letters.slice(-MAX_LETTERS / 2)
+    readings = readings.slice(-letters.length)
+  }
+  const fresh = await read(letters, readings, understand)
+  if (turn === generation) post({ type: 'conversation', conversation: converse(letters, readings, fresh) })
+}
 
 const LETTERS_SHOWN = 12
 const RUNS_COUNTED = 10
@@ -216,6 +301,7 @@ let settings: DecoderSettings = {
   sensitivity: 5,
   noise: 'off',
   hz: null,
+  plain: true,
 }
 
 const REDUCTION = { off: 0, light: 0.6, strong: 1 }
@@ -288,7 +374,17 @@ async function run() {
   const input = audio.slice()
   const recent = input.subarray(input.length - RECENT_SECONDS * RATE)
   settled = Math.max(settled, now - oldest)
-  tone = findTone(recent, settings.sensitivity, settings.hz)
+  const talking = mode === 'conversation'
+  let track: Track | null = null
+  if (talking) {
+    // Stations are heard at slightly different pitches, so a chosen one covers those around it.
+    const near = settings.hz === null ? null : { hz: settings.hz, within: NEARBY_HZ }
+    track = followTone(input, near)
+    const steps = track
+    const at = near ? binAt(steps, window) * BIN_HZ : null
+    tone = findTone(recent, settings.sensitivity, at, toneBins(recent))
+    if (tone.hz !== null) tone = { ...tone, hz: binAt(steps, window) * BIN_HZ }
+  } else tone = findTone(recent, settings.sensitivity, settings.hz)
   const { hz } = tone
   pitch = hz
   if (hz === null) {
@@ -297,20 +393,36 @@ async function run() {
     waiting = ''
     speeds = []
     if (rest) {
+      if (track) {
+        hear(
+          earlier.filter((c) => c.time > settled && c.time <= now),
+          now - window,
+          findTones(input, track),
+          Date.now() - now * 1000,
+        )
+        await follow(turn)
+      }
       finals = [...finals, ...earlier.filter((c) => c.time > settled)].slice(-LETTERS_SHOWN * 2)
       settled = now
     }
     return post({ type: 'result', text: rest, pending: '', hz: null, wpm: null })
   }
-  const output = await infer(session, input, hz)
+  const epoch = Date.now() - (heard / RATE) * 1000
+  const steps = track
+  const output = await infer(session, input, steps ? (seconds) => binAt(steps, seconds) : hz)
   if (turn !== generation) return
-  const pace = findPace(recent, hz)
+  const tones = track && findTones(input, track)
+  // Each station has its own speed, so only the one now sending counts.
+  const moved = Math.max(0, (track?.moves.at(-1) ?? 0) - (window - RECENT_SECONDS))
+  const pace = findPace(moved > 0 ? recent.subarray(Math.floor(moved * RATE)) : recent, hz)
+  if (pace) pace.wordGaps = pace.wordGaps.map((g) => g + moved)
   if (pace) speeds = [...speeds, pace.wpm].slice(-STEADY)
   const settle = settleSeconds()
   const start = now - window
   const recentStart = now - RECENT_SECONDS
   let text = ''
   let pending = ''
+  const settling: Character[] = []
   let holding = false
   const readings: Character[] = []
   const wpm = steadySpeed()
@@ -319,26 +431,34 @@ async function run() {
   const letter = dit === null ? null : lastLetter(recent, hz, dit)
   const unfinished = letter && dit && letter.quiet < LETTER_ENDS * dit * 0.9 ? now - letter.age : Infinity
   let previous = final
+  const from = settled
   for (const read of characters(output)) {
     const at = start + read.time
-    if (at <= settled + SHIFT_SECONDS) continue
+    if (at <= from + SHIFT_SECONDS) continue
+    // The letters of a prosign come almost at once, so they become final together.
+    const joined = previous !== final && previous !== null && at - previous.time <= SHIFT_SECONDS
     // Keep the surest reading, since each one gets worse as the signal leaves the window.
-    const before = earlier.find((c) => Math.abs(c.time - at) <= SHIFT_SECONDS)
+    const near = earlier.filter((c) => Math.abs(c.time - at) <= SHIFT_SECONDS)
+    const before = near.find((c) => c.char === read.char) ?? (near.length === 1 && !joined ? near[0] : undefined)
     if (at >= unfinished) break
     const kept = before && before.sure > read.sure && (before.after ?? 0) >= context * (dit ?? 0.1) ? before : read
     const { char, sure } = kept
     readings.push({ char, sure, time: at, after: kept === before ? before.after : now - at })
     // The model sometimes misses the space between words, mostly in fast Morse.
-    const from = previous?.time
+    const last = previous?.time
     const spaced = previous?.char === ' ' || char === ' '
     const gap =
-      from !== undefined && !spaced && pace?.wordGaps.some((g) => recentStart + g > from && recentStart + g < at)
+      last !== undefined && !spaced && pace?.wordGaps.some((g) => recentStart + g > last && recentStart + g < at)
     const shown = gap ? ' ' + char : char
     previous = { char, sure, time: at }
     const age = now - at
     // Once one character has to wait, so do those after it.
-    if (!holding && age >= (sure >= SURE ? settle : wait)) {
-      if (sure >= minSure(settings.sensitivity)) text += shown
+    if (!holding && (joined || age >= (sure >= SURE ? settle : wait))) {
+      if (sure >= minSure(settings.sensitivity)) {
+        text += shown
+        if (gap) settling.push({ char: ' ', time: at, sure })
+        settling.push({ char, time: at, sure })
+      }
       settled = at
       final = previous
       finals = [...finals, final].slice(-LETTERS_SHOWN * 2)
@@ -350,6 +470,10 @@ async function run() {
   waiting = pending
   earlier = readings
   post({ type: 'result', text, pending, hz, wpm })
+  if (tones && settling.length) {
+    hear(settling, start, tones, epoch)
+    await follow(turn)
+  }
 }
 
 onmessage = ({ data }: MessageEvent<ToWorker>) => {
@@ -365,8 +489,21 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     settings = data.settings
     return
   }
-  if (data.type === 'reset') {
+  if (data.type === 'end' || data.type === 'reset') {
     generation++
+    if (data.type === 'reset') {
+      letters = []
+      readings = []
+    } else if (mode === 'conversation' && pitch !== null) {
+      const now = heard / RATE
+      const input = audio.slice()
+      const left = earlier.filter((c) => c.time > settled)
+      const near = settings.hz === null ? null : { hz: settings.hz, within: NEARBY_HZ }
+      hear(left, now - MODES.conversation.window, findTones(input, followTone(input, near)), Date.now() - now * 1000)
+      if (left.length) follow(generation).catch(() => post({ type: 'failed' }))
+    }
+    pitch = null
+    lastEnd = null
     audio.fill(0)
     heard = decodedAt = settled = 0
     waiting = ''

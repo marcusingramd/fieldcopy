@@ -5,7 +5,7 @@ import { canShare } from '../decoder/listen'
 import type { DecoderMode } from '../lib/store'
 import { StartScreen } from './StartScreen'
 
-const MODES: DecoderMode[] = ['fast', 'accurate']
+const MODES: DecoderMode[] = ['fast', 'accurate', 'conversation']
 
 const useStyles = makeStyles({
   group: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '12px' },
@@ -32,7 +32,9 @@ export function DecoderModes({ mode, problem, onChange, onStart }: Props) {
   const [sizes, setSizes] = useState<Record<DecoderMode, number> | null>(null)
   useEffect(() => {
     let active = true
-    void Promise.all(MODES.map(toDownload)).then(([fast, accurate]) => active && setSizes({ fast, accurate }))
+    void Promise.all(MODES.map(toDownload)).then(
+      ([fast, accurate, conversation]) => active && setSizes({ fast, accurate, conversation }),
+    )
     return () => {
       active = false
     }
