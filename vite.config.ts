@@ -11,12 +11,12 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       workbox: {
         globIgnores: ['**/*.{onnx,wasm}'],
-        // The decoder's model and runtime are large, so they are kept from the first time it is used.
+        // The decoder's models and runtime are large, so they are kept from the first time it is used.
         runtimeCaching: [
           {
             urlPattern: /\/assets\/[^/]+\.(?:onnx|wasm)$/,
             handler: 'CacheFirst',
-            options: { cacheName: 'decoder', expiration: { maxEntries: 4 } },
+            options: { cacheName: 'decoder', expiration: { maxEntries: 8 } },
           },
         ],
       },

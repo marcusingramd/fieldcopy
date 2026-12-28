@@ -109,7 +109,7 @@ export function DecoderDetails({ mode, engine, stats, inputRate, count }: Props)
         ['Name', model],
         ['Type', 'Neural network, convolution and attention'],
         ['Parameters', parameters],
-        ['File size', `${(files[0].bytes / 1e6).toFixed(1)} MB`],
+        ['File size', `${(files.slice(0, -1).reduce((sum, f) => sum + f.bytes, 0) / 1e6).toFixed(1)} MB`],
         ['Sound read at a time', engine && `${engine.window} s`],
         ['Input', engine && `${engine.input[0]} time steps × ${engine.input[1]} pitches`],
         ['Output step', `${Math.round(STEP * 1000)} ms`],

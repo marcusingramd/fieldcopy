@@ -24,7 +24,7 @@ export interface KeyingSettings {
   dahLength: number
 }
 
-export type DecoderMode = 'fast' | 'accurate'
+export type DecoderMode = 'fast' | 'accurate' | 'conversation'
 
 export interface DecoderSettings {
   mode: DecoderMode
@@ -36,6 +36,8 @@ export interface DecoderSettings {
   noise: 'off' | 'light' | 'strong'
   /** Pitch to listen to, or null to follow the strongest. */
   hz: number | null
+  /** Whether a conversation is shown with its abbreviations written out. */
+  plain: boolean
 }
 
 export interface Settings extends AudioSettings {
@@ -101,7 +103,7 @@ export const DEFAULT_SETTINGS: Settings = {
     wpm: 12,
     dahLength: 2.5,
   },
-  decoder: { mode: 'fast', source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null },
+  decoder: { mode: 'fast', source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null, plain: true },
   theme: 'system',
   color: 'amber',
 }
@@ -147,12 +149,13 @@ function parseDecoder(raw: unknown): DecoderSettings {
   const base = DEFAULT_SETTINGS.decoder
   if (!isObject(raw)) return base
   return {
-    mode: raw.mode === 'accurate' ? 'accurate' : 'fast',
+    mode: raw.mode === 'accurate' || raw.mode === 'conversation' ? raw.mode : 'fast',
     source: raw.source === 'shared' ? 'shared' : 'microphone',
     input: typeof raw.input === 'string' ? raw.input.slice(0, 200) : '',
     sensitivity: Math.round(clamp(raw.sensitivity, 1, 10, base.sensitivity)),
     noise: raw.noise === 'light' || raw.noise === 'strong' ? raw.noise : 'off',
     hz: typeof raw.hz === 'number' ? clamp(raw.hz, 300, 1500, 600) : null,
+    plain: raw.plain !== false,
   }
 }
 

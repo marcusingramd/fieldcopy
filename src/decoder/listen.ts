@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { setCapturing } from '../lib/audio'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
+import type { Conversation } from './conversation'
 import { RATE } from './signal'
 import type { DecoderStats, Engine, FromWorker, ToWorker } from './worker'
 
@@ -30,6 +31,7 @@ function capture({ source, input }: DecoderSettings): Promise<MediaStream> {
   return navigator.mediaDevices.getDisplayMedia(options)
 }
 
+const NOTHING: Conversation = { stations: [], messages: [] }
 const MAX_TEXT = 5000
 
 interface Session {
@@ -70,6 +72,7 @@ export function useDecoder(settings: DecoderSettings) {
   const [problem, setProblem] = useState<Problem | null>(null)
   const [text, setText] = useState('')
   const [pending, setPending] = useState('')
+  const [conversation, setConversation] = useState(NOTHING)
   const [hz, setHz] = useState<number | null>(null)
   const [wpm, setWpm] = useState<number | null>(null)
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null)
@@ -79,7 +82,7 @@ export function useDecoder(settings: DecoderSettings) {
     const s = session.current
     if (!s) return
     session.current = null
-    worker.current?.postMessage({ type: 'reset' } satisfies ToWorker)
+    worker.current?.postMessage({ type: 'end' } satisfies ToWorker)
     s.stream?.getTracks().forEach((t) => t.stop())
     void s.context?.close()
     setCapturing(false)
@@ -100,6 +103,7 @@ export function useDecoder(settings: DecoderSettings) {
     worker.current?.terminate()
     worker.current = null
     setStats(null)
+    setConversation(NOTHING)
     setStatus('none')
   }, [stop])
 
@@ -142,7 +146,10 @@ export function useDecoder(settings: DecoderSettings) {
           setSlow(data.slow)
           setEngine(data.engine)
           setStatus('idle')
-        } else if (!session.current) return
+        } else if (data.type === 'conversation')
+          // The last words arrive after stopping.
+          setConversation(data.conversation)
+        else if (!session.current) return
         else if (data.type === 'stats') setStats(data.stats)
         else {
           if (data.text) setText((t) => (t + data.text).replace(/ {2,}/g, ' ').slice(-MAX_TEXT))
@@ -212,6 +219,7 @@ export function useDecoder(settings: DecoderSettings) {
   const clear = () => {
     setText('')
     setPending('')
+    setConversation(NOTHING)
     setStats(null)
     worker.current?.postMessage({ type: 'reset' } satisfies ToWorker)
   }
@@ -229,6 +237,7 @@ export function useDecoder(settings: DecoderSettings) {
     problem,
     text,
     pending,
+    conversation,
     hz,
     wpm,
     analyser,

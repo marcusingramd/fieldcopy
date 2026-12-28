@@ -3,7 +3,7 @@
 export const RATE = 9600
 const WINDOW = 768
 const HOP = 144
-const BIN_HZ = RATE / WINDOW
+export const BIN_HZ = RATE / WINDOW
 const BINS = 3
 /** The full model reads a wide band, so the tone is moved to its middle and the rest left empty, apart from a few bins. */
 const WIDE_BINS = 65
@@ -70,21 +70,31 @@ export interface Tone {
   needed: number
 }
 
-/** The strongest tone, near `fixed` if given. */
-export function findTone(audio: Float32Array, sensitivity: number, fixed: number | null): Tone {
+/** The power of every pitch over time, in rows of `frames` for each bin from `first`. */
+export function toneBins(audio: Float32Array) {
   const first = Math.ceil(MIN_HZ / BIN_HZ)
   const count = Math.floor(MAX_HZ / BIN_HZ) - first + 1
   const frames = Math.floor((audio.length - WINDOW) / DETECT_HOP) + 1
   const all = new Float32Array(count * frames)
-  const peaks = new Float32Array(count)
   for (let b = 0; b < count; b++) {
     const bin = binFor(first + b)
     const row = all.subarray(b * frames, (b + 1) * frames)
     for (let f = 0; f < frames; f++) row[f] = power(audio, f * DETECT_HOP, bin)
-    // Near the top, because the key is up for most of a slow message.
-    peaks[b] = quantile(row.slice().sort(), 0.98)
   }
-  const noise = quantile(all.sort(), 0.5)
+  return { all, count, frames, first, noise: quantile(all.slice().sort(), 0.5) }
+}
+
+/** The strongest tone, near `fixed` if given. */
+export function findTone(
+  audio: Float32Array,
+  sensitivity: number,
+  fixed: number | null,
+  { all, count, frames, first, noise } = toneBins(audio),
+): Tone {
+  // Near the top, because the key is up for most of a slow message.
+  const peaks = Float32Array.from({ length: count }, (_, b) =>
+    quantile(all.slice(b * frames, (b + 1) * frames).sort(), 0.98),
+  )
   const target = fixed === null ? null : Math.round(fixed / BIN_HZ) - first
   const from = target === null ? 0 : Math.max(0, target - NEAR)
   const to = target === null ? count - 1 : Math.min(count - 1, target + NEAR)
@@ -103,7 +113,8 @@ export function findTone(audio: Float32Array, sensitivity: number, fixed: number
  */
 export function spectrogram(
   audio: Float32Array,
-  hz: number,
+  /** The pitch, or the bin to follow at each moment. */
+  pitch: number | ((seconds: number) => number),
   reduction: number,
   wide: boolean,
 ): { data: Float32Array; dims: number[] } {
@@ -115,17 +126,19 @@ export function spectrogram(
     padded[pad + audio.length + i] = audio[audio.length - 2 - i]
   }
   const frames = Math.floor(audio.length / HOP) + 1
-  const center = Math.round(hz / BIN_HZ)
+  const fixed = typeof pitch === 'number' ? Math.round(pitch / BIN_HZ) : null
+  const centers = Array.from({ length: frames }, (_, f) => fixed ?? (pitch as (s: number) => number)((f * HOP) / RATE))
   const bins = wide ? KEPT_BINS : BINS
   const data = new Float32Array(frames * bins)
   for (let b = 0; b < bins; b++) {
-    const bin = binFor(center + b - (bins - 1) / 2)
-    for (let f = 0; f < frames; f++) data[f * bins + b] = Math.sqrt(power(padded, f * HOP, bin))
+    const offset = b - (bins - 1) / 2
+    for (let f = 0; f < frames; f++) data[f * bins + b] = Math.sqrt(power(padded, f * HOP, binFor(centers[f] + offset)))
   }
   if (reduction) {
-    const around = AROUND.map((offset) => binFor(center + offset))
     for (let f = 0; f < frames; f++) {
-      const loudest = Math.sqrt(Math.max(...around.map((bin) => power(padded, f * HOP, bin))))
+      const loudest = Math.sqrt(
+        Math.max(...AROUND.map((offset) => power(padded, f * HOP, binFor(centers[f] + offset)))),
+      )
       for (let b = 0; b < bins; b++) data[f * bins + b] = Math.max(0, data[f * bins + b] - loudest * reduction)
     }
   }
