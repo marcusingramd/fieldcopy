@@ -1,10 +1,15 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Button, FluentProvider, Link, Tab, TabList, Text, makeStyles, tokens } from '@fluentui/react-components'
 import {
+  BookOpen24Filled,
   BookOpen24Regular,
+  Apps24Filled,
   Apps24Regular,
+  HeadphonesSoundWave24Filled,
   HeadphonesSoundWave24Regular,
+  Home24Filled,
   Home24Regular,
+  Keyboard24Filled,
   Keyboard24Regular,
   Settings24Filled,
   Settings24Regular,
@@ -33,11 +38,11 @@ import { WordCopy } from './pages/WordCopy'
 import { Options } from './pages/Options'
 
 const PAGES = [
-  { id: 'home', name: 'Home', icon: <Home24Regular /> },
-  { id: 'decoder', name: 'Decoder', icon: <HeadphonesSoundWave24Regular /> },
-  { id: 'keyer', name: 'Keyer', icon: <Keyboard24Regular /> },
-  { id: 'practice', name: 'Practice', icon: <Apps24Regular /> },
-  { id: 'reference', name: 'Reference', icon: <BookOpen24Regular /> },
+  { id: 'home', name: 'Home', icon: <Home24Regular />, active: <Home24Filled /> },
+  { id: 'decoder', name: 'Decoder', icon: <HeadphonesSoundWave24Regular />, active: <HeadphonesSoundWave24Filled /> },
+  { id: 'keyer', name: 'Keyer', icon: <Keyboard24Regular />, active: <Keyboard24Filled /> },
+  { id: 'practice', name: 'Practice', icon: <Apps24Regular />, active: <Apps24Filled /> },
+  { id: 'reference', name: 'Reference', icon: <BookOpen24Regular />, active: <BookOpen24Filled /> },
 ]
 
 const NARROW = '@media (max-width: 599px)'
@@ -55,15 +60,20 @@ const useStyles = makeStyles({
   header: {
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: '4px',
     height: '56px',
     padding: '0 max(24px, env(safe-area-inset-left))',
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
     [NARROW]: { height: '48px', padding: '0 8px 0 16px' },
   },
-  current: { color: tokens.colorBrandForeground1 },
+  current: { display: 'flex', color: tokens.colorBrandForeground1, '& svg': { width: '1em', height: '1em' } },
   title: { margin: '0 auto 0 0', display: 'flex', alignItems: 'center', gap: '8px' },
-  topNav: { marginLeft: 'auto', marginRight: '8px', [BOTTOM_NAV]: { display: 'none' } },
+  page: {
+    minWidth: 'auto',
+    padding: '5px 10px',
+    '&[aria-current]': { color: tokens.colorBrandForeground1 },
+  },
+  topNav: { display: 'flex', gap: '4px', [BOTTOM_NAV]: { display: 'none' } },
   bottomNav: {
     display: 'none',
     [BOTTOM_NAV]: {
@@ -221,18 +231,21 @@ export function App() {
               <img src="./icon.svg" alt="" width={24} height={24} />
               Fieldcopy
             </Text>
-            <TabList
-              className={s.topNav}
-              appearance="subtle-circular"
-              selectedValue={tab}
-              onTabSelect={(_, d) => (location.hash = address(d.value as string))}
-            >
+            <nav className={s.topNav} aria-label="Pages">
               {PAGES.map((p) => (
-                <Tab key={p.id} value={p.id}>
+                <Button
+                  key={p.id}
+                  as="a"
+                  href={`#${address(p.id)}`}
+                  appearance="subtle"
+                  className={s.page}
+                  icon={p.id === tab ? <span className={s.current}>{p.active}</span> : p.icon}
+                  aria-current={p.id === tab ? 'page' : undefined}
+                >
                   {p.name}
-                </Tab>
+                </Button>
               ))}
-            </TabList>
+            </nav>
             <SilentToggle />
             <Button
               as="a"
@@ -289,7 +302,7 @@ export function App() {
                 className={s.bottomTab}
                 aria-current={p.id === tab ? 'page' : undefined}
               >
-                <span className={s.bottomIcon}>{p.icon}</span>
+                <span className={s.bottomIcon}>{p.id === tab ? p.active : p.icon}</span>
                 {p.name}
               </a>
             ))}
