@@ -41,7 +41,6 @@ const useStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     [NARROW]: { padding: '12px' },
   },
-  empty: { margin: 'auto', textAlign: 'center', color: tokens.colorNeutralForeground3 },
   row: { display: 'flex', gap: '10px' },
   body: { display: 'grid', gap: '4px', minWidth: 0, justifyItems: 'start' },
   head: { display: 'flex', flexWrap: 'wrap', gap: '0 8px', alignItems: 'baseline', fontVariantNumeric: 'tabular-nums' },
@@ -173,7 +172,6 @@ export function Conversation({ conversation: { stations, messages }, full }: Pro
           following.current = e.scrollHeight - e.scrollTop - e.clientHeight < 40
         }}
       >
-        {!messages.length && <Text className={s.empty}>Messages appear here, with times in UTC.</Text>}
         {messages.map((m) => (
           <Bubble key={m.id} message={m} station={stations[m.station]} full={full} />
         ))}

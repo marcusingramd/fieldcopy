@@ -92,12 +92,6 @@ const useStyles = makeStyles({
     color: tokens.colorBrandForeground1,
   },
   short: { height: '132px', fontSize: tokens.fontSizeBase500, lineHeight: tokens.lineHeightBase500 },
-  empty: {
-    color: tokens.colorNeutralForeground3,
-    fontFamily: tokens.fontFamilyBase,
-    fontSize: tokens.fontSizeBase300,
-    fontWeight: tokens.fontWeightRegular,
-  },
   loading: {
     display: 'grid',
     gap: '12px',
@@ -237,12 +231,7 @@ export function Decoder() {
           <Text>
             {shared
               ? 'Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio is shared.'
-              : 'Hold your device near the sound.'}{' '}
-            {talking
-              ? 'The text appears as it is decoded, then is sorted into messages a few seconds later.'
-              : decoder.mode === 'fast'
-                ? 'Letters appear as soon as they are sent.'
-                : 'Letters appear after a second or two and are corrected for a few seconds more.'}
+              : 'Hold your device near the sound.'}
           </Text>
           <div className={s.row}>
             {status === 'idle' ? (
@@ -308,12 +297,10 @@ export function Decoder() {
           >
             {text}
             <span className={s.muted}>{pending}</span>
-            {!text && !pending && <span className={s.empty}>Decoded text appears here</span>}
           </div>
           <div ref={morse} className={mergeClasses(s.output, s.morse)} role="region" aria-label="Morse" tabIndex={0}>
             {inMorse(text)}
             <span className={s.muted}>{inMorse(pending)}</span>
-            {!text && !pending && <span className={s.empty}>Its Morse appears here</span>}
           </div>
         </div>
         {talking && (
