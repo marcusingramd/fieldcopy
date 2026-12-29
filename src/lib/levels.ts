@@ -65,9 +65,9 @@ export function isUnlocked(progress: Progress, mode: Mode, level: number): boole
   )
 }
 
-/** Characters met so far, with every letter for those who know the alphabet and at least the first level's. */
+/** Every letter and whatever else was met, or for beginners only the characters met so far and the first level's. */
 export function knownChars(progress: Progress): string[] {
-  if (progress.experience === 'alphabet') return ALL_CHARS.filter((c) => LETTERS.includes(c) || progress.chars[c])
+  if (progress.experience !== 'new') return ALL_CHARS.filter((c) => LETTERS.includes(c) || progress.chars[c])
   const first = [...MODES[progress.mode].levels[0]]
   const seen = ALL_CHARS.filter((c) => progress.chars[c])
   return seen.length >= first.length ? seen : [...new Set([...seen, ...first])]

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { Button, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
+import { Button, ProgressBar, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { CheckmarkCircle20Filled, LockClosed20Regular } from '@fluentui/react-icons'
 import { CodeText } from '../components/CodeText'
-import { Notice } from '../components/Notice'
+import { Box, Boxes } from '../components/Box'
+import { HowToLearn } from '../components/Guide'
 import {
   ALL_CODES,
   CODE_GROUPS,
@@ -25,6 +26,8 @@ const useStyles = makeStyles({
     gap: '8px 16px',
     marginBottom: '16px',
   },
+  bar: { flexBasis: '100%' },
+  guide: { marginBottom: '16px' },
   muted: { color: tokens.colorNeutralForeground3 },
   list: { listStyleType: 'none', margin: 0, padding: 0, borderTop: `1px solid ${tokens.colorNeutralStroke2}` },
   row: {
@@ -115,11 +118,11 @@ export function Learn({ codes, onStart }: Props) {
   const { levels } = MODES[mode]
   const current = levels.findIndex((_, i) => !isDone(progress, mode, i))
   const currentCode = CODE_LEVELS.findIndex((_, i) => !isCodeLevelDone(progress, i))
-  const learned = ALL_CODES.filter((c) => isLearned(progress, c.id)).length
+  const value = codes ? ALL_CODES.filter((c) => isLearned(progress, c.id)).length : masteredCount(progress)
+  const max = codes ? ALL_CODES.length : ALL_CHARS.length
 
   return (
     <>
-      <Notice />
       <div className={s.top}>
         <TabList
           appearance="subtle-circular"
@@ -138,11 +141,24 @@ export function Learn({ codes, onStart }: Props) {
           <Tab value="codes">Prosigns</Tab>
         </TabList>
         <Text className={s.muted}>
-          {codes
-            ? `${learned} of ${ALL_CODES.length} learned`
-            : `${masteredCount(progress)} of ${ALL_CHARS.length} mastered`}
+          {value} of {max} {codes ? 'learned' : 'mastered'}
         </Text>
+        <ProgressBar
+          className={s.bar}
+          value={value / max}
+          thickness="large"
+          aria-label={codes ? 'Prosigns, Q-codes and abbreviations learned' : 'Characters mastered'}
+        />
       </div>
+      {!codes && (
+        <div className={s.guide}>
+          <Boxes>
+            <Box title="How to learn Morse code">
+              <HowToLearn />
+            </Box>
+          </Boxes>
+        </div>
+      )}
       {codes ? (
         (Object.keys(CODE_GROUPS) as CodeGroup[]).map((group) => (
           <section key={group} className={s.group}>

@@ -135,7 +135,7 @@ export function Options() {
         <Text as="h2" size={500} weight="bold" className={s.heading}>
           Experience
         </Text>
-        <Field hint="Knowing the alphabet opens all levels and uses every letter in Practice.">
+        <Field hint="If you're new, Practice only uses characters you have met. If you know the alphabet, all levels are open.">
           <RadioGroup
             aria-label="Experience"
             value={progress.experience ?? ''}
@@ -211,7 +211,7 @@ export function Options() {
               <DialogBody>
                 <DialogTitle>Reset progress?</DialogTitle>
                 <DialogContent>
-                  This deletes your levels, mastery and scores. Your name and settings are kept. You can't undo this.
+                  This deletes your levels, mastery and scores. Your settings are kept. You can't undo this.
                 </DialogContent>
                 <DialogActions>
                   <DialogTrigger disableButtonEnhancement>

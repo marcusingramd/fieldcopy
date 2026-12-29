@@ -7,6 +7,8 @@ interface Device {
   /** Total answers at the last backup. */
   backedUpAt: number
   remindAfter: number
+  /** The part of Practice opened last. */
+  practice: 'learn' | 'practice' | null
 }
 
 interface InstallEvent extends Event {
@@ -18,7 +20,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000
 const REMIND_ANSWERS = 100
 
 function load(): Device {
-  const initial = { installDismissed: false, backedUpAt: 0, remindAfter: 0 }
+  const initial = { installDismissed: false, backedUpAt: 0, remindAfter: 0, practice: null }
   try {
     return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
   } catch {
@@ -78,6 +80,7 @@ export function useDevice() {
   )
   const install = installEvent ? 'prompt' : isIOS && !isStandalone && !isFramed ? 'ios' : null
   return {
+    practice: device.practice,
     install: install as 'prompt' | 'ios' | null,
     showInstall: install !== null && !device.installDismissed,
     showBackup: answers() - device.backedUpAt >= REMIND_ANSWERS && Date.now() >= device.remindAfter,
@@ -93,6 +96,7 @@ export async function promptInstall() {
   await event.prompt()
 }
 
+export const openedPractice = (practice: 'learn' | 'practice') => update({ practice })
 export const dismissInstall = () => update({ installDismissed: true })
 export const snoozeBackup = () => update({ remindAfter: Date.now() + WEEK })
 export const markBackedUp = () => update({ backedUpAt: answers(), remindAfter: Date.now() + WEEK })

@@ -21,7 +21,7 @@ export const FALLING: Activity = {
 export const WORDS: Activity = {
   href: '#words',
   name: 'Word copy',
-  text: 'Listen to a word or callsign and type what you hear. It only uses characters you have already learned.',
+  text: 'Listen to a word or callsign and type what you hear.',
   thumb: <WordsThumb />,
 }
 

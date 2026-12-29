@@ -22,9 +22,9 @@ export default defineConfig({
         ],
       },
       manifest: {
-        name: 'Fieldcopy: Learn Morse Code',
+        name: 'Fieldcopy: Morse Code',
         short_name: 'Fieldcopy',
-        description: 'Learn to copy Morse code by ear.',
+        description: 'Decode, send and practice Morse code.',
         display: 'standalone',
         background_color: '#14382E',
         theme_color: '#14382E',

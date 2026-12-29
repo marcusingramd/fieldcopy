@@ -55,7 +55,8 @@ export interface Stats {
 }
 
 /** What the user knew before starting. */
-export type Experience = 'new' | 'alphabet'
+/** Skipped means every letter in the activities, with levels opening in order. */
+export type Experience = 'new' | 'alphabet' | 'skipped'
 
 export interface Progress {
   /** Null until they have been asked. */
@@ -79,13 +80,14 @@ export interface Progress {
 
 export interface Data {
   version: 1
+  /** No longer shown, but kept for old backups. */
   name: string
   settings: Settings
   progress: Progress
 }
 
 const KEY = 'morse-trainer'
-export const NAME_LENGTH = 40
+const NAME_LENGTH = 40
 
 export const DEFAULT_SETTINGS: Settings = {
   wpm: 20,
@@ -183,9 +185,11 @@ function parse(raw: unknown): Data {
   if (p.mode === 'koch') progress.mode = 'koch'
   progress.chars = parseStats(p.chars, (id) => id in MORSE)
   progress.codes = parseStats(p.codes, (id) => CODE_IDS.has(id))
-  if (p.experience === 'new' || p.experience === 'alphabet') progress.experience = p.experience
+  if (p.experience === 'new' || p.experience === 'alphabet' || p.experience === 'skipped')
+    progress.experience = p.experience
   // Saved before the question was added.
-  else if (Object.keys(progress.chars).length || Object.keys(progress.codes).length) progress.experience = 'new'
+  else if (p.experience === undefined && (Object.keys(progress.chars).length || Object.keys(progress.codes).length))
+    progress.experience = 'new'
   if (isObject(p.scores)) {
     for (const mode of ['simple', 'koch', 'codes'] as const) {
       const scores = p.scores[mode]
@@ -264,8 +268,6 @@ export function useData(): Data {
 }
 
 export const updateSettings = (patch: Partial<Settings>) => set({ ...data, settings: { ...data.settings, ...patch } })
-
-export const updateName = (name: string) => set({ ...data, name: cleanName(name) })
 
 export const updateProgress = (fn: (p: Progress) => Progress) => set({ ...data, progress: fn(data.progress) })
 

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Button, Field, Text, Textarea, makeStyles, tokens } from '@fluentui/react-components'
 import { Mic20Regular, Play20Regular, Stop20Regular } from '@fluentui/react-icons'
+import { Box, Boxes } from '../components/Box'
 import { Code } from '../components/Code'
+import { HowItWorks } from '../components/Guide'
 import { CodeText, Signal } from '../components/CodeText'
 import { CODE_GROUPS } from '../lib/codes'
 import { play, stop } from '../lib/audio'
@@ -93,6 +95,13 @@ export function Reference() {
           </div>
         </div>
       </section>
+      <div className={s.section}>
+        <Boxes>
+          <Box title="How Morse code works">
+            <HowItWorks />
+          </Box>
+        </Boxes>
+      </div>
       {GROUPS.map((g) => (
         <section key={g.name} className={s.section}>
           <Text as="h2" size={500} weight="bold" className={s.heading}>

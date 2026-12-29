@@ -4,17 +4,18 @@ import {
   BookOpen24Regular,
   Apps24Regular,
   HeadphonesSoundWave24Regular,
-  HatGraduation24Regular,
   Home24Regular,
   Keyboard24Regular,
   Settings24Filled,
   Settings24Regular,
 } from '@fluentui/react-icons'
+import { Notice } from './components/Notice'
 import { SilentBanner } from './components/SilentBanner'
 import { themeFor } from './lib/themes'
 import { SilentToggle } from './components/SilentToggle'
 import { stop } from './lib/audio'
 import type { Mode } from './lib/levels'
+import { openedPractice, useDevice } from './lib/device'
 import { useData } from './lib/store'
 import { Decoder } from './pages/Decoder'
 import { Falling } from './pages/Falling'
@@ -33,10 +34,9 @@ import { Options } from './pages/Options'
 
 const PAGES = [
   { id: 'home', name: 'Home', icon: <Home24Regular /> },
-  { id: 'learn', name: 'Learn', icon: <HatGraduation24Regular /> },
-  { id: 'practice', name: 'Practice', icon: <Apps24Regular /> },
-  { id: 'keyer', name: 'Keyer', icon: <Keyboard24Regular /> },
   { id: 'decoder', name: 'Decoder', icon: <HeadphonesSoundWave24Regular /> },
+  { id: 'keyer', name: 'Keyer', icon: <Keyboard24Regular /> },
+  { id: 'practice', name: 'Practice', icon: <Apps24Regular /> },
   { id: 'reference', name: 'Reference', icon: <BookOpen24Regular /> },
 ]
 
@@ -108,6 +108,7 @@ const useStyles = makeStyles({
     padding: '32px 24px 48px',
     [NARROW]: { padding: '20px 16px 32px' },
   },
+  parts: { marginBottom: '20px' },
   footer: {
     padding: '16px 24px',
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
@@ -136,6 +137,7 @@ function pageFromHash(): string {
   // Old names, for saved links.
   if (id === 'games' || id === 'activities') return 'practice'
   if (
+    id === 'learn' ||
     id === 'falling' ||
     id === 'words' ||
     id === 'keying' ||
@@ -157,8 +159,14 @@ export function App() {
   const activeTheme = themeFor(color, dark)
   const [page, setPage] = useState(pageFromHash)
   const [level, setLevel] = useState<{ mode: Mode | 'codes'; level: number } | null>(null)
-  // Prosigns are a tab of Learn with their own address.
-  const tab = page === 'prosigns' ? 'learn' : page
+  const { practice } = useDevice()
+  // Practice has two parts, and prosigns are a tab of the first. Each has its own address.
+  const part = page === 'learn' || page === 'prosigns' ? 'learn' : page === 'practice' ? 'practice' : null
+  const tab = part ? 'practice' : page
+  const asked = progress.experience !== null
+  /** Practice opens on the part used last, or at first on the one that suits their answer. */
+  const address = (id: string) =>
+    id === 'practice' && asked ? (practice ?? (progress.experience === 'new' ? 'learn' : 'practice')) : id
 
   useEffect(() => {
     const onHash = () => {
@@ -170,6 +178,10 @@ export function App() {
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
+
+  useEffect(() => {
+    if (part && asked) openedPractice(part)
+  }, [part, asked])
 
   useEffect(() => {
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
@@ -194,8 +206,6 @@ export function App() {
           onExit={() => setLevel(null)}
           onNext={() => setLevel({ ...level, level: level.level + 1 })}
         />
-      ) : page === 'home' && !progress.experience ? (
-        <Welcome />
       ) : page === 'speed' ? (
         <Speed onExit={() => (location.hash = 'practice')} />
       ) : page === 'falling' ? (
@@ -215,7 +225,7 @@ export function App() {
               className={s.topNav}
               appearance="subtle-circular"
               selectedValue={tab}
-              onTabSelect={(_, d) => (location.hash = d.value as string)}
+              onTabSelect={(_, d) => (location.hash = address(d.value as string))}
             >
               {PAGES.map((p) => (
                 <Tab key={p.id} value={p.id}>
@@ -235,12 +245,32 @@ export function App() {
             />
           </header>
           <main className={s.main}>
-            {page === 'home' ? <Home onStart={() => setLevel({ mode: progress.mode, level: 0 })} /> : null}
-            {page === 'practice' ? <PracticePage /> : null}
+            {page === 'home' ? <Home /> : null}
             {page === 'keyer' ? <KeyerPage /> : null}
             {page === 'decoder' ? <Decoder /> : null}
-            {tab === 'learn' ? (
-              <Learn codes={page === 'prosigns'} onStart={(mode, l) => setLevel({ mode, level: l })} />
+            {part && !asked ? (
+              // Someone who came for the levels stays there.
+              <Welcome
+                onDone={(experience) => experience === 'new' && page === 'practice' && (location.hash = 'learn')}
+              />
+            ) : part ? (
+              <>
+                <Notice />
+                <TabList
+                  className={s.parts}
+                  appearance="filled-circular"
+                  selectedValue={part}
+                  onTabSelect={(_, d) => (location.hash = d.value as string)}
+                >
+                  <Tab value="learn">Learn</Tab>
+                  <Tab value="practice">Practice</Tab>
+                </TabList>
+                {part === 'learn' ? (
+                  <Learn codes={page === 'prosigns'} onStart={(mode, l) => setLevel({ mode, level: l })} />
+                ) : (
+                  <PracticePage />
+                )}
+              </>
             ) : null}
             {page === 'reference' ? <Reference /> : null}
             {page === 'options' ? <Options /> : null}
@@ -253,7 +283,12 @@ export function App() {
           </footer>
           <nav className={s.bottomNav}>
             {PAGES.map((p) => (
-              <a key={p.id} href={`#${p.id}`} className={s.bottomTab} aria-current={p.id === tab ? 'page' : undefined}>
+              <a
+                key={p.id}
+                href={`#${address(p.id)}`}
+                className={s.bottomTab}
+                aria-current={p.id === tab ? 'page' : undefined}
+              >
                 <span className={s.bottomIcon}>{p.icon}</span>
                 {p.name}
               </a>

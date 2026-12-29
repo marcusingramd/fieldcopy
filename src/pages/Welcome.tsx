@@ -1,21 +1,17 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Button, Link, Text, makeStyles, tokens } from '@fluentui/react-components'
 import { ChevronRight20Regular } from '@fluentui/react-icons'
-import { Hero } from '../components/Hero'
 import { LearnThumb, SpeedThumb } from '../components/Thumbs'
 import { markBackedUp } from '../lib/device'
 import { importData, updateProgress, type Experience } from '../lib/store'
 
 const useStyles = makeStyles({
   root: {
-    width: '100%',
     maxWidth: '640px',
-    minHeight: '100dvh',
     margin: '0 auto',
-    padding: '32px 16px calc(32px + env(safe-area-inset-bottom))',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center',
+    padding: '32px 0',
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
     gap: '12px',
   },
   heading: { margin: '0 0 12px', textAlign: 'center' },
@@ -26,14 +22,15 @@ const useStyles = makeStyles({
   error: { textAlign: 'center', color: tokens.colorPaletteRedForeground1 },
 })
 
-/** Asked once, before any practice. */
-export function Welcome() {
+/** Asked once, the first time Practice is opened. */
+export function Welcome({ onDone }: { onDone: (experience: Experience) => void }) {
   const s = useStyles()
   const file = useRef<HTMLInputElement>(null)
   const [failed, setFailed] = useState(false)
 
   const choose = (experience: Experience) => {
     updateProgress((p) => ({ ...p, experience }))
+    onDone(experience)
     window.scrollTo(0, 0)
   }
 
@@ -43,7 +40,7 @@ export function Welcome() {
       importData(await f.text())
       markBackedUp()
       // An empty backup has no answer in it.
-      updateProgress((p) => ({ ...p, experience: p.experience ?? 'new' }))
+      updateProgress((p) => ({ ...p, experience: p.experience ?? 'skipped' }))
     } catch {
       setFailed(true)
     }
@@ -63,8 +60,7 @@ export function Welcome() {
   )
 
   return (
-    <main className={s.root}>
-      <Hero />
+    <div className={s.root}>
       <Text as="h1" size={600} weight="bold" className={s.heading}>
         How much Morse code do you know?
       </Text>
@@ -76,7 +72,10 @@ export function Welcome() {
         'Practice with every letter, get faster and learn prosigns. All levels are open.',
       )}
       <Text className={s.note}>
-        You can change this later in Settings. Used the app before?{' '}
+        <Link inline as="button" onClick={() => choose('skipped')}>
+          Skip
+        </Link>
+        . You can change this later in Settings. Used the app before?{' '}
         <Link inline as="button" onClick={() => file.current?.click()}>
           Import a backup
         </Link>
@@ -96,6 +95,6 @@ export function Welcome() {
           e.target.value = ''
         }}
       />
-    </main>
+    </div>
   )
 }
