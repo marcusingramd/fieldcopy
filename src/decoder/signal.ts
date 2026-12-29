@@ -55,6 +55,20 @@ const quantile = (sorted: Float32Array, q: number) => sorted[Math.floor(q * (sor
 const aboveNoise = (sensitivity: number) => 20.5 - 1.5 * sensitivity
 /** Noise that starts or stops is equally loud at every pitch. A tone is not. Less strict once a pitch is chosen. */
 const aboveOthers = (sensitivity: number, fixed: boolean) => 13 - sensitivity - (fixed ? 4 : 0)
+/** How far the average of a weak tone must stand out, in standard deviations of the noise. */
+const standsOut = (sensitivity: number) => 9.5 - 0.5 * sensitivity
+/** Bins either side that show the average of the noise around a weak tone. */
+const AROUND_WEAK = 12
+/** The least spread that noise has, for this many frames. */
+const SPREAD = 0.08
+const SPREAD_FRAMES = 300
+/** One crash of noise counts for no more than this. */
+const MOST_LOUD = 100
+/** Bins this far below the noise are outside what the receiver lets through. */
+const LET_THROUGH = 0.3
+/** Morse goes on and off within each second, so its power varies as much as noise does. A carrier's hardly varies. */
+const VARIES = 0.7
+const SECOND_FRAMES = 25
 /** Bins either side to search when the pitch is fixed. */
 const NEAR = 2
 /** Bins near the tone but clear of it. A voice has harmonics here, and Morse has nothing. */
@@ -114,7 +128,56 @@ export function toneBins(audio: Float32Array) {
   }
   const least = Math.max(quantile(middle.slice().sort(), 0.5), Math.max(...peaks) * LEAST_NOISE, 1e-12)
   const noise = smooth(middle).map((x, b) => (steady[b] ? Math.max(peaks[b], x) : Math.max(x, least)))
-  return { all, count, frames, first, noise, peaks, least }
+  return { all, count, frames, first, begin, middle, steady, noise, peaks, least }
+}
+
+/**
+ * How far each pitch stands out on average, which shows a tone too weak to stand out at any one moment. It is 0 for
+ * carriers and for pitches that the receiver leaves out.
+ */
+export function weakTones({ all, count, frames, begin, middle, least, steady }: Bins): Float32Array {
+  const out = new Float32Array(count)
+  const heard = frames - begin
+  if (heard < SECOND_FRAMES) return out
+  const usual = smooth(middle)
+  const usable = Array.from(usual, (x, b) => x > least * LET_THROUGH && !steady[b])
+  const average = new Float32Array(count)
+  for (let b = 0; b < count; b++) {
+    const noise = Math.max(usual[b], least * LET_THROUGH)
+    let sum = 0
+    for (let f = begin; f < frames; f++) sum += Math.min(MOST_LOUD, all[b * frames + f] / noise)
+    average[b] = sum / heard
+  }
+  const apart = average.map((x, b) => {
+    const from = Math.max(0, b - AROUND_WEAK)
+    const near = average.slice(from, b + AROUND_WEAK + 1).filter((_, i) => usable[from + i])
+    return near.length ? x - quantile(near.sort(), 0.5) : 0
+  })
+  const spread = apart
+    .filter((_, b) => usable[b])
+    .map(Math.abs)
+    .sort()
+  if (!spread.length) return out
+  const deviation = Math.max(1.4826 * quantile(spread, 0.5), SPREAD * Math.sqrt(SPREAD_FRAMES / heard))
+  for (let b = 0; b < count; b++) {
+    if (!usable[b] || apart[b] <= 0) continue
+    let varied = 0
+    let squared = 0
+    for (let f = begin; f + SECOND_FRAMES <= frames; f += SECOND_FRAMES) {
+      let sum = 0
+      let squares = 0
+      for (let i = f; i < f + SECOND_FRAMES; i++) {
+        const x = all[b * frames + i]
+        sum += x
+        squares += x * x
+      }
+      const mean = sum / SECOND_FRAMES
+      varied += squares / SECOND_FRAMES - mean * mean
+      squared += mean * mean
+    }
+    if (varied >= VARIES * squared) out[b] = apart[b] / deviation
+  }
+  return out
 }
 
 /** The strongest tone, near `fixed` if given. */
@@ -122,8 +185,9 @@ export function findTone(
   audio: Float32Array,
   sensitivity: number,
   fixed: number | null,
-  { count, first, noise, peaks } = toneBins(audio),
+  found = toneBins(audio),
 ): Tone {
+  const { count, first, noise, peaks } = found
   const needed = aboveNoise(sensitivity)
   const target = fixed === null ? null : Math.round(fixed / BIN_HZ) - first
   const from = target === null ? 0 : Math.max(0, target - NEAR)
@@ -137,8 +201,12 @@ export function findTone(
     quantile(peaks.slice(Math.max(0, best - AROUND_NOISE), best + AROUND_NOISE + 1).sort(), 0.5),
   )
   const above = decibels(peaks[best], noise[best])
-  const found = above >= needed && decibels(peaks[best], others) >= aboveOthers(sensitivity, fixed !== null)
-  return { hz: found ? (first + best) * BIN_HZ : null, above, needed }
+  if (above >= needed && decibels(peaks[best], others) >= aboveOthers(sensitivity, fixed !== null))
+    return { hz: (first + best) * BIN_HZ, above, needed }
+  const weak = weakTones(found)
+  let clearest = from
+  for (let b = from + 1; b <= to; b++) if (weak[b] > weak[clearest]) clearest = b
+  return { hz: weak[clearest] >= standsOut(sensitivity) ? (first + clearest) * BIN_HZ : null, above, needed }
 }
 
 /**
