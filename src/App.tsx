@@ -24,6 +24,7 @@ import {
   Settings24Filled,
   Settings24Regular,
 } from '@fluentui/react-icons'
+import { InstallBanner } from './components/InstallBanner'
 import { Notice } from './components/Notice'
 import { SilentBanner } from './components/SilentBanner'
 import { themeFor } from './lib/themes'
@@ -67,6 +68,7 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     [BOTTOM_NAV]: { '--navHeight': 'calc(65px + env(safe-area-inset-bottom))' },
   },
+  withBanner: { '--bannerHeight': '48px' },
   header: {
     display: 'flex',
     alignItems: 'center',
@@ -181,7 +183,7 @@ export function App() {
   const activeTheme = themeFor(color, dark)
   const [page, setPage] = useState(pageFromHash)
   const [level, setLevel] = useState<{ mode: Mode | 'codes'; level: number } | null>(null)
-  const { practice } = useDevice()
+  const { practice, showInstall } = useDevice()
   // Practice has two parts, and prosigns are a tab of the first. Each has its own address.
   const part = page === 'learn' || page === 'prosigns' ? 'learn' : page === 'practice' ? 'practice' : null
   const tab = part ? 'practice' : page
@@ -237,7 +239,8 @@ export function App() {
       ) : page === 'words' ? (
         <WordCopy onExit={() => (location.hash = 'practice')} />
       ) : (
-        <div className={s.root}>
+        <div className={mergeClasses(s.root, showInstall && s.withBanner)}>
+          <InstallBanner />
           <header className={s.header}>
             <Text as="h1" size={400} weight="bold" className={s.title}>
               <img src="./icon.svg" alt="" width={24} height={24} />

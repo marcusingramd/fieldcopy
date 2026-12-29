@@ -24,7 +24,6 @@ import { Play20Regular } from '@fluentui/react-icons'
 import { play, stop } from '../lib/audio'
 import { COLORS, type Color } from '../lib/themes'
 import { TONES, type ToneType } from '../lib/tone'
-import { IOS_INSTALL } from '../components/Notice'
 import { KeyingSettings } from '../components/KeyingSettings'
 import { SpeedSettings } from '../components/SpeedSettings'
 import { ValueSlider } from '../components/ValueSlider'
@@ -247,7 +246,7 @@ export function Options() {
             App
           </Text>
           {install === 'ios' ? (
-            <Text>{IOS_INSTALL}</Text>
+            <Text>To install, tap Share, then Add to Home Screen.</Text>
           ) : (
             <div>
               <Button onClick={() => void promptInstall()}>Install</Button>

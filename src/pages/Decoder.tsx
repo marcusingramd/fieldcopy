@@ -75,7 +75,7 @@ const useStyles = makeStyles({
       position: 'sticky',
       top: '16px',
       // Ends at the bottom of the screen before any scrolling.
-      height: 'calc(100dvh - 164px)',
+      height: 'calc(100dvh - 164px - var(--bannerHeight, 0px))',
       minHeight: '420px',
     },
   },
