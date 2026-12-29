@@ -1,0 +1,52 @@
+import { openDatabase } from '../lib/database'
+import type { Conversation } from './conversation'
+import type { Memory } from './memory'
+
+/** What was decoded, so it is still there after leaving the page or closing the app. */
+export interface Kept {
+  text: string
+  conversation: Conversation
+  /** What a new decoder needs to go on with the conversation. */
+  memory: Memory | null
+}
+
+const ID = 'copy'
+const STORE = 'copy'
+/** Older text belongs to another session. */
+const KEPT_FOR = 12 * 60 * 60 * 1000
+const SAVE_AFTER = 2000
+
+export const access = openDatabase('fieldcopy-decoder', {
+  [STORE]: { keyPath: 'id' },
+  parts: { autoIncrement: true },
+})
+
+export const NOTHING: Conversation = { stations: [], messages: [] }
+let kept: Kept = { text: '', conversation: NOTHING, memory: null }
+let changed = false
+let timer: ReturnType<typeof setTimeout> | undefined
+
+const loaded: Promise<unknown> = access<(Kept & { at: number }) | undefined>(STORE, 'readonly', (s) => s.get(ID)).then(
+  (stored) => {
+    if (!changed && stored && Date.now() - stored.at < KEPT_FOR) kept = stored
+  },
+  () => {},
+)
+
+export const getKept = () => kept
+export const loadKept = () => loaded.then(getKept)
+
+function save() {
+  clearTimeout(timer)
+  timer = undefined
+  const { text, conversation, memory } = kept
+  access(STORE, 'readwrite', (s) => s.put({ id: ID, at: Date.now(), text, conversation, memory })).catch(() => {})
+}
+
+export function keep(patch: Partial<Kept>) {
+  kept = { ...kept, ...patch }
+  changed = true
+  timer ??= setTimeout(save, SAVE_AFTER)
+}
+
+window.addEventListener('pagehide', () => timer !== undefined && save())

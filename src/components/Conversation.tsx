@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { Avatar, Switch, Text, makeStyles, mergeClasses, tokens, type AvatarProps } from '@fluentui/react-components'
 import { plain } from '../decoder/plain'
 import type { Conversation as Talk, Message, Station } from '../decoder/conversation'
@@ -84,7 +84,16 @@ export function conversationText({ stations, messages }: Talk): string {
     .join('\n')
 }
 
-function Bubble({ message, station, full }: { message: Message; station: Station; full: boolean }) {
+interface BubbleProps {
+  message: Message
+  station: Station
+  full: boolean
+}
+
+/** The decoder sends every message anew, but few of them change. */
+const same = (a: BubbleProps, b: BubbleProps) => a.full === b.full && JSON.stringify(a) === JSON.stringify(b)
+
+const Bubble = memo(function Bubble({ message, station, full }: BubbleProps) {
   const s = useStyles()
   const pieces = full ? plain(message.words) : message.words
   return (
@@ -122,7 +131,7 @@ function Bubble({ message, station, full }: { message: Message; station: Station
       </div>
     </div>
   )
-}
+}, same)
 
 const title = (text: string) => text.replace(/[A-Z]+/g, (w) => w[0] + w.slice(1).toLowerCase())
 const initials = ({ call, id }: Station) => call?.split('/')[0].slice(-2) ?? String(id + 1)
@@ -135,7 +144,7 @@ interface Props {
 }
 
 /** Who said what, as a chat. */
-export function Conversation({ conversation: { stations, messages }, full, onFull }: Props) {
+export const Conversation = memo(function Conversation({ conversation: { stations, messages }, full, onFull }: Props) {
   const s = useStyles()
   const log = useRef<HTMLDivElement>(null)
   /** Follows new messages, unless the user has scrolled back to read. */
@@ -203,4 +212,4 @@ export function Conversation({ conversation: { stations, messages }, full, onFul
       </div>
     </>
   )
-}
+})

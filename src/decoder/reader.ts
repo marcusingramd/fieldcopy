@@ -31,6 +31,9 @@ export interface Reading {
   voice: Float32Array
 }
 
+/** For a letter that the model has not read, such as a space that was left out until now. */
+export const UNREAD: Reading = { start: 0, label: 'other', voice: new Float32Array(VOICE) }
+
 /** Later letters can change how earlier ones are read, but not those this far back. */
 const SETTLED = 48
 

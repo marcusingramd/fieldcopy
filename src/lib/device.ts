@@ -41,7 +41,8 @@ function notify() {
 }
 
 function update(patch: Partial<Device>) {
-  device = { ...device, ...patch }
+  // Another tab may have changed it.
+  device = { ...load(), ...patch }
   try {
     localStorage.setItem(KEY, JSON.stringify(device))
   } catch {
@@ -50,6 +51,11 @@ function update(patch: Partial<Device>) {
   notify()
 }
 
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY) return
+  device = load()
+  notify()
+})
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault()
   installEvent = e as InstallEvent

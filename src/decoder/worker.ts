@@ -2,9 +2,9 @@
 import * as ort from 'onnxruntime-web/wasm'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
 import { MODELS, type ModelFile } from './models'
-import { converse, type Conversation } from './conversation'
-import { respace } from './spacing'
-import { LENGTH, SIGNAL_DIMS, read, type Letter, type Reading } from './reader'
+import type { Conversation } from './conversation'
+import { sortLetters, type Memory } from './memory'
+import { LENGTH, SIGNAL_DIMS } from './reader'
 import { LETTER_ENDS, findPace, lastLetter } from './speed'
 import { BIN_HZ, RATE, STEP, findTone, spectrogram, noiseOverTime, toneBins, type Noise, type Tone } from './signal'
 import { binAt, findBreak, findTones, followTone, measureLetter, type Measured, type Tones, type Track } from './track'
@@ -50,9 +50,12 @@ export type FromWorker =
   | { type: 'result'; text: string; pending: string; hz: number | null; wpm: number | null }
   /** Everything so far, sorted into who said what. */
   | { type: 'conversation'; conversation: Conversation }
+  /** What a new decoder needs to go on with the conversation. */
+  | { type: 'memory'; memory: Memory }
 
 export type ToWorker =
   | { type: 'load'; mode: DecoderMode }
+  | { type: 'restore'; memory: Memory }
   | { type: 'audio'; samples: Float32Array }
   | { type: 'settings'; settings: DecoderSettings }
   /** Listening has stopped. A conversation goes on from here if it starts again. */
@@ -214,6 +217,9 @@ let speeds: number[] = []
 /** The pitch of the last run. */
 let pitch: number | null = null
 let busy = false
+/** Runs that failed in a row. One is passed over. */
+let failures = 0
+const MOST_FAILURES = 5
 let generation = 0
 /** A run that took longer was held up, as when a computer sleeps, and says nothing about its speed. */
 const MOST_SECONDS = 3
@@ -227,19 +233,16 @@ let finals: Character[] = []
 let runs: number[] = []
 let tone: Tone | null = null
 
-/** Every letter of the conversation, and what the reader makes of each. */
-let letters: Letter[] = []
-let readings: Reading[] = []
+let memory: Memory = { letters: [], readings: [] }
 /** When the last letter that could be measured ended, in seconds of sound. */
 let lastEnd: number | null = null
-/** Keeps memory and the time per reading in check over many hours. */
-const MAX_LETTERS = 12000
 
 /** When the last break between sentences ended, in seconds of sound. */
 let breakEnd = -1
 
 /** Adds final letters to the conversation, with what can be measured of each. */
 function hear(final: Character[], start: number, tones: Tones, noise: Noise, epoch: number) {
+  const { letters } = memory
   const space = (time: number) => {
     const last = letters.at(-1)
     if (last && last.char !== ' ')
@@ -287,20 +290,17 @@ function hear(final: Character[], start: number, tones: Tones, noise: Noise, epo
   }
 }
 
-async function follow(turn: number) {
-  if (letters.length > MAX_LETTERS) {
-    letters = letters.slice(-MAX_LETTERS / 2)
-    readings = readings.slice(-letters.length)
-  }
-  const spaced = respace(letters, readings)
-  // An added space belongs to the word before it.
-  const own = spaced.from.map((at, i) => readings[at < 0 ? spaced.from[i - 1] : at])
-  const fresh = await read(spaced.letters, own, understand)
+/** Milliseconds between copies of the conversation, which a new decoder can go on from. */
+const KEEP_EVERY = 10_000
+let keptAt = 0
+
+async function follow(turn: number, ended = false) {
+  const conversation = await sortLetters(memory, understand)
   if (turn !== generation) return
-  spaced.from.forEach((at, i) => {
-    if (at >= 0) readings[at] = own[i]
-  })
-  post({ type: 'conversation', conversation: converse(spaced, own, fresh) })
+  post({ type: 'conversation', conversation })
+  if (performance.now() - keptAt < KEEP_EVERY && !ended) return
+  keptAt = performance.now()
+  post({ type: 'memory', memory })
 }
 
 const LETTERS_SHOWN = 12
@@ -529,8 +529,7 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
   if (data.type === 'end' || data.type === 'reset') {
     generation++
     if (data.type === 'reset') {
-      letters = []
-      readings = []
+      memory = { letters: [], readings: [] }
     } else if (mode === 'conversation' && pitch !== null) {
       const now = heard / RATE
       const input = audio.slice()
@@ -540,7 +539,7 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
       const track = followTone(bins, near)
       const noise = noiseOverTime(bins, (seconds) => binAt(track, seconds))
       hear(left, now - MODES.conversation.window, findTones(input, track), noise, Date.now() - now * 1000)
-      if (left.length) follow(generation).catch(() => post({ type: 'failed' }))
+      if (memory.letters.length) follow(generation, true).catch(() => {})
     }
     pitch = null
     lastEnd = null
@@ -560,6 +559,10 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     load().catch(() => post({ type: 'failed' }))
     return
   }
+  if (data.type === 'restore') {
+    memory = data.memory
+    return
+  }
   push(data.samples)
   const since = (heard - decodedAt) / RATE
   if (
@@ -575,7 +578,10 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
   const turn = generation
   const began = performance.now()
   run()
-    .catch(() => post({ type: 'failed' }))
+    .then(() => (failures = 0))
+    .catch(() => {
+      if (++failures >= MOST_FAILURES) post({ type: 'failed' })
+    })
     .finally(() => {
       took = Math.min(MOST_SECONDS, (performance.now() - began) / 1000)
       busy = false

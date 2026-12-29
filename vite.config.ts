@@ -8,10 +8,12 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png', 'licenses.txt'],
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2}'],
-        globIgnores: ['**/*.{onnx,wasm}'],
+        navigateFallbackDenylist: [/\.txt$/],
+        // Fonts for alphabets that the app does not use are left out.
+        globIgnores: ['**/*.{onnx,wasm}', '**/*{cyrillic,vietnamese}*'],
         // The decoder's models and runtime are large, so they are kept from the first time it is used.
         runtimeCaching: [
           {

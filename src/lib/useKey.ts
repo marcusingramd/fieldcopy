@@ -47,17 +47,21 @@ export function useKey(active: boolean, handlers: Handlers) {
       if (keying.type === 'straight') return code === keying.straight.code ? 'straight' : null
       return code === keying.dit.code ? 'dit' : code === keying.dah.code ? 'dah' : null
     }
+    /** A button reached with Tab keeps Space and Enter. One that was clicked does not need them. */
+    const forButton = (e: KeyboardEvent) =>
+      (e.key === ' ' || e.key === 'Enter') &&
+      !!(e.target as HTMLElement).matches?.(':is(button, a, input, [role]):focus-visible')
     const onDown = (e: KeyboardEvent) => {
       const contact = contactFor(e.code)
-      if (!contact) return
+      if (!contact || forButton(e)) return
       e.preventDefault()
       if (!e.repeat) press(contact)
     }
     const onUp = (e: KeyboardEvent) => {
       const contact = contactFor(e.code)
       if (!contact) return
-      e.preventDefault()
       release(contact)
+      if (!forButton(e)) e.preventDefault()
     }
     const onBlur = () => {
       keyer.reset()

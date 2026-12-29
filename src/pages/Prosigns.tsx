@@ -182,10 +182,12 @@ export function Prosigns({ level, onExit, onNext }: Props) {
     const passed = score >= PASS
     const hasNext = passed && level + 1 < CODE_LEVELS.length
     return (
-      <div className={s.root}>
+      <div key="result" className={s.root}>
         {bar}
         <div className={s.stage}>
-          <Text className={s.big}>{Math.round(score * 100)}%</Text>
+          <Text as="h2" className={s.big} style={{ margin: 0 }}>
+            {Math.round(score * 100)}%
+          </Text>
           <Text size={500}>
             {passed ? `${CODE_GROUPS[group].name} level ${number} passed` : `${PASS * 100}% to pass`}
           </Text>
@@ -201,11 +203,11 @@ export function Prosigns({ level, onExit, onNext }: Props) {
             </Text>
           )}
           <div className={s.slot}>
-            <Button size="large" appearance={hasNext ? 'secondary' : 'primary'} onClick={restart}>
+            <Button autoFocus={!hasNext} size="large" appearance={hasNext ? 'secondary' : 'primary'} onClick={restart}>
               {passed ? 'Repeat' : 'Try again'}
             </Button>
             {hasNext && (
-              <Button size="large" appearance="primary" onClick={onNext}>
+              <Button autoFocus size="large" appearance="primary" onClick={onNext}>
                 Next level
               </Button>
             )}

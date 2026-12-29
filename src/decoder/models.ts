@@ -51,7 +51,7 @@ export const MODELS: Record<
 export async function toDownload(mode: DecoderMode): Promise<number> {
   const sizes = await Promise.all(
     MODELS[mode].files.map(async ({ url, megabytes }) =>
-      'caches' in window && (await caches.match(url)) ? 0 : megabytes,
+      'caches' in window && (await caches.match(url).catch(() => null)) ? 0 : megabytes,
     ),
   )
   return Math.round(sizes.reduce((a, b) => a + b, 0))

@@ -1,4 +1,4 @@
-import type { PointerEvent } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
 import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import type { Contact } from '../lib/keyer'
 import { useData } from '../lib/store'
@@ -49,6 +49,16 @@ export function KeyPads({ down, onPress, onRelease }: Props) {
       }}
       onPointerUp={() => onRelease(contact)}
       onPointerCancel={() => onRelease(contact)}
+      tabIndex={0}
+      onKeyDown={(e: KeyboardEvent) => {
+        if (e.key !== ' ' && e.key !== 'Enter') return
+        e.preventDefault()
+        // The keys that work the pads from anywhere would press them too.
+        e.nativeEvent.stopImmediatePropagation()
+        if (!e.repeat) onPress(contact)
+      }}
+      onKeyUp={(e: KeyboardEvent) => (e.key === ' ' || e.key === 'Enter') && onRelease(contact)}
+      onBlur={() => down.includes(contact) && onRelease(contact)}
       onContextMenu={(e) => e.preventDefault()}
     >
       <Text size={500} weight="semibold">

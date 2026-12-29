@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { setCapturing } from '../lib/audio'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
-import type { Conversation } from './conversation'
 import { keepStorage } from '../lib/device'
-import { MAX_SECONDS, Recorder, dropRecording, keepRecording, loadRecordings, type Recording } from './recording'
+import { updateReady } from '../lib/update'
+import { NOTHING, getKept, keep, loadKept } from './kept'
+import {
+  MAX_SECONDS,
+  Recorder,
+  dropRecording,
+  keepRecording,
+  loadRecordings,
+  recoverRecordings,
+  type Recording,
+} from './recording'
 import { RATE } from './signal'
 import type { DecoderStats, Engine, FromWorker, ToWorker } from './worker'
 
 /** `none` until a model has been loaded. */
 export type Status = 'none' | 'loading' | 'idle' | 'listening'
-export type Problem = 'denied' | 'missing' | 'unsupported' | 'load' | 'noSound'
+export type Problem = 'denied' | 'missing' | 'unsupported' | 'load' | 'failed' | 'noSound'
 
 /** Phones cannot share sound between apps or tabs. */
 export const canShare = !!navigator.mediaDevices?.getDisplayMedia && !/Android|iPhone|iPad/.test(navigator.userAgent)
@@ -33,12 +42,16 @@ function capture({ source, input }: DecoderSettings): Promise<MediaStream> {
   return navigator.mediaDevices.getDisplayMedia(options)
 }
 
-const NOTHING: Conversation = { stations: [], messages: [] }
-const MAX_TEXT = 5000
+/** More than a day of steady sending. */
+const MAX_TEXT = 200_000
+/** Long enough for the last words after stopping. */
+const CLOSE_AFTER = 3000
 
 interface Session {
   stream?: MediaStream
   context?: AudioContext
+  /** Keeps the screen on. */
+  awake?: WakeLockSentinel
 }
 
 /** Converts blocks to the decoder's sample rate. The signal is already low-pass filtered. */
@@ -72,9 +85,9 @@ export function useDecoder(settings: DecoderSettings) {
   const [inputRate, setInputRate] = useState<number | null>(null)
   const worker = useRef<Worker | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(() => getKept().text)
   const [pending, setPending] = useState('')
-  const [conversation, setConversation] = useState(NOTHING)
+  const [conversation, setConversation] = useState(() => getKept().conversation)
   const [hz, setHz] = useState<number | null>(null)
   const [wpm, setWpm] = useState<number | null>(null)
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null)
@@ -83,15 +96,31 @@ export function useDecoder(settings: DecoderSettings) {
   /** Seconds recorded, or null when not recording. */
   const [recorded, setRecorded] = useState<number | null>(null)
   const recorder = useRef<Recorder | null>(null)
-  const talk = useRef(NOTHING)
+  const talk = useRef(conversation)
+  useEffect(
+    () =>
+      void loadKept().then((kept) => {
+        setText((t) => t || kept.text)
+        if (!talk.current.messages.length) setConversation((talk.current = kept.conversation))
+      }),
+    [],
+  )
+  // The first time, what was kept has not been loaded yet.
+  useEffect(() => {
+    if (text !== getKept().text) void loadKept().then(() => text && keep({ text }))
+  }, [text])
 
   /** Whether a recording could not be stored, so it is lost when the page closes. */
   const [unsaved, setUnsaved] = useState(false)
   useEffect(() => {
-    loadRecordings().then(
-      (stored) => setRecordings((all) => [...all, ...stored.reverse().filter((r) => !all.some((x) => x.id === r.id))]),
-      () => {},
-    )
+    recoverRecordings()
+      .catch(() => {})
+      .then(loadRecordings)
+      .then(
+        (stored) =>
+          setRecordings((all) => [...all, ...stored.reverse().filter((r) => !all.some((x) => x.id === r.id))]),
+        () => {},
+      )
   }, [])
 
   /** Ends the recording, if there is one, and keeps it until it is deleted. */
@@ -99,11 +128,14 @@ export function useDecoder(settings: DecoderSettings) {
     const r = recorder.current
     recorder.current = null
     setRecorded(null)
-    if (!r?.seconds) return
+    if (!r?.seconds) return void r?.clear()
     const recording = r.finish(talk.current)
     setRecordings((all) => [recording, ...all])
     keepStorage()
-    keepRecording(recording).catch(() => setUnsaved(true))
+    keepRecording(recording).then(
+      () => r.clear(),
+      () => setUnsaved(true),
+    )
   }, [])
   const record = () => {
     recorder.current = new Recorder(latest.current)
@@ -122,6 +154,7 @@ export function useDecoder(settings: DecoderSettings) {
     worker.current?.postMessage({ type: 'end' } satisfies ToWorker)
     s.stream?.getTracks().forEach((t) => t.stop())
     void s.context?.close()
+    void s.awake?.release()
     setCapturing(false)
     setStatus('idle')
     setAnalyser(null)
@@ -129,7 +162,8 @@ export function useDecoder(settings: DecoderSettings) {
     setWpm(null)
     // Keep what was still being worked out.
     setPending((rest) => {
-      if (rest) setText((t) => t + rest)
+      // What comes after the next start is not part of the same word.
+      setText((t) => (t + rest).trimEnd() && `${(t + rest).trimEnd()} `)
       return ''
     })
   }, [stopRecording])
@@ -137,10 +171,10 @@ export function useDecoder(settings: DecoderSettings) {
   /** Goes back to choosing a model. */
   const unload = useCallback(() => {
     stop()
-    worker.current?.terminate()
+    const w = worker.current
     worker.current = null
+    if (w) setTimeout(() => w.terminate(), CLOSE_AFTER)
     setStats(null)
-    setConversation((talk.current = NOTHING))
     setStatus('none')
   }, [stop])
 
@@ -163,12 +197,15 @@ export function useDecoder(settings: DecoderSettings) {
   const load = useCallback(
     (mode: DecoderMode) => {
       if (worker.current) return
+      // The files of this version are gone once there is a new one.
+      if (updateReady()) return location.reload()
       const w = (worker.current = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }))
       const send = (message: ToWorker) => w.postMessage(message)
+      let ready = false
       const fail = () => {
         if (worker.current !== w) return
         unload()
-        setProblem('load')
+        setProblem(ready ? 'failed' : 'load')
       }
       setProblem(null)
       setProgress(0)
@@ -176,10 +213,16 @@ export function useDecoder(settings: DecoderSettings) {
       setStatus('loading')
       w.onerror = fail
       w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+        // The last words can arrive after this decoder was closed.
+        if (data.type === 'conversation' && !worker.current) talk.current = data.conversation
+        if (data.type === 'memory') return keep({ memory: data.memory, conversation: talk.current })
         if (worker.current !== w) return
         if (data.type === 'progress') setProgress(data.progress)
         else if (data.type === 'failed') fail()
         else if (data.type === 'ready') {
+          ready = true
+          const { memory } = getKept()
+          if (memory && mode === 'conversation') send({ type: 'restore', memory })
           setSlow(data.slow)
           setEngine(data.engine)
           setStatus('idle')
@@ -255,6 +298,8 @@ export function useDecoder(settings: DecoderSettings) {
       }
       setAnalyser(view)
       setStatus('listening')
+      s.awake = await navigator.wakeLock?.request('screen').catch(() => undefined)
+      if (!active()) void s.awake?.release()
     } catch (e) {
       const name = e instanceof DOMException ? e.name : ''
       // Closing the browser's sharing window is a change of mind, not a problem.
@@ -263,7 +308,22 @@ export function useDecoder(settings: DecoderSettings) {
     }
   }, [stop, listInputs, stopRecording])
 
+  // Phones pause the sound for calls, and let the screen sleep again once the app has been in the background.
+  useEffect(() => {
+    const onVisible = async () => {
+      const s = session.current
+      if (document.hidden || !s?.context) return
+      void s.context.resume().catch(() => {})
+      if (s.awake?.released === false) return
+      s.awake = await navigator.wakeLock?.request('screen').catch(() => undefined)
+      if (session.current !== s) void s.awake?.release()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
   const clear = () => {
+    keep({ text: '', conversation: NOTHING, memory: null })
     setText('')
     setPending('')
     setConversation((talk.current = NOTHING))

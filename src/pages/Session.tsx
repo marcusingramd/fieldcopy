@@ -184,18 +184,20 @@ export function Session({ mode, level, onExit, onNext }: Props) {
     const missed = [...new Set(results.filter((r) => !r.correct).map((r) => r.char))]
     const hasNext = passed && level + 1 < MODES[mode].levels.length
     return (
-      <div className={s.root}>
+      <div key="result" className={s.root}>
         <div className={s.bar}>{exit}</div>
         <div className={s.stage}>
-          <Text className={s.char}>{Math.round(score * 100)}%</Text>
+          <Text as="h2" className={s.char} style={{ margin: 0 }}>
+            {Math.round(score * 100)}%
+          </Text>
           <Text size={500}>{passed ? `Level ${level + 1} passed` : `${PASS * 100}% to pass`}</Text>
           {missed.length > 0 && <Text className={s.muted}>Missed: {missed.join(' ')}</Text>}
           <div className={s.slot}>
-            <Button size="large" appearance={hasNext ? 'secondary' : 'primary'} onClick={restart}>
+            <Button autoFocus={!hasNext} size="large" appearance={hasNext ? 'secondary' : 'primary'} onClick={restart}>
               {passed ? 'Repeat' : 'Try again'}
             </Button>
             {hasNext && (
-              <Button size="large" appearance="primary" onClick={onNext}>
+              <Button autoFocus size="large" appearance="primary" onClick={onNext}>
                 Next level
               </Button>
             )}

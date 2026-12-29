@@ -81,7 +81,12 @@ export function buildRound(progress: Progress, mode: CopyMode): string[] {
   if (mode === 'callsigns') {
     const prefixes = PREFIXES.filter((p) => usable(p, chars))
     const digits = DIGITS.filter((c) => chars.has(c))
-    while (round.size < ROUND) round.add(callsign(prefixes, digits, letters))
+    const list: string[] = []
+    // Few characters make few callsigns, so some may repeat.
+    for (let i = 0; i < ROUND * 20 && round.size < ROUND; i++) round.add(callsign(prefixes, digits, letters))
+    list.push(...round)
+    while (list.length < ROUND) list.push(callsign(prefixes, digits, letters))
+    return list.sort((a, b) => a.length - b.length)
   } else {
     const words = [...new Set(WORDS)].filter((w) => usable(w, chars))
     while (round.size < ROUND && round.size < words.length) round.add(pick(words))

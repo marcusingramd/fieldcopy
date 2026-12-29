@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import {
   Button,
   Field,
@@ -35,7 +35,14 @@ import { MODELS, toDownload } from '../decoder/models'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 import { MORSE } from '../lib/morse'
 import { choseDecoder, useDevice } from '../lib/device'
-import { DEFAULT_SETTINGS, updateSettings, useData, type DecoderMode, type DecoderSettings } from '../lib/store'
+import {
+  DEFAULT_SETTINGS,
+  getData,
+  updateSettings,
+  useData,
+  type DecoderMode,
+  type DecoderSettings,
+} from '../lib/store'
 import { canShare, useDecoder, type Problem } from '../decoder/listen'
 
 const PROBLEMS: Record<Problem, string> = {
@@ -45,6 +52,7 @@ const PROBLEMS: Record<Problem, string> = {
   noSound:
     'No sound was shared. Choose a tab and turn on the option to share its audio. This needs Chrome or Edge on a computer.',
   load: "The decoder couldn't load. Check your connection and try again.",
+  failed: 'The decoder stopped working. Open it again to go on.',
 }
 
 const WIDE = '@media (min-width: 1024px)'
@@ -131,6 +139,18 @@ const inMorse = (text: string) =>
     })
     .join('')
     .replaceAll(' /', '\u00a0/')
+
+/** The page shows the latest of a long text. Copy has all of it. */
+const SHOWN = 5000
+function latest(text: string): string {
+  if (text.length <= SHOWN) return text
+  const from = text.length - SHOWN
+  return text.slice(text.indexOf(' ', from) + 1)
+}
+
+const Morse = memo(({ text }: { text: string }) => inMorse(text))
+
+const writeOut = (plain: boolean) => updateSettings({ decoder: { ...getData().settings.decoder, plain } })
 
 export function Decoder() {
   const s = useStyles()
@@ -235,6 +255,7 @@ export function Decoder() {
     )
   }
 
+  const visible = latest(text)
   const raw = (text + pending).trim()
   const copy =
     talking && conversation.messages.length ? `${conversationText(conversation)}\n\nDecoded text: ${raw}` : raw
@@ -335,21 +356,28 @@ export function Decoder() {
           <div
             ref={output}
             className={mergeClasses(s.output, talking ? s.short : s.tall)}
-            role="log"
+            role="region"
             aria-label="Decoded text"
             tabIndex={0}
           >
-            {text}
-            <span className={s.muted}>{pending}</span>
+            <span role="log" aria-label="Decoded text">
+              {visible}
+            </span>
+            {/* Changes too often to be read out. */}
+            <span className={s.muted} aria-hidden>
+              {pending}
+            </span>
           </div>
           <div ref={morse} className={mergeClasses(s.output, s.morse)} role="region" aria-label="Morse" tabIndex={0}>
-            {inMorse(text)}
-            <span className={s.muted}>{inMorse(pending)}</span>
+            <Morse text={visible} />
+            <span className={s.muted}>
+              <Morse text={pending} />
+            </span>
           </div>
         </div>
         {talking && (
           <div className={mergeClasses(s.column, s.conversation)}>
-            <Conversation conversation={conversation} full={decoder.plain} onFull={(plain) => change({ plain })} />
+            <Conversation conversation={conversation} full={decoder.plain} onFull={writeOut} />
           </div>
         )}
         <div className={s.column}>

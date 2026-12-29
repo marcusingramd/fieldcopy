@@ -24,6 +24,7 @@ import {
   Settings24Filled,
   Settings24Regular,
 } from '@fluentui/react-icons'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { InstallBanner } from './components/InstallBanner'
 import { Notice } from './components/Notice'
 import { SilentBanner } from './components/SilentBanner'
@@ -55,6 +56,20 @@ const PAGES = [
   { id: 'practice', name: 'Practice', icon: <Apps24Regular />, active: <Apps24Filled /> },
   { id: 'reference', name: 'Reference', icon: <BookOpen24Regular />, active: <BookOpen24Filled /> },
 ]
+
+const TITLES: Record<string, string | undefined> = {
+  decoder: 'Decoder',
+  keyer: 'Keyer',
+  practice: 'Practice',
+  learn: 'Learn',
+  prosigns: 'Prosigns',
+  reference: 'Reference',
+  options: 'Settings',
+  speed: 'Speed',
+  falling: 'Falling signals',
+  keying: 'Keying',
+  words: 'Word copy',
+}
 
 const NARROW = '@media (max-width: 599px)'
 /** Where the tabs no longer fit beside the title. */
@@ -207,6 +222,11 @@ export function App() {
     if (part && asked) openedPractice(part)
   }, [part, asked])
 
+  const title = TITLES[page]
+  useEffect(() => {
+    document.title = title ? `${title} - Fieldcopy` : 'Fieldcopy'
+  }, [title])
+
   useEffect(() => {
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
     document.body.style.backgroundColor = activeTheme.colorNeutralBackground1
@@ -273,35 +293,37 @@ export function App() {
             />
           </header>
           <main className={mergeClasses(s.main, page === 'decoder' && s.full)}>
-            {page === 'home' ? <Home /> : null}
-            {page === 'keyer' ? <KeyerPage /> : null}
-            {page === 'decoder' ? <Decoder /> : null}
-            {part && !asked ? (
-              // Someone who came for the levels stays there.
-              <Welcome
-                onDone={(experience) => experience === 'new' && page === 'practice' && (location.hash = 'learn')}
-              />
-            ) : part ? (
-              <>
-                <Notice />
-                <TabList
-                  className={s.parts}
-                  appearance="filled-circular"
-                  selectedValue={part}
-                  onTabSelect={(_, d) => (location.hash = d.value as string)}
-                >
-                  <Tab value="learn">Learn</Tab>
-                  <Tab value="practice">Practice</Tab>
-                </TabList>
-                {part === 'learn' ? (
-                  <Learn codes={page === 'prosigns'} onStart={(mode, l) => setLevel({ mode, level: l })} />
-                ) : (
-                  <PracticePage />
-                )}
-              </>
-            ) : null}
-            {page === 'reference' ? <Reference /> : null}
-            {page === 'options' ? <Options /> : null}
+            <ErrorBoundary key={tab}>
+              {page === 'home' ? <Home /> : null}
+              {page === 'keyer' ? <KeyerPage /> : null}
+              {page === 'decoder' ? <Decoder /> : null}
+              {part && !asked ? (
+                // Someone who came for the levels stays there.
+                <Welcome
+                  onDone={(experience) => experience === 'new' && page === 'practice' && (location.hash = 'learn')}
+                />
+              ) : part ? (
+                <>
+                  <Notice />
+                  <TabList
+                    className={s.parts}
+                    appearance="filled-circular"
+                    selectedValue={part}
+                    onTabSelect={(_, d) => (location.hash = d.value as string)}
+                  >
+                    <Tab value="learn">Learn</Tab>
+                    <Tab value="practice">Practice</Tab>
+                  </TabList>
+                  {part === 'learn' ? (
+                    <Learn codes={page === 'prosigns'} onStart={(mode, l) => setLevel({ mode, level: l })} />
+                  ) : (
+                    <PracticePage />
+                  )}
+                </>
+              ) : null}
+              {page === 'reference' ? <Reference /> : null}
+              {page === 'options' ? <Options /> : null}
+            </ErrorBoundary>
           </main>
           <footer className={s.footer}>
             <Link href="https://github.com/marcusingramd/morse-trainer" target="_blank" rel="noreferrer">
