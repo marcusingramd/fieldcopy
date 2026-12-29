@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
 import { ArrowRepeatAll20Regular, Pause20Regular, Play20Regular } from '@fluentui/react-icons'
 import { Box, Boxes } from '../components/Box'
@@ -10,7 +10,7 @@ import { KeyingSettings, KeyingSpeed } from '../components/KeyingSettings'
 import { TimingPanel } from '../components/TimingPanel'
 import { wake } from '../lib/audio'
 import { CODE_GROUPS } from '../lib/codes'
-import { Sender, tokenAt, splitProsigns } from '../lib/sender'
+import { Sender, prosignsFrom, tokenAt, type Range } from '../lib/sender'
 import { useData } from '../lib/store'
 import { KINDS, addTiming, ditLength, emptyTiming } from '../lib/timing'
 import { useKey } from '../lib/useKey'
@@ -150,19 +150,26 @@ function Key() {
   )
 }
 
-/** Text with its prosigns highlighted. They keep their width, because the text being typed sits on top. */
-function Marked({ text }: { text: string }) {
+/** Part of the text, with its prosigns highlighted. They keep their width, because the text being typed sits on top. */
+function Marked({ text, from, to, prosigns }: { text: string; from: number; to: number; prosigns: Range[] }) {
   const s = useStyles()
-  return splitProsigns(text).map(({ part, prosign }, i) =>
-    prosign ? (
-      <span key={i} className={s.marked}>
-        {part}
-      </span>
-    ) : (
-      part
-    ),
-  )
+  const parts: ReactNode[] = []
+  let at = from
+  for (const [start, end] of prosigns) {
+    if (start < from || end > to) continue
+    parts.push(
+      text.slice(at, start),
+      <span key={start} className={s.marked}>
+        {text.slice(start, end)}
+      </span>,
+    )
+    at = end
+  }
+  return [...parts, text.slice(at, to)]
 }
+
+/** How long to wait for the rest of a word that may be a prosign, in milliseconds. */
+const HOLD = 1000
 
 /** Sends what is typed, while it is being typed. */
 function Keyboard() {
@@ -175,16 +182,18 @@ function Keyboard() {
   const [paused, setPaused] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   // What the sender reads between renders.
-  const latest = useRef({ text: '', sent: 0 })
+  const latest = useRef({ text: '', sent: 0, settled: true, prosigns: [] as Range[] })
+  const hold = useRef(0)
 
   const [sender] = useState(
     () =>
       new Sender({
         take: () => {
-          const { text, sent } = latest.current
-          const token = tokenAt(text, sent)
+          const { text, sent, settled, prosigns } = latest.current
+          const token = tokenAt(text, sent, settled)
           if (token) {
             latest.current.sent += token.length
+            if (token.prosign) prosigns.push([sent, sent + token.length])
             setNow({ start: sent, end: sent + token.length })
           }
           return token
@@ -195,7 +204,13 @@ function Keyboard() {
         },
       }),
   )
-  useEffect(() => () => sender.reset(), [sender])
+  useEffect(
+    () => () => {
+      window.clearTimeout(hold.current)
+      sender.reset()
+    },
+    [sender],
+  )
   // Sound and silence run on different clocks.
   useEffect(() => {
     sender.reset()
@@ -212,12 +227,19 @@ function Keyboard() {
     // What has been sent cannot be changed.
     if (value.length > MAX_TYPED || value.slice(0, sent) !== text.slice(0, sent)) return
     latest.current.text = value
+    latest.current.settled = false
     setText(value)
     sender.poke()
+    window.clearTimeout(hold.current)
+    hold.current = window.setTimeout(() => {
+      latest.current.settled = true
+      sender.poke()
+    }, HOLD)
   }
   const restart = (value: string) => {
     sender.reset()
-    latest.current = { text: value, sent: 0 }
+    window.clearTimeout(hold.current)
+    latest.current = { text: value, sent: 0, settled: true, prosigns: [] }
     setText(value)
     setNow({ start: 0, end: 0 })
     setPaused(false)
@@ -231,18 +253,20 @@ function Keyboard() {
     input.current?.focus()
   }
 
+  const prosigns = [...latest.current.prosigns, ...prosignsFrom(text, now.end)]
+
   return (
     <div className={s.root} data-busy={!!text || undefined}>
       <Text>Type and it is sent in Morse as you go. You can change anything that has not been sent yet.</Text>
       <div className={mergeClasses(s.output, s.focus)}>
         <div className={s.typed}>
           <div className={s.copy} aria-hidden="true">
-            <Marked text={text.slice(0, now.start)} />
+            <Marked text={text} from={0} to={now.start} prosigns={prosigns} />
             <span className={s.now}>
-              <Marked text={text.slice(now.start, now.end)} />
+              <Marked text={text} from={now.start} to={now.end} prosigns={prosigns} />
             </span>
             <span className={s.waiting}>
-              <Marked text={text.slice(now.end)} />
+              <Marked text={text} from={now.end} to={text.length} prosigns={prosigns} />
             </span>
             {/* Gives a last empty line its height. */}
             {'\u200b'}

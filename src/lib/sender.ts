@@ -1,4 +1,5 @@
 import { clock, sendCode } from './audio'
+import { ALL_CODES } from './codes'
 import { encodeAny, signals } from './morse'
 import { getData } from './store'
 import { ditLength } from './timing'
@@ -7,31 +8,52 @@ import { ditLength } from './timing'
 export interface Token {
   length: number
   code: string | null
+  prosign?: boolean
 }
 
 /** Letters in angle brackets, which are sent as one signal. */
-const JOINED = '<[a-z]{1,4}>'
-const JOINED_START = new RegExp(`^${JOINED}`, 'i')
+const JOINED = /^<[a-z]{1,4}>/i
 
-/** Splits text into prosigns and what is between them. */
-export const splitProsigns = (text: string) =>
-  text
-    .split(new RegExp(`(${JOINED})`, 'i'))
-    .map((part, i) => ({ part, prosign: i % 2 === 1 }))
-    .filter(({ part }) => part)
+/** Prosigns that need no brackets as a word of their own. AS does, being an ordinary word too. */
+const WORDS = ALL_CODES.filter((c) => c.id.startsWith('<') && c.id !== '<AS>').map((c) => c.id.slice(1, -1))
 
-/** Reads a token from the text at `from`, or null if there is nothing complete there yet. */
-export function tokenAt(text: string, from: number): Token | null {
+const startsWord = (text: string, at: number) => at === 0 || /\s/.test(text[at - 1])
+
+/**
+ * Reads a token from the text at `from`, or null if there is nothing complete there yet.
+ * `settled` means typing has stopped for now, so a word at the end is taken as it stands.
+ */
+export function tokenAt(text: string, from: number, settled: boolean): Token | null {
   const rest = text.slice(from)
   if (!rest) return null
   const space = rest.match(/^\s+/)
   if (space) return { length: space[0].length, code: '' }
-  const joined = rest.match(JOINED_START)
-  if (joined) return { length: joined[0].length, code: signals(joined[0].toUpperCase())[0] }
+  const joined = rest.match(JOINED)
+  if (joined) return { length: joined[0].length, code: signals(joined[0].toUpperCase())[0], prosign: true }
   // Perhaps still being typed.
   if (/^<[a-z]{0,4}$/i.test(rest)) return null
+  if (startsWord(text, from)) {
+    const word = rest.match(/^\S+/)![0].toUpperCase()
+    const ended = settled || word.length < rest.length
+    if (ended && WORDS.includes(word)) return { length: word.length, code: signals(`<${word}>`)[0], prosign: true }
+    if (!ended && WORDS.some((w) => w.startsWith(word))) return null
+  }
   const char = String.fromCodePoint(rest.codePointAt(0)!)
   return { length: char.length, code: encodeAny(char) ?? null }
+}
+
+/** Where a prosign starts and ends in the text. */
+export type Range = [start: number, end: number]
+
+/** The prosigns still to be sent from `from` on. */
+export function prosignsFrom(text: string, from: number): Range[] {
+  const found: Range[] = []
+  for (let at = from; at < text.length;) {
+    const token = tokenAt(text, at, false)
+    if (token?.prosign) found.push([at, at + token.length])
+    at += token?.length ?? 1
+  }
+  return found
 }
 
 interface Handlers {
