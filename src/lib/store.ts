@@ -55,7 +55,7 @@ export interface Stats {
 }
 
 /** What the user knew before starting. */
-/** Skipped means every letter in the activities, with levels opening in order. */
+/** Skipped means every letter and number in the activities, with levels opening in order. */
 export type Experience = 'new' | 'alphabet' | 'skipped'
 
 export interface Progress {

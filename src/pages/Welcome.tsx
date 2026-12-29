@@ -69,7 +69,7 @@ export function Welcome({ onDone }: { onDone: (experience: Experience) => void }
         'alphabet',
         <SpeedThumb />,
         'I know the alphabet',
-        'Practice with every letter, get faster and learn prosigns. All levels are open.',
+        'Practice with every letter and number, get faster and learn prosigns. All levels are open.',
       )}
       <Text className={s.note}>
         <Link inline as="button" onClick={() => choose('skipped')}>
