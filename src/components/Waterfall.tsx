@@ -3,13 +3,14 @@ import { makeStyles, tokens } from '@fluentui/react-components'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 
 const RANGE_DB = 45
+/** The marker's size around a single pitch. */
+const MARK_HZ = 90
 
 const useStyles = makeStyles({
   root: { position: 'relative', overflow: 'hidden', height: '120px', cursor: 'crosshair', touchAction: 'manipulation' },
   marker: {
     position: 'absolute',
     insetInline: 0,
-    height: '18px',
     transform: 'translateY(50%)',
     borderTop: `1px solid ${tokens.colorNeutralForeground3}`,
     borderBottom: `1px solid ${tokens.colorNeutralForeground3}`,
@@ -29,11 +30,15 @@ interface Props {
   analyser: AnalyserNode | null
   /** Pitch being decoded. */
   hz: number | null
+  /** How far either side of it is listened to. */
+  within?: number
   onPick: (hz: number) => void
 }
 
+const share = (hz: number) => ((hz - MIN_HZ) / (MAX_HZ - MIN_HZ)) * 100
+
 /** Sound over time, low pitches at the bottom. Morse shows as a broken line. Pressing it picks a pitch. */
-export function Waterfall({ analyser, hz, onPick }: Props) {
+export function Waterfall({ analyser, hz, within = MARK_HZ, onPick }: Props) {
   const s = useStyles()
   const ref = useRef<HTMLCanvasElement>(null)
 
@@ -80,7 +85,12 @@ export function Waterfall({ analyser, hz, onPick }: Props) {
       }}
     >
       <canvas ref={ref} width={1200} height={240} className={s.canvas} />
-      {hz !== null && <div className={s.marker} style={{ bottom: `${((hz - MIN_HZ) / (MAX_HZ - MIN_HZ)) * 100}%` }} />}
+      {hz !== null && (
+        <div
+          className={s.marker}
+          style={{ bottom: `${share(hz)}%`, height: `${(200 * within) / (MAX_HZ - MIN_HZ)}%` }}
+        />
+      )}
     </div>
   )
 }

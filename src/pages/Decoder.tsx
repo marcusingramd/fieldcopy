@@ -14,13 +14,22 @@ import {
   TabList,
   Text,
   makeStyles,
+  mergeClasses,
   tokens,
 } from '@fluentui/react-components'
-import { Mic20Regular, Stop20Regular, TabDesktop20Regular } from '@fluentui/react-icons'
+import {
+  Mic20Regular,
+  Record20Filled,
+  Record20Regular,
+  Stop20Regular,
+  TabDesktop20Regular,
+} from '@fluentui/react-icons'
+import { Activity } from '../components/Activity'
 import { Box, Boxes } from '../components/Box'
 import { Conversation, conversationText } from '../components/Conversation'
 import { DecoderDetails } from '../components/DecoderDetails'
 import { DecoderModes } from '../components/DecoderModes'
+import { Recordings, clock } from '../components/Recordings'
 import { Waterfall } from '../components/Waterfall'
 import { ValueSlider } from '../components/ValueSlider'
 import { MODELS } from '../decoder/models'
@@ -47,6 +56,14 @@ const useStyles = makeStyles({
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px' },
   push: { marginLeft: 'auto', display: 'flex', gap: '8px' },
   controls: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', maxWidth: '440px', margin: '8px 0' },
+  recording: { color: tokens.colorPaletteRedForeground1 },
+  short: { height: '132px', fontSize: tokens.fontSizeBase500, lineHeight: tokens.lineHeightBase500 },
+  empty: {
+    color: tokens.colorNeutralForeground3,
+    fontFamily: tokens.fontFamilyBase,
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightRegular,
+  },
   loading: {
     display: 'grid',
     gap: '12px',
@@ -97,6 +114,12 @@ export function Decoder() {
     start,
     stop,
     clear,
+    record,
+    stopRecording,
+    recorded,
+    recordings,
+    deleteRecording,
+    unsaved,
   } = useDecoder(decoder)
   const shared = decoder.source === 'shared' && canShare
   const talking = decoder.mode === 'conversation'
@@ -106,8 +129,6 @@ export function Decoder() {
   useEffect(() => {
     output.current?.scrollTo(0, output.current.scrollHeight)
   }, [text, pending])
-
-  const state = status !== 'listening' ? '' : hz ? `${Math.round(hz)} Hz${wpm ? `, ${wpm} WPM` : ''}` : 'Listening…'
 
   if (status === 'none' || status === 'loading') {
     const { model } = MODELS[decoder.mode]
@@ -133,6 +154,10 @@ export function Decoder() {
       </div>
     )
   }
+
+  const raw = (text + pending).trim()
+  const copy =
+    talking && conversation.messages.length ? `${conversationText(conversation)}\n\nDecoded text: ${raw}` : raw
 
   return (
     <div className={s.root} data-busy>
@@ -164,7 +189,7 @@ export function Decoder() {
           ? 'Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio is shared.'
           : 'Hold your device near the sound.'}{' '}
         {talking
-          ? 'Each message appears a few seconds after it is sent.'
+          ? 'The text appears as it is decoded, then is sorted into messages a few seconds later.'
           : decoder.mode === 'fast'
             ? 'Letters appear as soon as they are sent.'
             : 'Letters appear after a second or two and are corrected for a few seconds more.'}
@@ -184,14 +209,18 @@ export function Decoder() {
             Stop
           </Button>
         )}
-        <Text className={s.muted} role="status">
-          {state}
-        </Text>
-        <div className={s.push}>
+        {status === 'listening' && (
           <Button
-            disabled={talking ? !conversation.messages.length : !text}
-            onClick={() => void navigator.clipboard.writeText(talking ? conversationText(conversation) : text.trim())}
+            size="large"
+            icon={recorded === null ? <Record20Regular /> : <Record20Filled className={s.recording} />}
+            aria-pressed={recorded !== null}
+            onClick={recorded === null ? record : stopRecording}
           >
+            {recorded === null ? 'Record' : `Recording ${clock(recorded)}`}
+          </Button>
+        )}
+        <div className={s.push}>
+          <Button disabled={!text} onClick={() => void navigator.clipboard.writeText(copy)}>
             Copy
           </Button>
           <Button disabled={!text && !pending} onClick={clear}>
@@ -213,15 +242,26 @@ export function Decoder() {
           <MessageBarBody style={{ whiteSpace: 'normal' }}>{PROBLEMS[problem]}</MessageBarBody>
         </MessageBar>
       )}
-      <Waterfall analyser={analyser} hz={decoder.hz ?? hz} onPick={(hz) => change({ hz })} />
-      {talking ? (
-        <Conversation conversation={conversation} pending={pending} full={decoder.plain} />
-      ) : (
-        <div ref={output} className={s.output} role="log" aria-label="Decoded text" tabIndex={0}>
-          {text}
-          <span className={s.muted}>{pending}</span>
-        </div>
-      )}
+      <Activity analyser={analyser} hz={hz} wpm={wpm} shared={shared} />
+      <Waterfall
+        analyser={analyser}
+        hz={decoder.hz ?? hz}
+        within={talking && decoder.hz !== null ? decoder.within : undefined}
+        onPick={(hz) => change({ hz })}
+      />
+      <div
+        ref={output}
+        className={mergeClasses(s.output, talking && s.short)}
+        role="log"
+        aria-label="Decoded text"
+        tabIndex={0}
+      >
+        {text}
+        <span className={s.muted}>{pending}</span>
+        {!text && !pending && <span className={s.empty}>Decoded text appears here</span>}
+      </div>
+      {talking && <Conversation conversation={conversation} full={decoder.plain} />}
+      <Recordings recordings={recordings} unsaved={unsaved} onDelete={deleteRecording} />
       <Boxes open={['Settings']}>
         <Box title="Settings">
           <div className={s.controls}>
@@ -283,7 +323,7 @@ export function Decoder() {
                 decoder.hz === null
                   ? 'Follows the strongest signal. Tap a signal in the picture above to stay on it.'
                   : talking
-                    ? 'Only listens within 150 Hz of this pitch, so other contacts are ignored.'
+                    ? 'Only listens around this pitch, so other contacts are ignored.'
                     : 'Only listens to this pitch and ignores other sounds.'
               }
             >
@@ -307,6 +347,19 @@ export function Decoder() {
                 value={decoder.hz}
                 onChange={(hz) => change({ hz })}
               />
+            )}
+            {talking && decoder.hz !== null && (
+              <Field hint="Turn it up if the two stations are far apart in pitch.">
+                <ValueSlider
+                  label="Listen within"
+                  unit="Hz"
+                  min={50}
+                  max={1500}
+                  step={50}
+                  value={decoder.within}
+                  onChange={(within) => change({ within })}
+                />
+              </Field>
             )}
             <div>
               <Button

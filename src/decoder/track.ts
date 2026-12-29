@@ -1,5 +1,5 @@
 import { MORSE } from '../lib/morse'
-import { BIN_HZ, RATE, toneBins } from './signal'
+import { BIN_HZ, RATE, type Bins } from './signal'
 
 /** Steps of the track, in samples. */
 const HOP = 384
@@ -21,8 +21,10 @@ export interface Track {
  * Follows whichever signal is being sent, as stations taking turns are rarely at quite the same pitch.
  * `near` keeps it within some Hz of a pitch.
  */
-export function followTone(audio: Float32Array, near: { hz: number; within: number } | null): Track {
-  const { all, count, frames, first, noise } = toneBins(audio)
+export function followTone(
+  { all, count, frames, first, noise }: Bins,
+  near: { hz: number; within: number } | null,
+): Track {
   const from = near ? Math.max(0, Math.round((near.hz - near.within) / BIN_HZ) - first) : 0
   const to = near ? Math.min(count - 1, Math.round((near.hz + near.within) / BIN_HZ) - first) : count - 1
   const score = new Float32Array(count)
@@ -34,7 +36,7 @@ export function followTone(audio: Float32Array, near: { hz: number; within: numb
     for (let b = from; b <= to; b++) {
       const stay = score[b] >= top
       back[b * frames + f] = stay ? b : best
-      const level = 10 * Math.log10(Math.max(all[b * frames + f], 1e-12) / Math.max(noise, 1e-12))
+      const level = 10 * Math.log10(Math.max(all[b * frames + f], 1e-12) / noise[b])
       score[b] = Math.max(score[b], top) + Math.max(0, Math.min(CEILING, level) - FLOOR)
       if (score[b] > score[next]) next = b
     }

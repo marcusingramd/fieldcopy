@@ -37,6 +37,8 @@ export interface DecoderSettings {
   noise: 'off' | 'light' | 'strong'
   /** Pitch to listen to, or null to follow the strongest. */
   hz: number | null
+  /** In conversation mode, how far from that pitch the other stations may be. */
+  within: number
   /** Whether a conversation is shown with its abbreviations written out. */
   plain: boolean
 }
@@ -103,7 +105,16 @@ export const DEFAULT_SETTINGS: Settings = {
     wpm: 12,
     dahLength: 2.5,
   },
-  decoder: { mode: 'fast', source: 'microphone', input: '', sensitivity: 5, noise: 'off', hz: null, plain: true },
+  decoder: {
+    mode: 'fast',
+    source: 'microphone',
+    input: '',
+    sensitivity: 5,
+    noise: 'off',
+    hz: null,
+    within: 300,
+    plain: true,
+  },
   theme: 'system',
   color: 'spruce',
 }
@@ -155,7 +166,8 @@ function parseDecoder(raw: unknown): DecoderSettings {
     input: typeof raw.input === 'string' ? raw.input.slice(0, 200) : '',
     sensitivity: Math.round(clamp(raw.sensitivity, 1, 10, base.sensitivity)),
     noise: raw.noise === 'light' || raw.noise === 'strong' ? raw.noise : 'off',
-    hz: typeof raw.hz === 'number' ? clamp(raw.hz, 300, 1500, 600) : null,
+    hz: typeof raw.hz === 'number' ? clamp(raw.hz, 200, 2800, 600) : null,
+    within: clamp(raw.within, 50, 1500, 300),
     plain: raw.plain !== false,
   }
 }

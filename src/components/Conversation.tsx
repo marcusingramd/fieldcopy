@@ -50,7 +50,6 @@ const useStyles = makeStyles({
   },
   bubbleRight: { backgroundColor: tokens.colorBrandBackground2 },
   call: { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightMedium },
-  pending: { fontFamily: tokens.fontFamilyMonospace, color: tokens.colorNeutralForeground3 },
 })
 
 const time = (utc: number) => new Date(utc).toISOString().slice(11, 19)
@@ -117,21 +116,19 @@ const initials = ({ call, id }: Station) => call?.split('/')[0].slice(-2) ?? Str
 
 interface Props {
   conversation: Talk
-  /** Letters that have just been heard and may still change. */
-  pending: string
   /** Whether to write abbreviations out. */
   full: boolean
 }
 
 /** Who said what, as a chat. */
-export function Conversation({ conversation: { stations, messages }, pending, full }: Props) {
+export function Conversation({ conversation: { stations, messages }, full }: Props) {
   const s = useStyles()
   const log = useRef<HTMLDivElement>(null)
   /** Follows new messages, unless the user has scrolled back to read. */
   const following = useRef(true)
   useEffect(() => {
     if (following.current) log.current?.scrollTo(0, log.current.scrollHeight)
-  }, [messages, pending, full])
+  }, [messages, full])
   const heard = stations.filter((x) => messages.some((m) => m.station === x.id))
   return (
     <>
@@ -176,15 +173,10 @@ export function Conversation({ conversation: { stations, messages }, pending, fu
           following.current = e.scrollHeight - e.scrollTop - e.clientHeight < 40
         }}
       >
-        {!messages.length && !pending && <Text className={s.empty}>Messages appear here, with times in UTC.</Text>}
+        {!messages.length && <Text className={s.empty}>Messages appear here, with times in UTC.</Text>}
         {messages.map((m) => (
           <Bubble key={m.id} message={m} station={stations[m.station]} full={full} />
         ))}
-        {pending.trim() && (
-          <Text className={s.pending} aria-hidden="true">
-            {pending}
-          </Text>
-        )}
       </div>
     </>
   )

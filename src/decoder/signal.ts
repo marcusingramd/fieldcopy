@@ -11,8 +11,8 @@ const KEPT_BINS = 9
 /** Seconds per output step of the model. */
 export const STEP = (HOP * 2) / RATE
 
-export const MIN_HZ = 300
-export const MAX_HZ = 1500
+export const MIN_HZ = 200
+export const MAX_HZ = 2800
 const DETECT_HOP = 384
 
 interface Bin {
@@ -70,7 +70,26 @@ export interface Tone {
   needed: number
 }
 
-/** The power of every pitch over time, in rows of `frames` for each bin from `first`. */
+/** Bins either side that show how loud the noise is around a pitch. Receivers let through more at some than others. */
+const AROUND_NOISE = 8
+/** The least noise there can be next to the loudest sound, or the edges of a tone would count in clean sound. */
+const LEAST_NOISE = 1e-5
+/** A pitch that never falls this far below its loudest is a hum or a carrier, as Morse has pauses. */
+const STEADY = 10 ** -0.4
+/** How long to listen before deciding that, which is about 3 seconds. */
+const STEADY_FRAMES = 75
+
+/** The middle of each value's neighbours. */
+function smooth(values: Float32Array): Float32Array {
+  return values.map((_, i) => quantile(values.slice(Math.max(0, i - AROUND_NOISE), i + AROUND_NOISE + 1).sort(), 0.5))
+}
+
+export type Bins = ReturnType<typeof toneBins>
+
+/**
+ * The power of every pitch over time, in rows of `frames` for each bin from `first`. With it, how loud the noise is
+ * at each pitch, and near the loudest the pitch gets, since the key is up for most of a slow message.
+ */
 export function toneBins(audio: Float32Array) {
   const first = Math.ceil(MIN_HZ / BIN_HZ)
   const count = Math.floor(MAX_HZ / BIN_HZ) - first + 1
@@ -81,7 +100,21 @@ export function toneBins(audio: Float32Array) {
     const row = all.subarray(b * frames, (b + 1) * frames)
     for (let f = 0; f < frames; f++) row[f] = power(audio, f * DETECT_HOP, bin)
   }
-  return { all, count, frames, first, noise: quantile(all.slice().sort(), 0.5) }
+  // Before enough has been heard the start is empty, which says nothing about the noise.
+  let begin = 0
+  while (begin < frames - 1 && !all[begin] && !all[(count - 1) * frames + begin]) begin++
+  const middle = new Float32Array(count)
+  const peaks = new Float32Array(count)
+  const steady: boolean[] = []
+  for (let b = 0; b < count; b++) {
+    const sorted = all.slice(b * frames + begin, (b + 1) * frames).sort()
+    middle[b] = quantile(sorted, 0.5)
+    peaks[b] = quantile(sorted, 0.98)
+    steady[b] = frames - begin > STEADY_FRAMES && quantile(sorted, 0.1) > peaks[b] * STEADY
+  }
+  const least = Math.max(quantile(middle.slice().sort(), 0.5), Math.max(...peaks) * LEAST_NOISE, 1e-12)
+  const noise = smooth(middle).map((x, b) => (steady[b] ? Math.max(peaks[b], x) : Math.max(x, least)))
+  return { all, count, frames, first, noise, peaks }
 }
 
 /** The strongest tone, near `fixed` if given. */
@@ -89,20 +122,21 @@ export function findTone(
   audio: Float32Array,
   sensitivity: number,
   fixed: number | null,
-  { all, count, frames, first, noise } = toneBins(audio),
+  { count, first, noise, peaks } = toneBins(audio),
 ): Tone {
-  // Near the top, because the key is up for most of a slow message.
-  const peaks = Float32Array.from({ length: count }, (_, b) =>
-    quantile(all.slice(b * frames, (b + 1) * frames).sort(), 0.98),
-  )
+  const needed = aboveNoise(sensitivity)
   const target = fixed === null ? null : Math.round(fixed / BIN_HZ) - first
   const from = target === null ? 0 : Math.max(0, target - NEAR)
   const to = target === null ? count - 1 : Math.min(count - 1, target + NEAR)
+  // Loudness decides, but only of what stands out from the noise around it.
+  const strength = (b: number) => (decibels(peaks[b], noise[b]) >= needed ? peaks[b] : (peaks[b] / noise[b]) * 1e-12)
   let best = from
-  for (let b = from + 1; b <= to; b++) if (peaks[b] > peaks[best]) best = b
-  const others = quantile(peaks.slice().sort(), 0.5)
-  const above = decibels(peaks[best], noise)
-  const needed = aboveNoise(sensitivity)
+  for (let b = from + 1; b <= to; b++) if (strength(b) > strength(best)) best = b
+  const others = Math.max(
+    quantile(peaks.slice().sort(), 0.5),
+    quantile(peaks.slice(Math.max(0, best - AROUND_NOISE), best + AROUND_NOISE + 1).sort(), 0.5),
+  )
+  const above = decibels(peaks[best], noise[best])
   const found = above >= needed && decibels(peaks[best], others) >= aboveOthers(sensitivity, fixed !== null)
   return { hz: found ? (first + best) * BIN_HZ : null, above, needed }
 }

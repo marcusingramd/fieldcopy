@@ -91,8 +91,6 @@ const MODES = {
   accurate: { window: 24, settle: { min: 6, max: 6, dits: 0 }, wait: 10, oldest: 16, every: 1, context: Infinity },
 }
 const SLOW_SECONDS = 1.5
-/** In conversation mode, how far from a chosen pitch the other stations may be. */
-const NEARBY_HZ = 150
 /** Until the speed is known. */
 const EVERY_AT_FIRST = 0.2
 /** The share of the time that may be spent decoding, for slow devices. */
@@ -301,6 +299,7 @@ let settings: DecoderSettings = {
   sensitivity: 5,
   noise: 'off',
   hz: null,
+  within: 300,
   plain: true,
 }
 
@@ -378,11 +377,13 @@ async function run() {
   let track: Track | null = null
   if (talking) {
     // Stations are heard at slightly different pitches, so a chosen one covers those around it.
-    const near = settings.hz === null ? null : { hz: settings.hz, within: NEARBY_HZ }
-    track = followTone(input, near)
+    const near = settings.hz === null ? null : { hz: settings.hz, within: settings.within }
+    // The window is as long as the part searched for a tone, so one look serves both.
+    const bins = toneBins(input)
+    track = followTone(bins, near)
     const steps = track
     const at = near ? binAt(steps, window) * BIN_HZ : null
-    tone = findTone(recent, settings.sensitivity, at, toneBins(recent))
+    tone = findTone(recent, settings.sensitivity, at, bins)
     if (tone.hz !== null) tone = { ...tone, hz: binAt(steps, window) * BIN_HZ }
   } else tone = findTone(recent, settings.sensitivity, settings.hz)
   const { hz } = tone
@@ -498,8 +499,13 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
       const now = heard / RATE
       const input = audio.slice()
       const left = earlier.filter((c) => c.time > settled)
-      const near = settings.hz === null ? null : { hz: settings.hz, within: NEARBY_HZ }
-      hear(left, now - MODES.conversation.window, findTones(input, followTone(input, near)), Date.now() - now * 1000)
+      const near = settings.hz === null ? null : { hz: settings.hz, within: settings.within }
+      hear(
+        left,
+        now - MODES.conversation.window,
+        findTones(input, followTone(toneBins(input), near)),
+        Date.now() - now * 1000,
+      )
       if (left.length) follow(generation).catch(() => post({ type: 'failed' }))
     }
     pitch = null

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { setCapturing } from '../lib/audio'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
 import type { Conversation } from './conversation'
+import { keepStorage } from '../lib/device'
+import { MAX_SECONDS, Recorder, dropRecording, keepRecording, loadRecordings, type Recording } from './recording'
 import { RATE } from './signal'
 import type { DecoderStats, Engine, FromWorker, ToWorker } from './worker'
 
@@ -77,11 +79,46 @@ export function useDecoder(settings: DecoderSettings) {
   const [wpm, setWpm] = useState<number | null>(null)
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null)
   const session = useRef<Session | null>(null)
+  const [recordings, setRecordings] = useState<Recording[]>([])
+  /** Seconds recorded, or null when not recording. */
+  const [recorded, setRecorded] = useState<number | null>(null)
+  const recorder = useRef<Recorder | null>(null)
+  const talk = useRef(NOTHING)
+
+  /** Whether a recording could not be stored, so it is lost when the page closes. */
+  const [unsaved, setUnsaved] = useState(false)
+  useEffect(() => {
+    loadRecordings().then(
+      (stored) => setRecordings((all) => [...all, ...stored.reverse().filter((r) => !all.some((x) => x.id === r.id))]),
+      () => {},
+    )
+  }, [])
+
+  /** Ends the recording, if there is one, and keeps it until it is deleted. */
+  const stopRecording = useCallback(() => {
+    const r = recorder.current
+    recorder.current = null
+    setRecorded(null)
+    if (!r?.seconds) return
+    const recording = r.finish(talk.current)
+    setRecordings((all) => [recording, ...all])
+    keepStorage()
+    keepRecording(recording).catch(() => setUnsaved(true))
+  }, [])
+  const record = () => {
+    recorder.current = new Recorder(latest.current)
+    setRecorded(0)
+  }
+  const deleteRecording = (id: number) => {
+    setRecordings((all) => all.filter((r) => r.id !== id))
+    dropRecording(id).catch(() => {})
+  }
 
   const stop = useCallback(() => {
     const s = session.current
     if (!s) return
     session.current = null
+    stopRecording()
     worker.current?.postMessage({ type: 'end' } satisfies ToWorker)
     s.stream?.getTracks().forEach((t) => t.stop())
     void s.context?.close()
@@ -95,7 +132,7 @@ export function useDecoder(settings: DecoderSettings) {
       if (rest) setText((t) => t + rest)
       return ''
     })
-  }, [])
+  }, [stopRecording])
 
   /** Goes back to choosing a model. */
   const unload = useCallback(() => {
@@ -103,7 +140,7 @@ export function useDecoder(settings: DecoderSettings) {
     worker.current?.terminate()
     worker.current = null
     setStats(null)
-    setConversation(NOTHING)
+    setConversation((talk.current = NOTHING))
     setStatus('none')
   }, [stop])
 
@@ -148,10 +185,11 @@ export function useDecoder(settings: DecoderSettings) {
           setStatus('idle')
         } else if (data.type === 'conversation')
           // The last words arrive after stopping.
-          setConversation(data.conversation)
+          setConversation((talk.current = data.conversation))
         else if (!session.current) return
         else if (data.type === 'stats') setStats(data.stats)
         else {
+          recorder.current?.note(data.text, data.pending, data.hz, data.wpm)
           if (data.text) setText((t) => (t + data.text).replace(/ {2,}/g, ' ').slice(-MAX_TEXT))
           setPending(data.pending)
           setHz(data.hz)
@@ -198,14 +236,23 @@ export function useDecoder(settings: DecoderSettings) {
       source.connect(view)
       const low = context.createBiquadFilter()
       const lower = context.createBiquadFilter()
-      low.frequency.value = lower.frequency.value = 2200
+      low.frequency.value = lower.frequency.value = 3200
       const tap = new AudioWorkletNode(context, 'capture', { numberOfOutputs: 0 })
       source.connect(low).connect(lower).connect(tap)
       setInputRate(context.sampleRate)
       setStats(null)
       const resample = resampler(context.sampleRate)
-      tap.port.onmessage = ({ data }: MessageEvent<Float32Array>) =>
-        active() && worker.current?.postMessage({ type: 'audio', samples: resample(data) } satisfies ToWorker)
+      tap.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
+        if (!active()) return
+        const samples = resample(data)
+        const r = recorder.current
+        if (r) {
+          r.add(samples)
+          setRecorded(Math.floor(r.seconds))
+          if (r.seconds >= MAX_SECONDS) stopRecording()
+        }
+        worker.current?.postMessage({ type: 'audio', samples } satisfies ToWorker)
+      }
       setAnalyser(view)
       setStatus('listening')
     } catch (e) {
@@ -214,12 +261,12 @@ export function useDecoder(settings: DecoderSettings) {
       if (shared && name === 'NotAllowedError') return active() && stop()
       fail(name === 'NotAllowedError' ? 'denied' : name === 'NotFoundError' ? 'missing' : 'unsupported')
     }
-  }, [stop, listInputs])
+  }, [stop, listInputs, stopRecording])
 
   const clear = () => {
     setText('')
     setPending('')
-    setConversation(NOTHING)
+    setConversation((talk.current = NOTHING))
     setStats(null)
     worker.current?.postMessage({ type: 'reset' } satisfies ToWorker)
   }
@@ -244,5 +291,11 @@ export function useDecoder(settings: DecoderSettings) {
     start,
     stop,
     clear,
+    record,
+    stopRecording,
+    recorded,
+    recordings,
+    deleteRecording,
+    unsaved,
   }
 }
