@@ -236,6 +236,8 @@ const isTwin = (hz: number, level: number, pace: number) => hz / 1.2 + level / 5
 function carriesOn(letters: Letter[], from: number, at: number): boolean {
   const { gap } = letters[at]
   if (gap > PAUSE) return false
+  const quick = gap < (middle(known(letters.slice(at, at + SIDE).map((l) => l.dit))) ?? 0) * QUICK
+  if (at && letters[at - 1].char !== ' ' && quick) return true
   const before = letters.slice(Math.max(from, at - SIDE), at)
   const after = letters.slice(at, at + SIDE)
   const pair = (key: 'hz' | 'level' | 'dit') => {
@@ -244,7 +246,7 @@ function carriesOn(letters: Letter[], from: number, at: number): boolean {
   }
   const [hz, level, dit] = [pair('hz'), pair('level'), pair('dit')]
   // Another station takes longer than the gap between two letters or words to answer.
-  if (!hz || !level || !dit) return at > from && gap < (middle(known(after.map((l) => l.dit))) ?? 0) * QUICK
+  if (!hz || !level || !dit) return at > from && quick
   return isTwin(Math.abs(hz[0] - hz[1]), Math.abs(level[0] - level[1]), Math.abs(Math.log2(dit[0] / dit[1])))
 }
 

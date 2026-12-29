@@ -35,10 +35,8 @@ const useStyles = makeStyles({
     [NARROW]: { padding: '12px' },
   },
   empty: { margin: 'auto', textAlign: 'center', color: tokens.colorNeutralForeground3 },
-  row: { display: 'flex', gap: '8px', maxWidth: '88%', alignSelf: 'flex-start' },
-  right: { alignSelf: 'flex-end', flexDirection: 'row-reverse' },
+  row: { display: 'flex', gap: '10px' },
   body: { display: 'grid', gap: '4px', minWidth: 0, justifyItems: 'start' },
-  bodyRight: { justifyItems: 'end' },
   head: { display: 'flex', flexWrap: 'wrap', gap: '0 8px', alignItems: 'baseline', fontVariantNumeric: 'tabular-nums' },
   bubble: {
     padding: '8px 12px',
@@ -48,7 +46,6 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase300,
     lineHeight: tokens.lineHeightBase300,
   },
-  bubbleRight: { backgroundColor: tokens.colorBrandBackground2 },
   call: { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightMedium },
 })
 
@@ -69,17 +66,16 @@ export function conversationText({ stations, messages }: Talk): string {
 
 function Bubble({ message, station, full }: { message: Message; station: Station; full: boolean }) {
   const s = useStyles()
-  const right = station.id % 2 === 1
   const pieces = full ? plain(message.words) : message.words
   return (
-    <div className={mergeClasses(s.row, right && s.right)}>
+    <div className={s.row}>
       <Avatar
         size={28}
         name={stationName(station)}
         initials={initials(station)}
         color={COLORS[station.id % COLORS.length]}
       />
-      <div className={mergeClasses(s.body, right && s.bodyRight)}>
+      <div className={s.body}>
         <div className={s.head}>
           <Text weight="semibold" className={mergeClasses(station.call !== null && s.call)}>
             {stationName(station)}
@@ -87,9 +83,11 @@ function Bubble({ message, station, full }: { message: Message; station: Station
           {station.name && <Text size={200}>{title(station.name)}</Text>}
           <Text size={200} className={s.muted}>
             <time dateTime={new Date(message.from).toISOString()}>{time(message.from)} UTC</time>
+            {message.wpm && `, ${message.wpm}\u00a0WPM`}
+            {message.hz && `, ${Math.round(message.hz)}\u00a0Hz`}
           </Text>
         </div>
-        <div className={mergeClasses(s.bubble, right && s.bubbleRight, !full && s.call)}>
+        <div className={mergeClasses(s.bubble, !full && s.call)}>
           {pieces.map((w, i) => (
             <span key={i}>
               {i > 0 && !/^[.,?]$/.test(w.text) && ' '}
@@ -101,11 +99,6 @@ function Bubble({ message, station, full }: { message: Message; station: Station
             </span>
           ))}
         </div>
-        <Text size={200} className={s.muted}>
-          {[message.wpm && `${message.wpm} WPM`, message.hz && `${Math.round(message.hz)} Hz`]
-            .filter(Boolean)
-            .join(', ')}
-        </Text>
       </div>
     </div>
   )
