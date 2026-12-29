@@ -4,6 +4,8 @@ import { plain } from '../decoder/plain'
 import type { Conversation as Talk, Message, Station } from '../decoder/conversation'
 
 const COLORS: AvatarProps['color'][] = ['forest', 'pumpkin', 'steel', 'grape', 'cranberry', 'teal', 'brown', 'plum']
+/** The conversation has a column of its own. */
+const WIDE = '@media (min-width: 1024px)'
 const NARROW = '@media (max-width: 599px)'
 
 const useStyles = makeStyles({
@@ -11,6 +13,10 @@ const useStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
     gap: '8px',
+    // A contest can have dozens.
+    maxHeight: '236px',
+    overflowY: 'auto',
+    flexShrink: 0,
     [NARROW]: { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' },
   },
   station: {
@@ -25,6 +31,7 @@ const useStyles = makeStyles({
   muted: { color: tokens.colorNeutralForeground3, overflowWrap: 'anywhere' },
   log: {
     height: 'clamp(320px, 55vh, 640px)',
+    [WIDE]: { flex: 1, height: 'auto', minHeight: 0 },
     overflowY: 'auto',
     display: 'flex',
     flexDirection: 'column',

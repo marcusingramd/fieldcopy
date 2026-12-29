@@ -1,5 +1,15 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Button, FluentProvider, Link, Tab, TabList, Text, makeStyles, tokens } from '@fluentui/react-components'
+import {
+  Button,
+  FluentProvider,
+  Link,
+  Tab,
+  TabList,
+  Text,
+  makeStyles,
+  mergeClasses,
+  tokens,
+} from '@fluentui/react-components'
 import {
   BookOpen24Filled,
   BookOpen24Regular,
@@ -118,6 +128,8 @@ const useStyles = makeStyles({
     padding: '32px 24px 48px',
     [NARROW]: { padding: '20px 16px 32px' },
   },
+  // The decoder sets its own widths.
+  full: { maxWidth: '1920px' },
   parts: { marginBottom: '20px' },
   footer: {
     padding: '16px 24px',
@@ -257,7 +269,7 @@ export function App() {
               aria-current={page === 'options' ? 'page' : undefined}
             />
           </header>
-          <main className={s.main}>
+          <main className={mergeClasses(s.main, page === 'decoder' && s.full)}>
             {page === 'home' ? <Home /> : null}
             {page === 'keyer' ? <KeyerPage /> : null}
             {page === 'decoder' ? <Decoder /> : null}

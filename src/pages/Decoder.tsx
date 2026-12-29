@@ -34,6 +34,7 @@ import { Waterfall } from '../components/Waterfall'
 import { ValueSlider } from '../components/ValueSlider'
 import { MODELS } from '../decoder/models'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
+import { MORSE } from '../lib/morse'
 import { DEFAULT_SETTINGS, updateSettings, useData, type DecoderSettings } from '../lib/store'
 import { canShare, useDecoder, type Problem } from '../decoder/listen'
 
@@ -46,17 +47,50 @@ const PROBLEMS: Record<Problem, string> = {
   load: "The decoder couldn't load. Check your connection and try again.",
 }
 
+const WIDE = '@media (min-width: 1024px)'
+
 const useStyles = makeStyles({
   root: {
     display: 'flex',
     flexDirection: 'column',
     gap: '16px',
+    width: '100%',
+    maxWidth: '672px',
+    margin: '0 auto',
+  },
+  wide: { [WIDE]: { maxWidth: 'none' } },
+  /** Next to each other on wide screens, below each other on others. */
+  columns: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: '16px',
+    [WIDE]: { gap: '16px 24px', gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)', alignItems: 'start' },
+  },
+  talking: { [WIDE]: { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gridTemplateRows: 'auto 1fr' } },
+  column: { display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 },
+  conversation: {
+    [WIDE]: {
+      gridColumn: '2',
+      gridRow: '1 / span 2',
+      position: 'sticky',
+      top: '16px',
+      // Ends at the bottom of the screen before any scrolling.
+      height: 'calc(100dvh - 164px)',
+      minHeight: '420px',
+    },
   },
   bar: { display: 'flex', alignItems: 'center', gap: '12px', height: '40px' },
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px' },
   push: { marginLeft: 'auto', display: 'flex', gap: '8px' },
   controls: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', maxWidth: '440px', margin: '8px 0' },
   recording: { color: tokens.colorPaletteRedForeground1 },
+  tall: { [WIDE]: { height: 'clamp(160px, 100dvh - 620px, 480px)' } },
+  morse: {
+    height: '116px',
+    fontSize: tokens.fontSizeBase400,
+    lineHeight: tokens.lineHeightBase500,
+    color: tokens.colorBrandForeground1,
+  },
   short: { height: '132px', fontSize: tokens.fontSizeBase500, lineHeight: tokens.lineHeightBase500 },
   empty: {
     color: tokens.colorNeutralForeground3,
@@ -90,6 +124,19 @@ const useStyles = makeStyles({
     whiteSpace: 'pre-wrap',
   },
 })
+
+/** Keeps a letter's dits and dahs on one line. */
+const JOIN = '\u2060'
+/** Letters apart by a space and words by a slash. */
+const inMorse = (text: string) =>
+  [...text]
+    .map((c) => {
+      if (c === ' ') return '/ '
+      const code = [...(MORSE[c] ?? '')].map((x) => (x === '.' ? '·' : '−'))
+      return code.length ? `${code.join(JOIN)} ` : ''
+    })
+    .join('')
+    .replaceAll(' /', '\u00a0/')
 
 export function Decoder() {
   const s = useStyles()
@@ -125,9 +172,10 @@ export function Decoder() {
   const talking = decoder.mode === 'conversation'
   const change = (patch: Partial<DecoderSettings>) => updateSettings({ decoder: { ...decoder, ...patch } })
   const output = useRef<HTMLDivElement>(null)
+  const morse = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    output.current?.scrollTo(0, output.current.scrollHeight)
+    for (const { current } of [output, morse]) current?.scrollTo(0, current.scrollHeight)
   }, [text, pending])
 
   if (status === 'none' || status === 'loading') {
@@ -160,7 +208,7 @@ export function Decoder() {
     talking && conversation.messages.length ? `${conversationText(conversation)}\n\nDecoded text: ${raw}` : raw
 
   return (
-    <div className={s.root} data-busy>
+    <div className={mergeClasses(s.root, s.wide)} data-busy>
       <div className={s.bar}>
         <Text as="h1" size={500} weight="bold" style={{ margin: 0 }}>
           Decoder
@@ -171,222 +219,237 @@ export function Decoder() {
           </Button>
         </div>
       </div>
-      {canShare && (
-        <TabList
-          appearance="subtle-circular"
-          selectedValue={shared ? 'shared' : 'microphone'}
-          onTabSelect={(_, d) => {
-            stop()
-            change({ source: d.value as DecoderSettings['source'] })
-          }}
-        >
-          <Tab value="microphone">Microphone</Tab>
-          <Tab value="shared">Browser tab</Tab>
-        </TabList>
-      )}
-      <Text>
-        {shared
-          ? 'Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio is shared.'
-          : 'Hold your device near the sound.'}{' '}
-        {talking
-          ? 'The text appears as it is decoded, then is sorted into messages a few seconds later.'
-          : decoder.mode === 'fast'
-            ? 'Letters appear as soon as they are sent.'
-            : 'Letters appear after a second or two and are corrected for a few seconds more.'}
-      </Text>
-      <div className={s.row}>
-        {status === 'idle' ? (
-          <Button
-            size="large"
-            appearance="primary"
-            icon={shared ? <TabDesktop20Regular /> : <Mic20Regular />}
-            onClick={() => void start()}
-          >
-            {shared ? 'Choose a tab' : 'Start listening'}
-          </Button>
-        ) : (
-          <Button size="large" icon={<Stop20Regular />} onClick={stop}>
-            Stop
-          </Button>
-        )}
-        {status === 'listening' && (
-          <Button
-            size="large"
-            icon={recorded === null ? <Record20Regular /> : <Record20Filled className={s.recording} />}
-            aria-pressed={recorded !== null}
-            onClick={recorded === null ? record : stopRecording}
-          >
-            {recorded === null ? 'Record' : `Recording ${clock(recorded)}`}
-          </Button>
-        )}
-        <div className={s.push}>
-          <Button disabled={!text} onClick={() => void navigator.clipboard.writeText(copy)}>
-            Copy
-          </Button>
-          <Button disabled={!text && !pending} onClick={clear}>
-            Clear
-          </Button>
-        </div>
-      </div>
-      {slow && (
-        <MessageBar intent="warning">
-          <MessageBarBody style={{ whiteSpace: 'normal' }}>
-            {decoder.mode === 'accurate'
-              ? 'Accurate mode is slow on this device. Use Fast if the text falls behind.'
-              : 'Decoding is slow on this device, so the text may fall behind.'}
-          </MessageBarBody>
-        </MessageBar>
-      )}
-      {problem && (
-        <MessageBar intent="error">
-          <MessageBarBody style={{ whiteSpace: 'normal' }}>{PROBLEMS[problem]}</MessageBarBody>
-        </MessageBar>
-      )}
-      <Activity analyser={analyser} hz={hz} wpm={wpm} shared={shared} />
-      <Waterfall
-        analyser={analyser}
-        hz={decoder.hz ?? hz}
-        within={talking && decoder.hz !== null ? decoder.within : undefined}
-        onPick={(hz) => change({ hz })}
-      />
-      <div
-        ref={output}
-        className={mergeClasses(s.output, talking && s.short)}
-        role="log"
-        aria-label="Decoded text"
-        tabIndex={0}
-      >
-        {text}
-        <span className={s.muted}>{pending}</span>
-        {!text && !pending && <span className={s.empty}>Decoded text appears here</span>}
-      </div>
-      {talking && <Conversation conversation={conversation} full={decoder.plain} />}
-      <Recordings recordings={recordings} unsaved={unsaved} onDelete={deleteRecording} />
-      <Boxes open={['Settings']}>
-        <Box title="Settings">
-          <div className={s.controls}>
-            {talking && (
-              <Switch
-                label="Write out abbreviations"
-                checked={decoder.plain}
-                onChange={(_, d) => change({ plain: d.checked })}
-                style={{ marginLeft: -8 }}
-              />
-            )}
-            {!shared && inputs.length > 1 && (
-              <Field label="Input">
-                <Select
-                  value={inputs.some((d) => d.deviceId === decoder.input) ? decoder.input : ''}
-                  onChange={(_, d) => {
-                    stop()
-                    change({ input: d.value })
-                  }}
-                >
-                  <option value="">Default</option>
-                  {inputs.map((d) => (
-                    <option key={d.deviceId} value={d.deviceId}>
-                      {d.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
-            <Field hint="Turn it up for faint signals, or down if random letters appear.">
-              <ValueSlider
-                label="Sensitivity"
-                unit=""
-                min={1}
-                max={10}
-                step={1}
-                value={decoder.sensitivity}
-                onChange={(sensitivity) => change({ sensitivity })}
-              />
-            </Field>
-            <Field
-              label="Noise reduction"
-              hint="Cuts voices and other sounds close to the signal. Strong can also lose some letters."
+      <div className={mergeClasses(s.columns, talking && s.talking)}>
+        <div className={s.column}>
+          {canShare && (
+            <TabList
+              appearance="subtle-circular"
+              selectedValue={shared ? 'shared' : 'microphone'}
+              onTabSelect={(_, d) => {
+                stop()
+                change({ source: d.value as DecoderSettings['source'] })
+              }}
             >
-              <RadioGroup
-                layout="horizontal"
-                value={decoder.noise}
-                onChange={(_, d) => change({ noise: d.value as DecoderSettings['noise'] })}
-                style={{ marginLeft: -8 }}
-              >
-                <Radio value="off" label="Off" />
-                <Radio value="light" label="Light" />
-                <Radio value="strong" label="Strong" />
-              </RadioGroup>
-            </Field>
-            <Field
-              label="Pitch"
-              hint={
-                decoder.hz === null
-                  ? 'Follows the strongest signal. Tap a signal in the picture above to stay on it.'
-                  : talking
-                    ? 'Only listens around this pitch, so other contacts are ignored.'
-                    : 'Only listens to this pitch and ignores other sounds.'
-              }
-            >
-              <RadioGroup
-                layout="horizontal"
-                value={decoder.hz === null ? 'auto' : 'fixed'}
-                onChange={(_, d) => change({ hz: d.value === 'auto' ? null : Math.round((hz ?? 600) / 10) * 10 })}
-                style={{ marginLeft: -8 }}
-              >
-                <Radio value="auto" label="Automatic" />
-                <Radio value="fixed" label="Fixed" />
-              </RadioGroup>
-            </Field>
-            {decoder.hz !== null && (
-              <ValueSlider
-                label="Fixed pitch"
-                unit="Hz"
-                min={MIN_HZ}
-                max={MAX_HZ}
-                step={10}
-                value={decoder.hz}
-                onChange={(hz) => change({ hz })}
-              />
-            )}
-            {talking && decoder.hz !== null && (
-              <Field hint="Turn it up if the two stations are far apart in pitch.">
-                <ValueSlider
-                  label="Listen within"
-                  unit="Hz"
-                  min={50}
-                  max={1500}
-                  step={50}
-                  value={decoder.within}
-                  onChange={(within) => change({ within })}
-                />
-              </Field>
-            )}
-            <div>
+              <Tab value="microphone">Microphone</Tab>
+              <Tab value="shared">Browser tab</Tab>
+            </TabList>
+          )}
+          <Text>
+            {shared
+              ? 'Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio is shared.'
+              : 'Hold your device near the sound.'}{' '}
+            {talking
+              ? 'The text appears as it is decoded, then is sorted into messages a few seconds later.'
+              : decoder.mode === 'fast'
+                ? 'Letters appear as soon as they are sent.'
+                : 'Letters appear after a second or two and are corrected for a few seconds more.'}
+          </Text>
+          <div className={s.row}>
+            {status === 'idle' ? (
               <Button
-                onClick={() =>
-                  change({
-                    ...DEFAULT_SETTINGS.decoder,
-                    mode: decoder.mode,
-                    source: decoder.source,
-                    input: decoder.input,
-                  })
-                }
+                size="large"
+                appearance="primary"
+                icon={shared ? <TabDesktop20Regular /> : <Mic20Regular />}
+                onClick={() => void start()}
               >
-                Reset settings
+                {shared ? 'Choose a tab' : 'Start listening'}
+              </Button>
+            ) : (
+              <Button size="large" icon={<Stop20Regular />} onClick={stop}>
+                Stop
+              </Button>
+            )}
+            {status === 'listening' && (
+              <Button
+                size="large"
+                icon={recorded === null ? <Record20Regular /> : <Record20Filled className={s.recording} />}
+                aria-pressed={recorded !== null}
+                onClick={recorded === null ? record : stopRecording}
+              >
+                {recorded === null ? 'Record' : `Recording ${clock(recorded)}`}
+              </Button>
+            )}
+            <div className={s.push}>
+              <Button disabled={!text} onClick={() => void navigator.clipboard.writeText(copy)}>
+                Copy
+              </Button>
+              <Button disabled={!text && !pending} onClick={clear}>
+                Clear
               </Button>
             </div>
           </div>
-        </Box>
-        <Box title="Advanced">
-          <DecoderDetails
-            mode={decoder.mode}
-            engine={engine}
-            stats={stats}
-            inputRate={inputRate}
-            count={(text + pending).replaceAll(' ', '').length}
+          {slow && (
+            <MessageBar intent="warning">
+              <MessageBarBody style={{ whiteSpace: 'normal' }}>
+                {decoder.mode === 'accurate'
+                  ? 'Accurate mode is slow on this device. Use Fast if the text falls behind.'
+                  : 'Decoding is slow on this device, so the text may fall behind.'}
+              </MessageBarBody>
+            </MessageBar>
+          )}
+          {problem && (
+            <MessageBar intent="error">
+              <MessageBarBody style={{ whiteSpace: 'normal' }}>{PROBLEMS[problem]}</MessageBarBody>
+            </MessageBar>
+          )}
+          <Activity analyser={analyser} hz={hz} wpm={wpm} shared={shared} />
+          <Waterfall
+            analyser={analyser}
+            hz={decoder.hz ?? hz}
+            within={talking && decoder.hz !== null ? decoder.within : undefined}
+            onPick={(hz) => change({ hz })}
           />
-        </Box>
-      </Boxes>
+          <div
+            ref={output}
+            className={mergeClasses(s.output, talking ? s.short : s.tall)}
+            role="log"
+            aria-label="Decoded text"
+            tabIndex={0}
+          >
+            {text}
+            <span className={s.muted}>{pending}</span>
+            {!text && !pending && <span className={s.empty}>Decoded text appears here</span>}
+          </div>
+          <div ref={morse} className={mergeClasses(s.output, s.morse)} role="region" aria-label="Morse" tabIndex={0}>
+            {inMorse(text)}
+            <span className={s.muted}>{inMorse(pending)}</span>
+            {!text && !pending && <span className={s.empty}>Its Morse appears here</span>}
+          </div>
+        </div>
+        {talking && (
+          <div className={mergeClasses(s.column, s.conversation)}>
+            <Conversation conversation={conversation} full={decoder.plain} />
+          </div>
+        )}
+        <div className={s.column}>
+          <Recordings recordings={recordings} unsaved={unsaved} onDelete={deleteRecording} />
+          <Boxes open={['Settings']}>
+            <Box title="Settings">
+              <div className={s.controls}>
+                {talking && (
+                  <Switch
+                    label="Write out abbreviations"
+                    checked={decoder.plain}
+                    onChange={(_, d) => change({ plain: d.checked })}
+                    style={{ marginLeft: -8 }}
+                  />
+                )}
+                {!shared && inputs.length > 1 && (
+                  <Field label="Input">
+                    <Select
+                      value={inputs.some((d) => d.deviceId === decoder.input) ? decoder.input : ''}
+                      onChange={(_, d) => {
+                        stop()
+                        change({ input: d.value })
+                      }}
+                    >
+                      <option value="">Default</option>
+                      {inputs.map((d) => (
+                        <option key={d.deviceId} value={d.deviceId}>
+                          {d.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                )}
+                <Field hint="Turn it up for faint signals, or down if random letters appear.">
+                  <ValueSlider
+                    label="Sensitivity"
+                    unit=""
+                    min={1}
+                    max={10}
+                    step={1}
+                    value={decoder.sensitivity}
+                    onChange={(sensitivity) => change({ sensitivity })}
+                  />
+                </Field>
+                <Field
+                  label="Noise reduction"
+                  hint="Cuts voices and other sounds close to the signal. Strong can also lose some letters."
+                >
+                  <RadioGroup
+                    layout="horizontal"
+                    value={decoder.noise}
+                    onChange={(_, d) => change({ noise: d.value as DecoderSettings['noise'] })}
+                    style={{ marginLeft: -8 }}
+                  >
+                    <Radio value="off" label="Off" />
+                    <Radio value="light" label="Light" />
+                    <Radio value="strong" label="Strong" />
+                  </RadioGroup>
+                </Field>
+                <Field
+                  label="Pitch"
+                  hint={
+                    decoder.hz === null
+                      ? 'Follows the strongest signal. Tap a signal in the picture to stay on it.'
+                      : talking
+                        ? 'Only listens around this pitch, so other contacts are ignored.'
+                        : 'Only listens to this pitch and ignores other sounds.'
+                  }
+                >
+                  <RadioGroup
+                    layout="horizontal"
+                    value={decoder.hz === null ? 'auto' : 'fixed'}
+                    onChange={(_, d) => change({ hz: d.value === 'auto' ? null : Math.round((hz ?? 600) / 10) * 10 })}
+                    style={{ marginLeft: -8 }}
+                  >
+                    <Radio value="auto" label="Automatic" />
+                    <Radio value="fixed" label="Fixed" />
+                  </RadioGroup>
+                </Field>
+                {decoder.hz !== null && (
+                  <ValueSlider
+                    label="Fixed pitch"
+                    unit="Hz"
+                    min={MIN_HZ}
+                    max={MAX_HZ}
+                    step={10}
+                    value={decoder.hz}
+                    onChange={(hz) => change({ hz })}
+                  />
+                )}
+                {talking && decoder.hz !== null && (
+                  <Field hint="Turn it up if the two stations are far apart in pitch.">
+                    <ValueSlider
+                      label="Listen within"
+                      unit="Hz"
+                      min={50}
+                      max={1500}
+                      step={50}
+                      value={decoder.within}
+                      onChange={(within) => change({ within })}
+                    />
+                  </Field>
+                )}
+                <div>
+                  <Button
+                    onClick={() =>
+                      change({
+                        ...DEFAULT_SETTINGS.decoder,
+                        mode: decoder.mode,
+                        source: decoder.source,
+                        input: decoder.input,
+                      })
+                    }
+                  >
+                    Reset settings
+                  </Button>
+                </div>
+              </div>
+            </Box>
+            <Box title="Advanced">
+              <DecoderDetails
+                mode={decoder.mode}
+                engine={engine}
+                stats={stats}
+                inputRate={inputRate}
+                count={(text + pending).replaceAll(' ', '').length}
+              />
+            </Box>
+          </Boxes>
+        </div>
+      </div>
       <Text size={200} className={s.muted}>
         The sound is decoded on your device and is never uploaded. Uses{' '}
         <Link inline href="https://github.com/e04/web-deep-cw-decoder" target="_blank" rel="noreferrer">
