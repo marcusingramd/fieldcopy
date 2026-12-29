@@ -183,3 +183,35 @@ export function measureLetter(char: string, time: number, { marks, measure }: To
   }
   return best
 }
+
+/** How far a tone or gap may be from its proper length, in doublings. */
+const LOOSE = 0.6
+
+/**
+ * Finds the break between sentences that a letter read at about `time` belongs to. The model knows neither -...- nor
+ * -....- and reads them as other letters.
+ */
+export function findBreak(time: number, { marks, measure }: Tones): Measured | null {
+  const near = (length: number, dits: number) => Math.abs(Math.log2(length / dits)) < LOOSE
+  for (const count of [6, 5]) {
+    for (let first = 0; first + count <= marks.length; first++) {
+      const own = marks.slice(first, first + count)
+      const start = own[0].start
+      const end = own[count - 1].end
+      const dit = (end - start) / (2 * count + 3)
+      if (dit < 0.02 || dit > 0.3) continue
+      // A letter can be read late, but not after the next one has begun.
+      const next = marks[first + count]?.start ?? Infinity
+      if (time < start + dit * 2 || time > Math.max(end + dit * 2, Math.min(end + dit * 6, next - dit / 2))) continue
+      const shaped = own.every(
+        (m, i) =>
+          near((m.end - m.start) / dit, i && i < count - 1 ? 1 : 3) &&
+          (!i || near((m.start - own[i - 1].end) / dit, 1)),
+      )
+      const before = first ? start - marks[first - 1].end : 10
+      if (shaped && before > dit * 2 && next - end > dit * 2)
+        return { ...measure(start, end), dit, start, end, gap: before }
+    }
+  }
+  return null
+}

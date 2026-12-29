@@ -114,7 +114,7 @@ export function toneBins(audio: Float32Array) {
   }
   const least = Math.max(quantile(middle.slice().sort(), 0.5), Math.max(...peaks) * LEAST_NOISE, 1e-12)
   const noise = smooth(middle).map((x, b) => (steady[b] ? Math.max(peaks[b], x) : Math.max(x, least)))
-  return { all, count, frames, first, noise, peaks }
+  return { all, count, frames, first, noise, peaks, least }
 }
 
 /** The strongest tone, near `fixed` if given. */
@@ -184,4 +184,39 @@ export function spectrogram(
   const edge = (WIDE_BINS - bins) / 2
   for (let f = 0; f < frames; f++) full.set(data.subarray(f * bins, (f + 1) * bins), f * WIDE_BINS + edge)
   return { data: full, dims: [1, 1, frames, WIDE_BINS] }
+}
+
+/** Steps of the noise over time, in frames of toneBins, which is about half a second. */
+const BLOCK = 12
+const BLOCK_SECONDS = (BLOCK * DETECT_HOP) / RATE
+/** Bins either side of the tone that it can spill into. */
+const SPILL = 4
+/** Pitches where the receiver lets this much less through than elsewhere say nothing about the noise. */
+const PASSED = 10 ** -2.5
+
+export type Noise = (seconds: number) => number
+
+/**
+ * How loud the noise is over time, in decibels. Receivers turn themselves up when a strong station stops, so two
+ * stations can sound equally loud. What differs is how far they stand above the noise.
+ */
+export function noiseOverTime(
+  { all, count, frames, first, noise, least }: Bins,
+  binAt: (seconds: number) => number,
+): Noise {
+  const loudest = Math.max(...noise)
+  const passed = Array.from(noise, (_, b) => b).filter((b) => noise[b] > Math.max(least * 1.1, loudest * PASSED))
+  const blocks = Float32Array.from({ length: Math.max(1, Math.ceil(frames / BLOCK)) }, (_, k) => {
+    const tone = binAt((k + 0.5) * BLOCK_SECONDS) - first
+    const from = k * BLOCK
+    const to = Math.min(frames, from + BLOCK)
+    const rows = passed.filter((b) => b < count && Math.abs(b - tone) > SPILL)
+    const levels = rows.map((b) => quantile(all.slice(b * frames + from, b * frames + to).sort(), 0.25))
+    return 10 * Math.log10(Math.max(quantile(Float32Array.from(levels).sort(), 0.5) || 0, least))
+  })
+  return (seconds) => {
+    const at = Math.max(0, Math.min(blocks.length - 1, seconds / BLOCK_SECONDS - 0.5))
+    const k = Math.floor(at)
+    return blocks[k] + ((blocks[k + 1] ?? blocks[k]) - blocks[k]) * (at - k)
+  }
 }

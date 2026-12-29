@@ -3,10 +3,11 @@ import * as ort from 'onnxruntime-web/wasm'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
 import { MODELS, type ModelFile } from './models'
 import { converse, type Conversation } from './conversation'
+import { respace } from './spacing'
 import { LENGTH, SIGNAL_DIMS, read, type Letter, type Reading } from './reader'
 import { LETTER_ENDS, findPace, lastLetter } from './speed'
-import { BIN_HZ, RATE, STEP, findTone, spectrogram, toneBins, type Tone } from './signal'
-import { binAt, findTones, followTone, measureLetter, type Tones, type Track } from './track'
+import { BIN_HZ, RATE, STEP, findTone, spectrogram, noiseOverTime, toneBins, type Noise, type Tone } from './signal'
+import { binAt, findBreak, findTones, followTone, measureLetter, type Measured, type Tones, type Track } from './track'
 
 export interface Engine {
   /** ONNX Runtime version. */
@@ -214,6 +215,8 @@ let speeds: number[] = []
 let pitch: number | null = null
 let busy = false
 let generation = 0
+/** A run that took longer was held up, as when a computer sleeps, and says nothing about its speed. */
+const MOST_SECONDS = 3
 /** Seconds the last run took. */
 let took = 0
 /** The last final character, to tell whether a word ended after it. */
@@ -232,13 +235,44 @@ let lastEnd: number | null = null
 /** Keeps memory and the time per reading in check over many hours. */
 const MAX_LETTERS = 12000
 
+/** When the last break between sentences ended, in seconds of sound. */
+let breakEnd = -1
+
 /** Adds final letters to the conversation, with what can be measured of each. */
-function hear(final: Character[], start: number, tones: Tones, epoch: number) {
-  for (const { char, time } of final) {
+function hear(final: Character[], start: number, tones: Tones, noise: Noise, epoch: number) {
+  const space = (time: number) => {
     const last = letters.at(-1)
+    if (last && last.char !== ' ')
+      letters.push({ char: ' ', utc: epoch + time * 1000, gap: 0.2, hz: null, level: null, dit: null })
+  }
+  const add = (char: string, time: number, gap: number, found: Measured | null) => {
+    const last = letters.at(-1)
+    if (last?.char === ' ') last.gap = Math.max(0.02, gap)
+    letters.push({
+      char,
+      utc: Math.round(epoch + time * 1000),
+      gap: Math.max(0.02, gap),
+      hz: found?.hz ?? null,
+      level: found && found.level - noise((found.start + found.end) / 2),
+      dit: found?.dit ?? null,
+    })
+  }
+  for (const { char, time } of final) {
     if (char === ' ') {
-      if (last && last.char !== ' ')
-        letters.push({ char, utc: epoch + time * 1000, gap: 0.2, hz: null, level: null, dit: null })
+      space(time)
+      continue
+    }
+    const pause = findBreak(time - start, tones)
+    if (pause) {
+      const end = start + pause.end
+      // It can be read as several letters.
+      if (Math.abs(end - breakEnd) < pause.dit * 4) continue
+      const gap = lastEnd === null ? 10 : start + pause.start - lastEnd
+      space(time)
+      add('B', time, gap, pause)
+      add('T', time, pause.dit, pause)
+      space(time)
+      breakEnd = lastEnd = end
       continue
     }
     const found = measureLetter(char, time - start, tones)
@@ -249,15 +283,7 @@ function hear(final: Character[], start: number, tones: Tones, epoch: number) {
         : start + found.start - lastEnd
       : Math.min(10, (time - (lastEnd ?? -10)) * 0.5)
     lastEnd = found ? start + found.end : time
-    if (last?.char === ' ') last.gap = Math.max(0.02, gap)
-    letters.push({
-      char,
-      utc: Math.round(epoch + time * 1000),
-      gap: Math.max(0.02, gap),
-      hz: found?.hz ?? null,
-      level: found?.level ?? null,
-      dit: found?.dit ?? null,
-    })
+    add(char, time, gap, found)
   }
 }
 
@@ -266,8 +292,15 @@ async function follow(turn: number) {
     letters = letters.slice(-MAX_LETTERS / 2)
     readings = readings.slice(-letters.length)
   }
-  const fresh = await read(letters, readings, understand)
-  if (turn === generation) post({ type: 'conversation', conversation: converse(letters, readings, fresh) })
+  const spaced = respace(letters, readings)
+  // An added space belongs to the word before it.
+  const own = spaced.from.map((at, i) => readings[at < 0 ? spaced.from[i - 1] : at])
+  const fresh = await read(spaced.letters, own, understand)
+  if (turn !== generation) return
+  spaced.from.forEach((at, i) => {
+    if (at >= 0) readings[at] = own[i]
+  })
+  post({ type: 'conversation', conversation: converse(spaced, own, fresh) })
 }
 
 const LETTERS_SHOWN = 12
@@ -375,6 +408,7 @@ async function run() {
   settled = Math.max(settled, now - oldest)
   const talking = mode === 'conversation'
   let track: Track | null = null
+  let noise: Noise | null = null
   if (talking) {
     // Stations are heard at slightly different pitches, so a chosen one covers those around it.
     const near = settings.hz === null ? null : { hz: settings.hz, within: settings.within }
@@ -382,6 +416,7 @@ async function run() {
     const bins = toneBins(input)
     track = followTone(bins, near)
     const steps = track
+    noise = noiseOverTime(bins, (seconds) => binAt(steps, seconds))
     const at = near ? binAt(steps, window) * BIN_HZ : null
     tone = findTone(recent, settings.sensitivity, at, bins)
     if (tone.hz !== null) tone = { ...tone, hz: binAt(steps, window) * BIN_HZ }
@@ -399,6 +434,7 @@ async function run() {
           earlier.filter((c) => c.time > settled && c.time <= now),
           now - window,
           findTones(input, track),
+          noise!,
           Date.now() - now * 1000,
         )
         await follow(turn)
@@ -472,7 +508,7 @@ async function run() {
   earlier = readings
   post({ type: 'result', text, pending, hz, wpm })
   if (tones && settling.length) {
-    hear(settling, start, tones, epoch)
+    hear(settling, start, tones, noise!, epoch)
     await follow(turn)
   }
 }
@@ -500,16 +536,15 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
       const input = audio.slice()
       const left = earlier.filter((c) => c.time > settled)
       const near = settings.hz === null ? null : { hz: settings.hz, within: settings.within }
-      hear(
-        left,
-        now - MODES.conversation.window,
-        findTones(input, followTone(toneBins(input), near)),
-        Date.now() - now * 1000,
-      )
+      const bins = toneBins(input)
+      const track = followTone(bins, near)
+      const noise = noiseOverTime(bins, (seconds) => binAt(track, seconds))
+      hear(left, now - MODES.conversation.window, findTones(input, track), noise, Date.now() - now * 1000)
       if (left.length) follow(generation).catch(() => post({ type: 'failed' }))
     }
     pitch = null
     lastEnd = null
+    breakEnd = -1
     audio.fill(0)
     heard = decodedAt = settled = 0
     waiting = ''
@@ -542,7 +577,7 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
   run()
     .catch(() => post({ type: 'failed' }))
     .finally(() => {
-      took = (performance.now() - began) / 1000
+      took = Math.min(MOST_SECONDS, (performance.now() - began) / 1000)
       busy = false
       if (turn === generation) post({ type: 'stats', stats: stats() })
     })

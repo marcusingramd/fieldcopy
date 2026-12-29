@@ -1,4 +1,6 @@
+import { MORSE } from '../lib/morse'
 import type { Label, Letter, Reading } from './reader'
+import type { Spaced } from './spacing'
 
 export interface Word {
   text: string
@@ -43,6 +45,14 @@ const TURN = 4
 const SAME_CALL = 7
 const OTHER_CALL = 6
 const PITCH_APART = 6
+/** Decibels above the noise. Fading moves one station about this much. */
+const FADES = 8
+const LEVEL_APART = 5
+const PACE_APART = 4
+/** What an unsigned callsign counts for. */
+const UNSIGNED = 0.4
+/** Turns with little to go by only become a new station if they fit none at all. */
+const UNCLEAR = -4
 const PASSES = 3
 
 const middle = (values: number[]) =>
@@ -63,8 +73,14 @@ export function distance(a: string, b: string): number {
 /** A prefix, a digit and a suffix, perhaps with something after a slash. */
 const CALL = /^(?:[A-Z0-9]{1,3}\/)?(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9]{1,2}[A-Z]{1,4}(?:\/[A-Z0-9]{1,3})?$/
 export const isCall = (text: string) => CALL.test(text)
+const inMorse = (text: string) => [...text].map((c) => MORSE[c] ?? '').join('')
 /** Whether two callsigns, one perhaps misread, are the same. */
-const sameCall = (a: string, b: string) => distance(a, b) <= (Math.min(a.length, b.length) > 4 ? 1 : 0)
+function sameCall(a: string, b: string): boolean {
+  const apart = distance(a, b)
+  if (Math.min(a.length, b.length) < 5) return apart === 0
+  // Two wrong letters can come from one slip, as V sent as IU.
+  return apart < 2 || (apart === 2 && distance(inMorse(a), inMorse(b)) <= 2)
+}
 
 /** The most common of several readings of the same thing. */
 function agreed(values: string[], valid: (v: string) => boolean = () => true): string | null {
@@ -191,10 +207,45 @@ interface Turn {
   words: Word[]
   voice: Float32Array
   hz: number | null
+  /** Decibels above the noise. */
+  level: number | null
+  /** Length of a dit, in doublings. */
+  pace: number | null
+  /** Letters that could be measured. */
+  measured: number
+  /** Whether it gives its own callsign after DE, CQ or TEST. */
+  signed: boolean
   /** The callsigns it gives as its own and as the other's. */
   own: string[]
   other: string[]
   station: number
+}
+
+/** Without a pause this long, in seconds, another station has to sound different. */
+const PAUSE = 1
+/** Letters either side of a start to compare. */
+const SIDE = 10
+const ENOUGH = 4
+/** In dits. */
+const QUICK = 4.5
+
+/** Whether two sounds are the same in every way. Different stations can be 1 Hz, 3 dB and a tenth in speed apart. */
+const isTwin = (hz: number, level: number, pace: number) => hz / 1.2 + level / 5 + pace / 0.12 < 1.7
+
+/** Whether the letters before and after a point could come from the same station, sending on without a pause. */
+function carriesOn(letters: Letter[], from: number, at: number): boolean {
+  const { gap } = letters[at]
+  if (gap > PAUSE) return false
+  const before = letters.slice(Math.max(from, at - SIDE), at)
+  const after = letters.slice(at, at + SIDE)
+  const pair = (key: 'hz' | 'level' | 'dit') => {
+    const [a, b] = [before, after].map((side) => known(side.map((l) => l[key])))
+    return a.length < ENOUGH || b.length < ENOUGH ? null : [middle(a)!, middle(b)!]
+  }
+  const [hz, level, dit] = [pair('hz'), pair('level'), pair('dit')]
+  // Another station takes longer than the gap between two letters or words to answer.
+  if (!hz || !level || !dit) return at > from && gap < (middle(known(after.map((l) => l.dit))) ?? 0) * QUICK
+  return isTwin(Math.abs(hz[0] - hz[1]), Math.abs(level[0] - level[1]), Math.abs(Math.log2(dit[0] / dit[1])))
 }
 
 /** Where each turn begins. A likely start is moved to the beginning of its word. */
@@ -209,9 +260,28 @@ function starts(letters: Letter[], readings: Reading[]): number[] {
       if (letters[at - 2]?.char === ' ') at--
       else if (letters[at + 1]?.char === ' ') at += 2
     }
-    if (at < letters.length && at !== found.at(-1)) found.push(at)
+    if (at < letters.length && at !== found.at(-1) && !carriesOn(letters, found.at(-1) ?? 0, at)) found.push(at)
   }
   return found
+}
+
+const SIGNS = new Set(['DE', 'CQ', 'TEST'])
+
+/** A callsign after DE is the sender's own. With one of those, any other callsign is someone else's. */
+function callsigns(words: Word[]): { own: string[]; other: string[]; signed: boolean } {
+  const own = groups(words, 'from', '')
+  const other = groups(words, 'to', '').map((g) => g.text)
+  const signed = own.filter(({ text, at }) => {
+    while (at && words[at - 1].text === text) at--
+    return SIGNS.has(words[at - 1]?.text) && isCall(text)
+  })
+  if (!signed.length) return { own: own.map((g) => g.text), other, signed: false }
+  const mine = (text: string) => !isCall(text) || signed.some((s) => sameCall(s.text, text))
+  return {
+    own: own.map((g) => g.text).filter(mine),
+    other: [...other, ...own.map((g) => g.text).filter((text) => !mine(text))],
+    signed: true,
+  }
 }
 
 function voiceOf(readings: Reading[]): Float32Array {
@@ -223,30 +293,56 @@ function voiceOf(readings: Reading[]): Float32Array {
 
 const alike = (a: Float32Array, b: Float32Array) => a.reduce((sum, x, k) => sum + x * b[k], 0) * VOICE_SCALE
 
+/** How far apart two turns are in something measured, or null if it was not measured in both. */
+function apart(a: Turn, b: Turn, key: 'hz' | 'level' | 'pace'): number | null {
+  const [x, y] = [a[key], b[key]]
+  return x === null || y === null ? null : Math.abs(x - y)
+}
+
+const twin = (a: Turn, b: Turn) => {
+  const [hz, level] = [apart(a, b, 'hz'), apart(a, b, 'level')]
+  // A few letters do not show the speed well.
+  const pace = Math.min(a.measured, b.measured) < ENOUGH ? 0 : apart(a, b, 'pace')
+  return hz !== null && level !== null && pace !== null && isTwin(hz, level, pace)
+}
+
+/** Points for how alike two turns sound, from what was measured. */
+function sounds(turn: Turn, others: Turn[]): number {
+  // The nearest in time, as some radios drift and signals fade.
+  const [closest] = others
+    .filter((t) => t.measured >= Math.min(ENOUGH, turn.measured))
+    .sort((a, b) => Math.abs(a.first - turn.first) - Math.abs(b.first - turn.first))
+  if (!closest || !turn.measured) return 0
+  const hz = apart(turn, closest, 'hz') ?? 0
+  const level = apart(turn, closest, 'level') ?? 0
+  const pace = apart(turn, closest, 'pace') ?? 0
+  let points = hz < 3 ? 2 : hz < 6 ? 0 : -Math.min(PITCH_APART, hz / 4)
+  points += level < FADES / 2 ? 2 : level < FADES ? 0 : -Math.min(LEVEL_APART, (level - FADES) / 2 + 1)
+  if (Math.min(turn.measured, closest.measured) < ENOUGH) return points
+  points += pace < 0.1 ? 1 : pace < 0.25 ? 0 : -Math.min(PACE_APART, pace * 6)
+  return twin(turn, closest) ? points + 2 : points
+}
+
 /** Points for or against a turn being from the station that sent some others. */
 function fit(turn: Turn, others: Turn[], fresh: number): number {
-  let points = 0
+  let points = sounds(turn, others)
   // Voices can only be compared within one run of the model.
   const near = others.filter((t) => t.first >= fresh && turn.first >= fresh)
   if (near.length) points += near.reduce((sum, t) => sum + alike(t.voice, turn.voice), 0) / near.length
-  // The nearest in time, as some radios drift.
-  const [closest] = others
-    .filter((t) => t.hz !== null)
-    .sort((a, b) => Math.abs(a.first - turn.first) - Math.abs(b.first - turn.first))
-  if (closest?.hz && turn.hz !== null) {
-    const apart = Math.abs(closest.hz - turn.hz)
-    points += apart < 3 ? 2 : apart < 6 ? 0 : -Math.min(PITCH_APART, apart / 4)
-  }
   const own = agreed(turn.own, isCall)
   const other = agreed(turn.other, isCall)
+  const signed = others.some((t) => t.signed)
   const call = agreed(
-    others.flatMap((t) => t.own),
+    others.filter((t) => t.signed === signed).flatMap((t) => t.own),
     isCall,
   )
-  if (own && call) points += sameCall(own, call) ? SAME_CALL : isCall(own) && isCall(call) ? -OTHER_CALL : -1
+  // Without DE before it, a callsign could also be that of the station being called.
+  const sure = turn.signed && signed ? 1 : UNSIGNED
+  if (own && call)
+    points += sameCall(own, call) ? SAME_CALL * sure : isCall(own) && isCall(call) ? -OTHER_CALL * sure : -1
   if (other && call && isCall(other) && sameCall(other, call)) points -= OTHER_CALL
   // Whoever this station calls is someone else.
-  if (own && isCall(own) && others.some((t) => t.other.some((c) => sameCall(c, own)))) points -= OTHER_CALL
+  if (own && isCall(own) && others.some((t) => t.other.some((c) => sameCall(c, own)))) points -= OTHER_CALL * sure
   return points
 }
 
@@ -256,13 +352,13 @@ function assign(turns: Turn[], fresh: number): Turn[][] {
   for (let pass = 0; pass < PASSES; pass++) {
     turns.forEach((turn, i) => {
       let best = -1
-      let score = 0
+      let score = turn.measured < ENOUGH ? UNCLEAR : 0
       for (let id = 0; id < count; id++) {
         const others = turns.filter((t) => t.station === id && t !== turn)
         if (!others.length) continue
         let points = fit(turn, others, fresh)
-        if (turns[i - 1]?.station === id) points -= TURN
-        if (pass && turns[i + 1]?.station === id) points -= TURN
+        if (turns[i - 1]?.station === id) points -= twin(turn, turns[i - 1]) ? 0 : TURN
+        if (pass && turns[i + 1]?.station === id) points -= twin(turn, turns[i + 1]) ? 0 : TURN
         if (points > score) {
           score = points
           best = id
@@ -280,7 +376,7 @@ function assign(turns: Turn[], fresh: number): Turn[][] {
 }
 
 /** Turns read letters into who said what. `fresh` is the first letter the model read in its latest run. */
-export function converse(letters: Letter[], read: Reading[], fresh: number): Conversation {
+export function converse({ letters, from }: Spaced, read: Reading[], fresh: number): Conversation {
   const readings = checkNames(letters, read)
   const begins = starts(letters, readings)
   const firstLetter = letters.findIndex((l) => l.char !== ' ')
@@ -297,8 +393,10 @@ export function converse(letters: Letter[], read: Reading[], fresh: number): Con
       words,
       voice: voiceOf(readings.slice(first, end)),
       hz: middle(known(letters.slice(first, end).map((l) => l.hz))),
-      own: groups(words, 'from', '').map((g) => g.text),
-      other: groups(words, 'to', '').map((g) => g.text),
+      level: middle(known(letters.slice(first, end).map((l) => l.level))),
+      pace: middle(known(letters.slice(first, end).map((l) => l.dit)).map(Math.log2)),
+      measured: known(letters.slice(first, end).map((l) => l.hz)).length,
+      ...callsigns(words),
       station: -1,
     }
   })
@@ -327,6 +425,11 @@ export function converse(letters: Letter[], read: Reading[], fresh: number): Con
   const places = stations.map((): string[] => [])
   const said = new Set<string>()
   const introduces = (turn: Turn, at: number) => INTRODUCES.has(turn.words[at - 1]?.text)
+  /** Whether a station's callsign was heard more than once, from itself or from others. */
+  const certain = ({ id, call }: Station) => {
+    const heard = turns.flatMap((t) => (t.station === id ? t.own : t.other))
+    return call !== null && isCall(call) && heard.filter((c) => sameCall(c, call)).length > 1
+  }
   turns.forEach((turn, i) => {
     const addressed = agreed(turn.other, isCall)
     const partner =
@@ -353,8 +456,8 @@ export function converse(letters: Letter[], read: Reading[], fresh: number): Con
     places[turn.station].push(...groups(turn.words, 'place', ' ').map((g) => once(g.text)))
     const report = agreed(groups(turn.words, 'report', '').map((g) => g.text.replaceAll('N', '9')))
     if (report && partner !== undefined) stations[partner].report = report
-    // A station that was called but never gave its own callsign.
-    if (addressed && isCall(addressed) && partner !== undefined) stations[partner].call ??= addressed
+    if (!addressed || !isCall(addressed) || partner === undefined) return
+    if (!certain(stations[partner])) stations[partner].call = addressed
   })
   for (const s of stations) {
     s.name = agreed(names[s.id])
@@ -379,7 +482,7 @@ export function converse(letters: Letter[], read: Reading[], fresh: number): Con
       if (!spoken.length) return
       const dit = middle(known(own.map((l) => l.dit)))
       messages.push({
-        id: first,
+        id: from[first],
         station: turn.station,
         from: spoken[0].utc,
         to: spoken[spoken.length - 1].utc,

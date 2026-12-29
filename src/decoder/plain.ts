@@ -39,13 +39,15 @@ QRX stand by|QSY changing frequency|QRL frequency in use|CUAGN see you again|CUL
 COND conditions|CONGRATS congratulations|NAME my name is|OP operator|NR number|STN station|STNS stations|DX long distance|HI haha
 WKD worked|WID with|YRS years|YR year|SRI sorry|TMW tomorrow|BURO bureau|XYL wife|YL lady operator|LIC licensed|SOLID solid
 73 best regards|72 best regards|88 love and kisses|EE bye|CL closing down|SN understood|HH correction:|TEST contest|OK OK
-W watts|MTRS metres|FT feet|WRK work|WRKG working|GG going|NW now|THRU through|BCNU see you|CUZ because|INFO information`
+W watts|MTRS metres|FT feet|WRK work|WRKG working|GG going|NW now|THRU through|BCNU see you|CUZ because|INFO information|HNY happy new year|BTU back to you`
     .split(/[|\n]/)
     .map((line) => {
       const space = line.indexOf(' ')
       return [line.slice(0, space), line.slice(space + 1)]
     }),
 )
+
+export const ABBREVIATIONS = new Set([...Object.keys(WORDS), ...PHRASES.flatMap(([p]) => p.split(' '))])
 
 /** Common English words, which would shout in capitals, and names, which keep their first capital. */
 const title = (text: string) => text.replace(/[A-Z]+/g, (w) => w[0] + w.slice(1).toLowerCase())

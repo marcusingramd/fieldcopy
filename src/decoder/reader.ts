@@ -16,7 +16,7 @@ export interface Letter {
   /** Seconds of silence before it. */
   gap: number
   hz: number | null
-  /** Decibels. */
+  /** Decibels above the noise. */
   level: number | null
   /** Length of a dit in seconds. */
   dit: number | null

@@ -1,0 +1,140 @@
+import type { Letter, Reading } from './reader'
+import { ABBREVIATIONS } from './plain'
+import { VOCABULARY } from './vocabulary'
+
+/** Longest word to look for. */
+const LONGEST = 14
+/** Seconds of silence that always end a word. */
+const REST = 1.5
+/** How likely another station must be to start here, for its first word to be kept apart. */
+const SURE = 0.5
+const PAUSE = 0.4
+/** What it costs to add a space where none was heard, and to leave out one that was. */
+const ADD = 2
+const DROP = 4
+/** Extra for adding a space next to a word that is not known, or every long word would be cut at the words inside it. */
+const STRANGE = 5
+
+const CALL = /^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9]{1,2}[A-Z]{1,3}$/
+const REPORT = /^[1-5][1-9N][9N]$/
+const NUMBER = /^[0-9]+[A-Z]?$/
+/** Often sent as a word of their own. */
+const ALONE = new Set('AEKRU')
+
+/** Comes before a name, so what follows need not be a known word. */
+const DEAR = 'DR'
+
+export interface Spaced {
+  letters: Letter[]
+  /** Where each letter was before, or -1 for a space that was added. */
+  from: number[]
+}
+
+/** How unlikely a word is, with those heard on their own elsewhere in the conversation more likely. */
+function costOf(
+  text: string,
+  heard: Map<string, number>,
+  alone: boolean,
+  split: boolean,
+): { cost: number; strange: boolean } {
+  const know = (cost: number) => ({ cost, strange: false })
+  if (alone && ALONE.has(text)) return know(1.5)
+  if (ABBREVIATIONS.has(text) || VOCABULARY.has(text)) return know(text.length === 1 ? 3.5 : text.length === 2 ? 2 : 1)
+  if (REPORT.test(text)) return know(1.5)
+  if (CALL.test(text.replace(/\/[A-Z0-9]{1,3}$/, '').replace(/^[A-Z0-9]{1,3}\//, ''))) return know(2)
+  if (NUMBER.test(text)) return know(2.5)
+  const times = heard.get(text) ?? 0
+  if (text.length > 3 && times > 1) return know(7)
+  // In one piece elsewhere, so the spaces inside it are likely wrong here.
+  if (split && text.length > 4 && times) return know(5)
+  return { cost: 3 + 1.6 * text.length, strange: true }
+}
+
+/**
+ * Many operators run words together or leave gaps inside them. This moves the spaces to where they make words.
+ */
+export function respace(letters: Letter[], readings: Reading[]): Spaced {
+  const heard = new Map<string, number>()
+  let word = ''
+  for (const { char } of [...letters, { char: ' ' }]) {
+    if (char !== ' ') word += char
+    else {
+      if (word) heard.set(word, (heard.get(word) ?? 0) + 1)
+      word = ''
+    }
+  }
+  const out: Spaced = { letters: [], from: [] }
+  const keep = (i: number) => {
+    out.letters.push(letters[i])
+    out.from.push(i)
+  }
+
+  /** Puts the spaces into one stretch, given where its letters are. */
+  const settle = (at: number[]) => {
+    const text = at.map((i) => letters[i].char).join('')
+    const spaced = at.map((i, k) => k > 0 && letters[i - 1].char === ' ')
+    // Standard gaps are 3 dits between letters and 7 between words.
+    const longer = at.map((i) => {
+      const { gap, dit } = letters[i]
+      return dit ? Math.max(-1, Math.min(1.5, (gap / dit - 4) / 2)) : 0
+    })
+    const best = [0]
+    const back = [0]
+    for (let end = 1; end <= at.length; end++) {
+      best[end] = Infinity
+      let dropped = 0
+      for (let start = end - 1; start >= Math.max(0, end - LONGEST); start--) {
+        const piece = text.slice(start, end)
+        const { cost, strange } = costOf(
+          piece,
+          heard,
+          (!start || spaced[start]) && (end === at.length || spaced[end]),
+          dropped > 0,
+        )
+        const added = (k: number) => k > 0 && k < at.length && !spaced[k]
+        const dear = text.slice(back[start], start) === DEAR && piece.length > 3
+        const odd = strange && ((added(start) && !dear) || added(end)) ? STRANGE : 0
+        const total =
+          best[start] + (dear && strange ? cost / 2 : cost) + odd + dropped + (added(start) ? ADD - longer[start] : 0)
+        if (total < best[end]) {
+          best[end] = total
+          back[end] = start
+        }
+        if (spaced[start]) dropped += DROP + longer[start]
+      }
+    }
+    const begins = new Set<number>()
+    for (let end = at.length; end > 0; end = back[end]) begins.add(back[end])
+    at.forEach((i, k) => {
+      if (k > 0 && begins.has(k)) {
+        if (spaced[k]) keep(i - 1)
+        else {
+          out.letters.push({
+            char: ' ',
+            utc: letters[i - 1].utc,
+            gap: letters[i].gap,
+            hz: null,
+            level: null,
+            dit: null,
+          })
+          out.from.push(-1)
+        }
+      }
+      keep(i)
+    })
+  }
+
+  let stretch: number[] = []
+  letters.forEach((l, i) => {
+    if (l.char === ' ') return
+    if (stretch.length && (l.gap > REST || (l.gap > PAUSE && (readings[i]?.start ?? 0) > SURE))) {
+      settle(stretch)
+      if (letters[i - 1].char === ' ') keep(i - 1)
+      stretch = []
+    }
+    stretch.push(i)
+  })
+  settle(stretch)
+  if (letters.at(-1)?.char === ' ') keep(letters.length - 1)
+  return out
+}
