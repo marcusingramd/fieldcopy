@@ -8,7 +8,8 @@ import { StartScreen } from '../components/StartScreen'
 import { ValueSlider } from '../components/ValueSlider'
 import { play, stop } from '../lib/audio'
 import { keepStorage } from '../lib/device'
-import { knownChars, masteredCount, recordAnswer } from '../lib/levels'
+import { knownChars, recordAnswer } from '../lib/levels'
+import { betterSpeed, speedText } from '../lib/points'
 import { getData, updateProgress, updateSettings, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
 import {
@@ -16,6 +17,7 @@ import {
   MIN_SPEED,
   SPEED_ROUND,
   buildSpeedRound,
+  charactersIn,
   compare,
   nextSpeed,
   speedReached,
@@ -87,7 +89,8 @@ export function Speed({ onExit }: { onExit: () => void }) {
   const s = useStyles()
   const { settings, progress } = useData()
   const { silent } = settings
-  const best = progress.best.speed
+  const best = progress.speed
+  const [characters, setCharacters] = useState(0)
   const [words, setWords] = useState<string[] | null>(null)
   const [pool, setPool] = useState<string[]>([])
   const [speeds, setSpeeds] = useState<number[]>([])
@@ -97,7 +100,7 @@ export function Speed({ onExit }: { onExit: () => void }) {
 
   /** Starting speed, if changed from the suggested one. */
   const [chosen, setChosen] = useState<number | null>(null)
-  const first = chosen ?? startSpeed(best, settings.effectiveWpm)
+  const first = chosen ?? startSpeed(best.wpm, settings.effectiveWpm)
 
   const index = speeds.length - 1
   const speed = speeds[index]
@@ -110,6 +113,7 @@ export function Speed({ onExit }: { onExit: () => void }) {
   const start = () => {
     const { progress } = getData()
     setPool(knownChars(progress))
+    setCharacters(charactersIn(progress, 'words'))
     setWords(buildSpeedRound(progress))
     setSpeeds([first])
     setAnswers([])
@@ -166,8 +170,8 @@ export function Speed({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     if (!finished) return
     keepStorage()
-    updateProgress((p) => ({ ...p, best: { ...p.best, speed: Math.max(p.best.speed, reached) } }))
-  }, [finished, reached])
+    updateProgress((p) => ({ ...p, speed: betterSpeed(p.speed, { wpm: reached, characters }) }))
+  }, [finished, reached, characters])
 
   useKeydown((e) => {
     if (e.key === 'Escape') return onExit()
@@ -213,9 +217,9 @@ export function Speed({ onExit }: { onExit: () => void }) {
               : 'You hear each word once. Type it, then press Enter. Words get faster when you are right and slower when you miss.'
           }
           stats={[
-            { label: 'Best WPM', value: best || '–' },
+            { label: 'Best WPM', value: best.wpm || '–' },
             { label: 'WPM elsewhere', value: settings.effectiveWpm },
-            { label: 'Characters mastered', value: masteredCount(progress) },
+            { label: 'Characters in play', value: charactersIn(progress, 'words') },
           ]}
           settings={
             !silent && (
@@ -245,8 +249,9 @@ export function Speed({ onExit }: { onExit: () => void }) {
           <Text className={s.big}>{reached}</Text>
           <Text size={500}>WPM</Text>
           <Text className={s.muted}>
-            {answers.filter(Boolean).length} of {SPEED_ROUND} words copied. Best {Math.max(best, reached)} WPM.
+            {answers.filter(Boolean).length} of {SPEED_ROUND} words, {characters} characters
           </Text>
+          <Text className={s.muted}>Best {speedText(best)}</Text>
           <div className={s.slot}>
             <Button
               size="large"

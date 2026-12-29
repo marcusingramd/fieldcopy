@@ -1,3 +1,4 @@
+import type { BestSpeed } from './points'
 import { useSyncExternalStore } from 'react'
 import type { AudioSettings } from './audio'
 import type { Mode } from './levels'
@@ -58,6 +59,9 @@ export interface Stats {
 /** Skipped means every letter and number in the activities, with levels opening in order. */
 export type Experience = 'new' | 'alphabet' | 'skipped'
 
+const SCORED = ['falling', 'words', 'callsigns', 'keyedCharacters', 'keyedWords'] as const
+export type Scored = (typeof SCORED)[number]
+
 export interface Progress {
   /** Null until they have been asked. */
   experience: Experience | null
@@ -67,15 +71,9 @@ export interface Progress {
   codes: Record<string, Stats>
   /** Best score per level, 0–1. */
   scores: Record<Mode | 'codes', Record<number, number>>
-  /** Best activity scores. */
-  best: {
-    falling: number
-    words: number
-    callsigns: number
-    keyedCharacters: number
-    keyedWords: number
-    speed: number
-  }
+  /** Best points in each activity. */
+  points: Record<Scored, number>
+  speed: BestSpeed
 }
 
 export interface Data {
@@ -116,7 +114,8 @@ const emptyProgress = (): Progress => ({
   chars: {},
   codes: {},
   scores: { simple: {}, koch: {}, codes: {} },
-  best: { falling: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0, speed: 0 },
+  points: { falling: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0 },
+  speed: { wpm: 0, characters: 0 },
 })
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -199,15 +198,14 @@ function parse(raw: unknown): Data {
       }
     }
   }
-  if (isObject(p.best)) {
-    progress.best = {
-      falling: Math.round(clamp(p.best.falling, 0, 1e6, 0)),
-      words: Math.round(clamp(p.best.words, 0, 10, 0)),
-      callsigns: Math.round(clamp(p.best.callsigns, 0, 10, 0)),
-      keyedCharacters: Math.round(clamp(p.best.keyedCharacters, 0, 100, 0)),
-      keyedWords: Math.round(clamp(p.best.keyedWords, 0, 100, 0)),
-      speed: Math.round(clamp(p.best.speed, 0, 40, 0)),
-    }
+  if (isObject(p.points)) {
+    for (const id of SCORED) progress.points[id] = Math.round(clamp(p.points[id], 0, 1e6, 0))
+  }
+  // Older data has the speed among scores that were not in points, which are dropped.
+  const speed = isObject(p.speed) ? p.speed : { wpm: isObject(p.best) ? p.best.speed : 0 }
+  progress.speed = {
+    wpm: Math.round(clamp(speed.wpm, 0, 40, 0)),
+    characters: Math.round(clamp(speed.characters, 0, 99, 0)),
   }
   return {
     version: 1,
@@ -274,3 +272,7 @@ export const updateProgress = (fn: (p: Progress) => Progress) => set({ ...data, 
 export const resetProgress = () => set({ ...data, progress: emptyProgress() })
 
 export const importData = (json: string) => set(parse(JSON.parse(json)))
+
+/** Saves the points of a round if they are the best so far. */
+export const recordPoints = (id: Scored, points: number) =>
+  updateProgress((p) => ({ ...p, points: { ...p.points, [id]: Math.max(p.points[id], Math.round(points)) } }))

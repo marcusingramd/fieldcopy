@@ -1,24 +1,29 @@
 import { Activities, FALLING, KEYING, SPEED, WORDS } from '../components/Activities'
+import { speedText } from '../lib/points'
 import { useData } from '../lib/store'
-import { ROUND } from '../lib/words'
+
+/** Each score by name, as in "Words 212, callsigns 589". */
+const list = (scores: unknown[]) => {
+  const text = scores.join(', ').toLowerCase()
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
 
 export function PracticePage() {
-  const { best } = useData().progress
-  const copy = [
-    best.words && `Best ${best.words}/${ROUND}`,
-    best.callsigns && `Callsigns ${best.callsigns}/${ROUND}`,
-  ].filter(Boolean)
+  const { points, speed } = useData().progress
+  const copy = [points.words && `Words ${points.words}`, points.callsigns && `Callsigns ${points.callsigns}`].filter(
+    Boolean,
+  )
   const keyed = [
-    best.keyedCharacters && `Characters ${best.keyedCharacters}%`,
-    best.keyedWords && `Words ${best.keyedWords}%`,
+    points.keyedCharacters && `Characters ${points.keyedCharacters}`,
+    points.keyedWords && `Words ${points.keyedWords}`,
   ].filter(Boolean)
   return (
     <Activities
       items={[
-        { ...FALLING, detail: best.falling ? `Best ${best.falling}` : undefined },
-        { ...WORDS, detail: copy.join(', ') },
-        { ...SPEED, detail: best.speed ? `Best ${best.speed} WPM` : undefined },
-        { ...KEYING, detail: keyed.join(', ') },
+        { ...FALLING, detail: points.falling ? `Best ${points.falling}` : undefined },
+        { ...WORDS, detail: list(copy) },
+        { ...SPEED, detail: speed.wpm ? `Best ${speedText(speed)}` : undefined },
+        { ...KEYING, detail: list(keyed) },
       ]}
     />
   )

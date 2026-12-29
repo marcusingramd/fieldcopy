@@ -8,14 +8,22 @@ import { StartScreen } from '../components/StartScreen'
 import { SilentToggle } from '../components/SilentToggle'
 import { play, stop } from '../lib/audio'
 import { keepStorage } from '../lib/device'
-import { knownChars, masteredCount, recordAnswer } from '../lib/levels'
-import { getData, updateProgress, updateSettings, useData } from '../lib/store'
+import { knownChars, recordAnswer } from '../lib/levels'
+import { copiedCount, worth } from '../lib/points'
+import { getData, recordPoints, updateProgress, updateSettings, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
-import { ROUND, buildRound, canCopyCallsigns, compare, type CopyMode } from '../lib/words'
+import { ROUND, buildRound, canCopyCallsigns, charactersIn, compare, type CopyMode } from '../lib/words'
 
 interface Prompt {
   word: string
   scored: boolean
+}
+
+interface Result {
+  word: string
+  correct: boolean
+  points: number
+  read: boolean
 }
 
 const REQUEUE_AFTER = 3
@@ -95,7 +103,12 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
   const [index, setIndex] = useState(0)
   const [typed, setTyped] = useState('')
   const [submitted, setSubmitted] = useState(false)
-  const [results, setResults] = useState<{ word: string; correct: boolean }[]>([])
+  const [results, setResults] = useState<Result[]>([])
+  /** What the round is made from and how fast it plays. */
+  const [round, setRound] = useState({ characters: 0, wpm: 0 })
+  const [replayed, setReplayed] = useState(false)
+  /** Whether the current word was shown, as it is in silent mode. */
+  const [read, setRead] = useState(false)
   const [shortened, setShortened] = useState(false)
   const [pool, setPool] = useState<string[]>([])
 
@@ -103,10 +116,14 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
   const correct = submitted && typed === prompt?.word
   const wrong = submitted && !correct
   const right = results.filter((r) => r.correct).length
+  const points = Math.round(results.reduce((sum, r) => sum + r.points, 0))
 
   const start = () => {
     const { progress } = getData()
     setPool(knownChars(progress))
+    setRound({ characters: charactersIn(progress, mode), wpm: settings.effectiveWpm })
+    setReplayed(false)
+    setRead(false)
     setPrompts(buildRound(progress, mode).map((word) => ({ word, scored: true })))
     setIndex(0)
     setTyped('')
@@ -122,8 +139,15 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
   const advance = useCallback(() => {
     setTyped('')
     setSubmitted(false)
+    setReplayed(false)
+    setRead(false)
     setIndex((i) => i + 1)
   }, [])
+
+  const hearAgain = () => {
+    if (!submitted) setReplayed(true)
+    replay()
+  }
 
   const add = (char: string) => {
     if (!submitted) setTyped((t) => (t.length < MAX_LENGTH ? t + char : t))
@@ -147,8 +171,16 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
         setPrompts(prompts.toSpliced(at, 0, { word: prompt.word, scored: false }))
       }
     }
-    if (prompt.scored) setResults([...results, { word: prompt.word, correct: ok }])
+    if (prompt.scored) {
+      const shown = read || silent
+      const earned = shown ? 0 : copiedCount(prompt.word, typed) * worth(round.characters, round.wpm)
+      setResults([...results, { word: prompt.word, correct: ok, points: replayed ? earned / 2 : earned, read: shown }])
+    }
   }
+
+  useEffect(() => {
+    if (silent && prompt) setRead(true)
+  }, [silent, prompt])
 
   useEffect(() => {
     replay()
@@ -168,8 +200,8 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     if (!finished) return
     keepStorage()
-    updateProgress((p) => ({ ...p, best: { ...p.best, [mode]: Math.max(p.best[mode], right) } }))
-  }, [finished, mode, right])
+    recordPoints(mode, points)
+  }, [finished, mode, points])
 
   useKeydown((e) => {
     if (e.key === 'Escape') return onExit()
@@ -179,7 +211,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
       if (wrong) advance()
       else submit()
     } else if (e.key === ' ') {
-      if (!correct) replay()
+      if (!correct) hearAgain()
     } else if (e.key === 'Backspace') remove()
     else if (pool.includes(char)) add(char)
     else return
@@ -205,7 +237,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
 
   if (!prompts) {
     const callsigns = canCopyCallsigns(progress)
-    const { best } = progress
+    const best = progress.points
     return (
       <div className={s.root}>
         {bar}
@@ -230,9 +262,9 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
             </>
           }
           stats={[
-            { label: 'Best words', value: best.words ? `${best.words}/${ROUND}` : '–' },
-            { label: 'Best callsigns', value: best.callsigns ? `${best.callsigns}/${ROUND}` : '–' },
-            { label: 'Characters mastered', value: masteredCount(progress) },
+            { label: 'Best words', value: best.words || '–' },
+            { label: 'Best callsigns', value: best.callsigns || '–' },
+            { label: 'Characters in play', value: charactersIn(progress, mode) },
           ]}
           settings={!silent && <SpeedSettings />}
           onStart={start}
@@ -247,12 +279,23 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
       <div className={s.root}>
         {bar}
         <div className={s.stage}>
-          <Text className={s.big}>
-            {right}/{ROUND}
-          </Text>
-          <Text size={500}>
-            Best {Math.max(progress.best[mode], right)}/{ROUND}
-          </Text>
+          {results.every((r) => r.read) ? (
+            <>
+              <Text className={s.big}>
+                {right}/{ROUND}
+              </Text>
+              <Text className={s.muted}>No points in silent mode</Text>
+            </>
+          ) : (
+            <>
+              <Text className={s.big}>{points}</Text>
+              <Text size={500}>Points</Text>
+              <Text className={s.muted}>
+                {right} of {ROUND} {mode}, {round.characters} characters, {round.wpm} WPM
+              </Text>
+              <Text className={s.muted}>Best {Math.max(progress.points[mode], points)}</Text>
+            </>
+          )}
           {missed.length > 0 && <Text className={mergeClasses(s.body, s.muted)}>Missed: {missed.join(', ')}</Text>}
           {shortened ? (
             <Text className={s.muted}>Overall speed is now {settings.effectiveWpm} WPM.</Text>
@@ -305,7 +348,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
               shape="circular"
               icon={<Speaker248Regular />}
               aria-label="Replay"
-              onClick={replay}
+              onClick={hearAgain}
             />
           )}
         </div>
@@ -325,7 +368,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
           {wrong && (
             <>
               {!silent && (
-                <Button size="large" onClick={replay}>
+                <Button size="large" onClick={hearAgain}>
                   Replay
                 </Button>
               )}

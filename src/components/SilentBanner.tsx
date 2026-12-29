@@ -41,7 +41,7 @@ export function SilentBanner() {
       {shown && (
         <MessageBar layout="singleline">
           <MessageBarBody style={{ whiteSpace: 'normal', paddingBlock: 6, paddingRight: 12 }}>
-            Silent mode is on. Answers won't count towards mastery.
+            Silent mode is on. Answers won't count towards mastery or best scores.
           </MessageBarBody>
         </MessageBar>
       )}

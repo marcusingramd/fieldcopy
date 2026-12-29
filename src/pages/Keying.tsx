@@ -14,11 +14,12 @@ import { findProsign } from '../lib/codes'
 import { keepStorage } from '../lib/device'
 import { knownChars, pickReview } from '../lib/levels'
 import { MORSE, decodeChar } from '../lib/morse'
-import { getData, updateProgress, updateSettings, useData } from '../lib/store'
+import { worth } from '../lib/points'
+import { getData, recordPoints, updateSettings, useData } from '../lib/store'
 import { addTiming, ditLength, emptyTiming, type Kind, type Mark } from '../lib/timing'
 import { useKey } from '../lib/useKey'
 import { useKeydown } from '../lib/useKeydown'
-import { buildRound } from '../lib/words'
+import { buildRound, charactersIn } from '../lib/words'
 
 type Mode = 'characters' | 'words' | 'free'
 
@@ -105,12 +106,15 @@ export function Keying({ onExit }: { onExit: () => void }) {
   const [results, setResults] = useState<{ char: string; correct: boolean }[]>([])
   /** The last wrong signal, until the letter is keyed correctly. */
   const [mistake, setMistake] = useState<string | null>(null)
+  /** How many characters the round is made from. */
+  const [characters, setCharacters] = useState(0)
   const [items, setItems] = useState<KeyedItem[]>([])
   const [timing, setTiming] = useState(emptyTiming)
 
   const prompt = prompts[index] ?? ''
   const complete = phase === 'playing' && mode !== 'free' && letter >= prompt.length
-  const score = results.length ? Math.round((results.filter((r) => r.correct).length / results.length) * 100) : 0
+  const right = results.filter((r) => r.correct).length
+  const points = Math.round(right * worth(characters, keying.wpm))
 
   const addItem = (item: KeyedItem) => setItems((all) => [...all, item].slice(-FREE_LENGTH))
 
@@ -159,18 +163,18 @@ export function Keying({ onExit }: { onExit: () => void }) {
         setLetter(0)
         return
       }
-      const field = mode === 'words' ? 'keyedWords' : 'keyedCharacters'
       keepStorage()
-      updateProgress((p) => ({ ...p, best: { ...p.best, [field]: Math.max(p.best[field], score) } }))
+      recordPoints(mode === 'words' ? 'keyedWords' : 'keyedCharacters', points)
       setPhase('over')
     }, NEXT_DELAY)
     return () => clearTimeout(timer)
-  }, [complete, index, prompts, mode, score])
+  }, [complete, index, prompts, mode, points])
 
   const start = () => {
     wake()
     const { progress } = getData()
     const pool = knownChars(progress)
+    setCharacters(mode === 'words' ? charactersIn(progress, 'words') : pool.length)
     setPrompts(
       mode === 'words'
         ? buildRound(progress, 'words')
@@ -237,7 +241,7 @@ export function Keying({ onExit }: { onExit: () => void }) {
   }
 
   if (phase === 'ready') {
-    const { best } = progress
+    const best = progress.points
     return (
       <div className={s.root}>
         {bar}
@@ -252,9 +256,12 @@ export function Keying({ onExit }: { onExit: () => void }) {
           }
           text={TEXT[mode]}
           stats={[
-            { label: 'Best characters', value: best.keyedCharacters ? `${best.keyedCharacters}%` : '–' },
-            { label: 'Best words', value: best.keyedWords ? `${best.keyedWords}%` : '–' },
-            { label: 'Characters in use', value: knownChars(progress).length },
+            { label: 'Best characters', value: best.keyedCharacters || '–' },
+            { label: 'Best words', value: best.keyedWords || '–' },
+            {
+              label: 'Characters in play',
+              value: mode === 'words' ? charactersIn(progress, 'words') : knownChars(progress).length,
+            },
           ]}
           settings={<KeyingSpeed />}
           extra={
@@ -274,8 +281,14 @@ export function Keying({ onExit }: { onExit: () => void }) {
       <div className={s.root}>
         {bar}
         <div className={s.stage}>
-          <Text className={s.big}>{score}%</Text>
-          <Text size={500}>Best {mode === 'words' ? progress.best.keyedWords : progress.best.keyedCharacters}%</Text>
+          <Text className={s.big}>{points}</Text>
+          <Text size={500}>Points</Text>
+          <Text className={s.muted}>
+            {Math.round((right / results.length) * 100)}% correct, {characters} characters, {keying.wpm} WPM
+          </Text>
+          <Text className={s.muted}>
+            Best {mode === 'words' ? progress.points.keyedWords : progress.points.keyedCharacters}
+          </Text>
           {missed.length > 0 && <Text className={mergeClasses(s.body, s.muted)}>Missed: {missed.join(' ')}</Text>}
           <TimingPanel summary timing={timing} keying={keying} kinds={MEASURED[mode]} />
           <div className={s.slot}>

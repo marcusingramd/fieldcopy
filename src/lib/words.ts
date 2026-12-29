@@ -51,6 +51,14 @@ const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length
 const known = (progress: Progress) => new Set(knownChars(progress))
 const usable = (word: string, chars: Set<string>) => [...word].every((c) => chars.has(c))
 
+/** How many characters the words or callsigns of a round are made from. */
+export function charactersIn(progress: Progress, mode: CopyMode): number {
+  const chars = known(progress)
+  const letters = LETTERS.filter((c) => chars.has(c)).length
+  if (mode === 'callsigns') return letters + DIGITS.filter((c) => chars.has(c)).length
+  return letters > 1 ? letters : chars.size
+}
+
 export function canCopyCallsigns(progress: Progress): boolean {
   const chars = known(progress)
   return DIGITS.some((d) => chars.has(d)) && PREFIXES.some((p) => usable(p, chars))

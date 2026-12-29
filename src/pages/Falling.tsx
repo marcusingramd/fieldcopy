@@ -9,7 +9,8 @@ import { SilentToggle } from '../components/SilentToggle'
 import { duration, play, stop } from '../lib/audio'
 import { keepStorage } from '../lib/device'
 import { knownChars, masteredCount, pickReview, recordAnswer } from '../lib/levels'
-import { getData, updateProgress, useData } from '../lib/store'
+import { worth } from '../lib/points'
+import { getData, recordPoints, updateProgress, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
 
 interface Signal {
@@ -23,11 +24,14 @@ interface Signal {
   state: 'falling' | 'cleared' | 'landed'
   /** Seconds since cleared or landed. */
   age: number
+  /** Whether it was shown, as it is in silent mode. */
+  read: boolean
 }
 
 interface Game {
   signals: Signal[]
-  score: number
+  cleared: number
+  points: number
   lives: number
   /** Seconds until the next signal. */
   next: number
@@ -42,7 +46,7 @@ const GAP = { start: 3.6, min: 1.5 }
 const PACE = 0.975
 const LINGER = { cleared: 0.35, landed: 1.4 }
 
-const newGame = (): Game => ({ signals: [], score: 0, lives: LIVES, next: 0.4, hurt: 0, missed: [] })
+const newGame = (): Game => ({ signals: [], cleared: 0, points: 0, lives: LIVES, next: 0.4, hurt: 0, missed: [] })
 
 const useStyles = makeStyles({
   root: {
@@ -124,7 +128,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
 
   const spawn = () => {
     const g = game.current
-    const pace = PACE ** g.score
+    const pace = PACE ** g.cleared
     const sound = silent ? 0 : duration(pickNext.current, settings)
     const lastX = g.signals.at(-1)?.x ?? 0.5
     const signal: Signal = {
@@ -136,6 +140,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
       fall: Math.max(FALL.min, FALL.start * pace) + sound,
       state: 'falling',
       age: 0,
+      read: silent,
     }
     g.signals.push(signal)
     // Leave time to hear one signal before the next begins.
@@ -153,7 +158,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
     stop()
     setPlayingId(null)
     keepStorage()
-    updateProgress((p) => ({ ...p, best: { ...p.best, falling: Math.max(p.best.falling, g.score) } }))
+    recordPoints('falling', g.points)
     setPhase('over')
   }
 
@@ -165,6 +170,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
         signal.age += dt
         continue
       }
+      if (silent) signal.read = true
       signal.y += dt / signal.fall
       if (signal.y < 1) continue
       signal.y = 1
@@ -233,7 +239,8 @@ export function Falling({ onExit }: { onExit: () => void }) {
     const hit = lowest(char)
     if (hit) {
       hit.state = 'cleared'
-      game.current.score++
+      game.current.cleared++
+      if (!hit.read && !silent) game.current.points += worth(pool.length, settings.effectiveWpm)
       if (hit.id === playingId) {
         stop()
         setPlayingId(null)
@@ -266,7 +273,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
         <div className={s.stats}>
           {active && (
             <>
-              <Text>Score {g.score}</Text>
+              <Text>{silent ? `Caught ${g.cleared}` : `Score ${Math.round(g.points)}`}</Text>
               <Text className={mergeClasses(g.hurt > 0 && s.hurt)}>Lives {g.lives}</Text>
             </>
           )}
@@ -287,7 +294,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
             </>
           }
           stats={[
-            { label: 'Best score', value: progress.best.falling || '–' },
+            { label: 'Best score', value: progress.points.falling || '–' },
             { label: 'Characters in play', value: pool.length },
             { label: 'Characters mastered', value: masteredCount(progress) },
           ]}
@@ -309,8 +316,22 @@ export function Falling({ onExit }: { onExit: () => void }) {
 
       {phase === 'over' && (
         <div className={s.panel}>
-          <Text className={s.big}>{g.score}</Text>
-          <Text size={500}>Best {progress.best.falling}</Text>
+          {g.points === 0 && silent ? (
+            <>
+              <Text className={s.big}>{g.cleared}</Text>
+              <Text size={500}>Caught</Text>
+              <Text className={s.muted}>No points in silent mode</Text>
+            </>
+          ) : (
+            <>
+              <Text className={s.big}>{Math.round(g.points)}</Text>
+              <Text size={500}>Points</Text>
+              <Text className={s.muted}>
+                {g.cleared} caught, {pool.length} characters, {settings.effectiveWpm} WPM
+              </Text>
+              <Text className={s.muted}>Best {progress.points.falling}</Text>
+            </>
+          )}
           {g.missed.length > 0 && <Text className={s.muted}>Missed: {g.missed.join(' ')}</Text>}
           <div className={s.buttons}>
             <Button size="large" onClick={() => setPhase('ready')}>
