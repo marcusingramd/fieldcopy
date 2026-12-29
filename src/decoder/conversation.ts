@@ -1,5 +1,6 @@
 import { MORSE } from '../lib/morse'
 import type { Label, Letter, Reading } from './reader'
+import { ABBREVIATIONS } from './plain'
 import type { Spaced } from './spacing'
 
 export interface Word {
@@ -99,7 +100,7 @@ const PLAIN = list('NAME OP QTH RST UR HR IS HW BT AR SK KN BK DE ES FB TU TNX R
 /** Words that come right before someone's own name. */
 const CUES = list('NAME OP NM HANDLE')
 /** Words that are followed by a thing, not by someone's name. */
-const LINKS = list('A AN THE ON IN AT OF INTO WITH BY MY UR YOUR OUR HIS HER THIS THAT NO ANY SOME I WE')
+const LINKS = list('A AN THE ON IN AT OF INTO WITH BY MY UR YOUR OUR HIS HER THIS THAT NO ANY SOME I WE N S E W')
 /** Ordinary words that are sometimes sent where a name could be. Leaves out those that are also names. */
 const ORDINARY = list(`
 A AN THE AND BUT OR IF SO AS AT BY IN ON OF OFF OUT UP DOWN TO FOR FROM WITH I ME MY WE US OUR YOU YOUR U HE SHE HIS HER IT ITS
@@ -111,15 +112,20 @@ GOOD GUD GREAT NICE FINE BEST BETTER BAD OLD NEW BIG SMALL LONG SHORT HIGH LOW F
 ANY ALL BOTH EACH EVERY OTHER SAME ONLY JUST STILL ALSO AGAIN AGN NOW NW THEN TODAY TONIGHT TOMORROW YESTERDAY MORNING EVENING
 NIGHT DAY WEEK MONTH YEAR YEARS YR YRS TIME HOUR HOURS LICENSED RETIRED HOME HOUSE GARDEN TREE TREES HILL MOUNTAIN LAKE RIVER PARK
 FIELD TOWN CITY ROAD CAR DOG CAT WIFE FAMILY FRIEND FRIENDS COFFEE TEA BEER DINNER LUNCH CLUB CONTEST TEST NET BOOK MUSIC GAME PLAY
-TRY LISTEN SEND SENDING SENT QRT QRZ QRX QRP QRO QRM QRN QSB QSY QSL QSO PSE PLS THANKS WELCOME HAPPY GLAD SURE MAYBE SORRY WOW YES
+DRIVE PAST CALLED PLACE TRY LISTEN SEND SENDING SENT QRT QRZ QRX QRP QRO QRM QRN QSB QSY QSL QSO PSE PLS THANKS WELCOME HAPPY GLAD SURE MAYBE SORRY WOW YES
+ZDRAVEJ ZDRAVI ZDRAWI RADVAM RADWAM BLAGODARA HUBAVO HUBAWO JELAA GODINA HOLA CIAO GRACIAS GRAZIE MERCI DANKE DANK HERZLICHEN
 NO NOT ONE TWO THREE FOUR FIVE SIX TEN FIRST LAST NEXT BACK AWAY NEAR FAR BUG HAND STRAIGHT HPE HOPE CUAGN CUL WID ABT INTO OVER
 `)
 
+const SPOTS = list('PLACE TOWN VILLAGE CITY SUBURB')
+/** How far a place is from one that is better known, as in 15 KM N OF LAUNCESTON. */
+const FROM = /^(?:[0-9]+ )?(?:(?:KM|KMS|MI|MILES|N|S|E|W|NE|NW|SE|SW|NORTH|SOUTH|EAST|WEST) )+OF /
+
 /**
- * The model sometimes takes an ordinary word for a name. Those go back to being ordinary, unless they follow a word
- * such as NAME or were given as a name elsewhere in the conversation.
+ * The model sometimes takes an ordinary word for a name or a place. Those go back to being ordinary, unless they follow
+ * a word such as NAME or were given as a name elsewhere in the conversation.
  */
-function checkNames(letters: Letter[], readings: Reading[]): Reading[] {
+function checkLabels(letters: Letter[], readings: Reading[]): Reading[] {
   const words: (Word & { from: number; to: number })[] = []
   letters.forEach((l, i) => {
     if (l.char === ' ' || (i && letters[i - 1].char !== ' ')) return
@@ -146,12 +152,28 @@ function checkNames(letters: Letter[], readings: Reading[]): Reading[] {
     given.has(text) || (text.length > 3 && !ORDINARY.has(text) && [...given].some((n) => distance(n, text) < 2))
 
   const checked = readings.slice()
+  const set = (w: (typeof words)[number], label: Label) => {
+    w.label = label
+    for (let k = w.from; k < w.to; k++) checked[k] = { ...checked[k], label }
+  }
   words.forEach((w, i) => {
     if (w.label !== 'name' || cued(i) || isGiven(w.text)) return
-    if (!ORDINARY.has(w.text) && !LINKS.has(before[i]?.text ?? '')) return
-    w.label = 'other'
-    for (let k = w.from; k < w.to; k++) checked[k] = { ...checked[k], label: 'other' }
+    if (!ORDINARY.has(w.text) && !ABBREVIATIONS.has(w.text) && !LINKS.has(before[i]?.text ?? '')) return
+    set(w, 'other')
   })
+  for (let i = 0; i < words.length; i++) {
+    let end = i
+    while (words[end]?.label === 'place') end++
+    if (end > i && words.slice(i, end).every((w) => ORDINARY.has(w.text)))
+      for (const w of words.slice(i, end)) set(w, 'other')
+    // A name that follows is a place, and is often sent twice.
+    if (words[i].text === 'CALLED' && SPOTS.has(words[i - 1]?.text) && words[i + 1]?.label === 'other') {
+      const next = (from: number, count: number) => words.slice(from, from + count).map((w) => w.text)
+      const twice = [3, 2, 1].find((n) => next(i + 1, n).join() === next(i + 1 + n, n).join())
+      for (const w of words.slice(i + 1, i + 1 + (twice ? twice * 2 : 1))) set(w, 'place')
+    }
+    i = Math.max(i, end - 1)
+  }
   return checked
 }
 
@@ -163,7 +185,7 @@ function toWords(letters: Letter[], readings: Reading[]): Word[] {
   const finish = () => {
     if (!text) return
     const [label] = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a))
-    words.push({ text, label: (label === 'name' || label === 'place') && PLAIN.has(text) ? 'other' : label })
+    words.push({ text, label: label !== 'report' && PLAIN.has(text) ? 'other' : label })
     text = ''
     votes = new Map()
   }
@@ -200,6 +222,18 @@ function once(text: string): string {
 
 /** Words that come before someone's own name. */
 const INTRODUCES = new Set(['NAME', 'OP', 'NM', 'HANDLE', 'IS', 'HR', 'AM'])
+
+/** The signal reports in some words. One can be sent with a gap in it, and is often sent twice. */
+function reports(words: Word[]): string[] {
+  const out: string[] = []
+  let part = ''
+  for (const { text, label } of words) {
+    const digits = text.replaceAll('N', '9')
+    part = label !== 'report' ? '' : digits.length < 3 && part.length < 3 ? part + digits : digits
+    if (/^[1-5][1-9]9$/.test(part)) out.push(part)
+  }
+  return out
+}
 
 interface Turn {
   first: number
@@ -379,7 +413,7 @@ function assign(turns: Turn[], fresh: number): Turn[][] {
 
 /** Turns read letters into who said what. `fresh` is the first letter the model read in its latest run. */
 export function converse({ letters, from }: Spaced, read: Reading[], fresh: number): Conversation {
-  const readings = checkNames(letters, read)
+  const readings = checkLabels(letters, read)
   const begins = starts(letters, readings)
   const firstLetter = letters.findIndex((l) => l.char !== ' ')
   if (firstLetter < 0) return { stations: [], messages: [] }
@@ -426,6 +460,8 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
   const names = stations.map((): string[] => [])
   const places = stations.map((): string[] => [])
   const said = new Set<string>()
+  /** Names that a station gave as its own. */
+  const own = stations.map(() => new Set<string>())
   const introduces = (turn: Turn, at: number) => INTRODUCES.has(turn.words[at - 1]?.text)
   /** Whether a station's callsign was heard more than once, from itself or from others. */
   const certain = ({ id, call }: Station) => {
@@ -436,6 +472,8 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
     const addressed = agreed(turn.other, isCall)
     const partner =
       stations.find((s) => addressed && s.call && s.id !== turn.station && sameCall(addressed, s.call))?.id ??
+      turns.find((t) => addressed && t.station !== turn.station && t.own.some((c) => sameCall(addressed, c)))
+        ?.station ??
       turns.slice(0, i).findLast((t) => t.station !== turn.station)?.station ??
       turns.slice(i + 1).find((t) => t.station !== turn.station)?.station
     let introduced = false
@@ -452,20 +490,41 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
           )
       if (!introduced && !said.has(text) && repeated()) introduced = true
       said.add(text)
-      if (introduced) names[turn.station].push(text)
-      else if (partner !== undefined) names[partner].push(text)
+      const name = text.replace(/ ?[/.,?].*$/, '')
+      if (!name) continue
+      const whose = introduced ? turn.station : partner
+      if (whose === undefined) continue
+      // Sent again but read another way, as in MAI MAT, is not a second name.
+      const parts = name.split(' ')
+      const again = parts.some((p, k) => k > 0 && p.slice(0, 2) === parts[k - 1].slice(0, 2))
+      const found = again ? parts : [name]
+      names[whose].push(...found)
+      if (introduced) found.forEach((n) => own[whose].add(n))
     }
-    places[turn.station].push(...groups(turn.words, 'place', ' ').map((g) => once(g.text)))
-    const report = agreed(groups(turn.words, 'report', '').map((g) => g.text.replaceAll('N', '9')))
+    places[turn.station].push(...groups(turn.words, 'place', ' ').map((g) => once(g.text.replace(FROM, ''))))
+    const report = agreed(reports(turn.words))
     if (report && partner !== undefined) stations[partner].report = report
     if (!addressed || !isCall(addressed) || partner === undefined) return
     if (!certain(stations[partner])) stations[partner].call = addressed
   })
+  // What others call a station counts as much as what it calls itself, as either can be misread.
   for (const s of stations) {
-    s.name = agreed(names[s.id])
+    const calls = turns.flatMap((t) => (t.station === s.id ? t.own : []))
+    const called = turns.flatMap((t) => (t.station === s.id ? [] : t.other))
+    // Its own come last, which decides between two heard equally often.
+    const all = [...called.filter((c) => [...calls, s.call ?? ''].some((o) => sameCall(o, c))), ...calls]
+    if (calls.length && certain(s)) s.call = agreed(all, isCall)
+    // Noise read as letters is no callsign.
+    if (s.call && (s.call.length > 10 || !/[0-9]/.test(s.call))) s.call = null
+  }
+  for (const s of stations) {
+    const used = (name: string) =>
+      own[s.id].has(name) && turns.some((t) => t.station !== s.id && t.words.some((w) => w.text === name))
+    s.name = agreed(names[s.id], used)
     s.place = agreed(places[s.id])
   }
 
+  const named = new Set(stations.flatMap(({ name }) => (name && name.length > 2 && !ORDINARY.has(name) ? [name] : [])))
   const messages: Message[] = []
   // A start that turned out to be the same station again is not a new message.
   const joined = turns.filter((t, i) => {
@@ -488,7 +547,9 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
         station: turn.station,
         from: spoken[0].utc,
         to: spoken[spoken.length - 1].utc,
-        words: toWords(own, readings.slice(first, end)),
+        words: toWords(own, readings.slice(first, end)).map((w) =>
+          w.label === 'other' && named.has(w.text) ? { ...w, label: 'name' } : w,
+        ),
         hz: middle(known(own.map((l) => l.hz))),
         wpm: dit && Math.round(1.2 / dit),
       })

@@ -1,4 +1,7 @@
 import { expect, test } from 'vitest'
+import { plain } from '../src/decoder/plain'
+import { UNREAD } from '../src/decoder/reader'
+import { respace } from '../src/decoder/spacing'
 import { getData, importData } from '../src/lib/store'
 import { buildRound, buildSpeedRound } from '../src/lib/words'
 
@@ -24,4 +27,27 @@ test('rounds are full even with two known characters', () => {
   expect(buildRound(progress, 'callsigns')).toHaveLength(10)
   expect(buildRound(progress, 'words')).toHaveLength(10)
   expect(buildSpeedRound(progress)).toHaveLength(20)
+})
+
+test('abbreviations of a long chat are written out', () => {
+  const words = 'VY GUD CPY. IM RUNNING 400 W FRM HR ES WXHR IS 27 C . W TAMAR ? HWCPY?'.split(' ')
+  const text = plain(words.map((w) => ({ text: w, label: 'other' })))
+  expect(text.map((p) => p.text).join(' ')).toBe(
+    "Very good copy. I'm running 400 watts from here and weather here is 27 °C . W tamar ? How do you copy?",
+  )
+})
+
+test('spaces go where they make words', () => {
+  const space = (text: string) => {
+    const letters = [...text].map((char) => ({ char, gap: 0.2, utc: 0, hz: null, level: null, dit: null }))
+    return respace(
+      letters,
+      letters.map(() => ({ ...UNREAD })),
+    )
+      .letters.map((l) => l.char)
+      .join('')
+  }
+  expect(space('TNXFER THE QSO')).toBe('TNX FER THE QSO')
+  expect(space('ES NOTE UR PWR FROM A SMALL PLACE')).toBe('ES NOTE UR PWR FROM A SMALL PLACE')
+  expect(space('OK TKSFERCALL DR KRASSY')).toBe('OK TKS FER CALL DR KRASSY')
 })

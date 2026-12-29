@@ -1,6 +1,6 @@
 import type { Letter, Reading } from './reader'
 import { ABBREVIATIONS } from './plain'
-import { VOCABULARY } from './vocabulary'
+import { VOCABULARY, isWord } from './vocabulary'
 
 /** Longest word to look for. */
 const LONGEST = 14
@@ -10,10 +10,12 @@ const REST = 1.5
 const SURE = 0.5
 const PAUSE = 0.4
 /** What it costs to add a space where none was heard, and to leave out one that was. */
-const ADD = 2
+const ADD = 3
 const DROP = 4
 /** Extra for adding a space next to a word that is not known, or every long word would be cut at the words inside it. */
 const STRANGE = 5
+/** Extra for making another word of two that were heard apart, as MATES of MAT ES. */
+const JOINED = 2
 /** Extra for each space left out of a word that is not known, or garbled letters would all run together. */
 const GLUED = 3
 
@@ -40,15 +42,17 @@ function costOf(
   split: boolean,
 ): { cost: number; strange: boolean } {
   const know = (cost: number) => ({ cost, strange: false })
-  // A question mark ends the word before it.
-  if (text.length > 1 && text.endsWith('?')) return costOf(text.slice(0, -1), heard, alone, split)
+  // These end the word before them.
+  if (text.length > 1 && /[?.,]$/.test(text)) return costOf(text.slice(0, -1), heard, alone, split)
   if (alone && ALONE.has(text)) return know(1.5)
+  // Any other English word is less likely than those of the hobby.
+  if (!ABBREVIATIONS.has(text) && !VOCABULARY.has(text) && isWord(text)) return know(split ? 2 + JOINED : 2)
   if (ABBREVIATIONS.has(text) || VOCABULARY.has(text)) return know(text.length === 1 ? 3.5 : text.length === 2 ? 2 : 1)
   if (REPORT.test(text)) return know(1.5)
   if (CALL.test(text.replace(/\/[A-Z0-9]{1,3}$/, '').replace(/^[A-Z0-9]{1,3}\//, ''))) return know(2)
   if (NUMBER.test(text)) return know(2.5)
   const times = heard.get(text) ?? 0
-  if (text.length > 3 && times > 1) return know(7)
+  if (text.length > 3 && times > 1) return know(10)
   // In one piece elsewhere, so the spaces inside it are likely wrong here.
   if (split && text.length > 4 && times) return know(5)
   return { cost: 3 + 1.6 * text.length, strange: true }

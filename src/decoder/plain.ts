@@ -7,6 +7,26 @@ const PHRASES: [string, string][] = [
   ['HPE CU AGN', 'hope to see you again'],
   ['UR RST IS', 'your signal report is'],
   ['UR RST', 'your signal report is'],
+  ['U R RST', 'your signal report is'],
+  ['HW COPY', 'how do you copy?'],
+  ['WX HR IS', 'the weather here is'],
+  ['WX HR', 'weather here'],
+  ['WX RPT', 'weather report'],
+  ['MY QTH', 'my location'],
+  ['UR QTH', 'your location'],
+  ['R U', 'are you'],
+  ['FOR AR', 'for amateur radio'],
+  ['TNX FER THE QSO', 'thanks for the contact'],
+  ['TU FER THE QSO', 'thank you for the contact'],
+  ['TU FER QSO', 'thank you for the contact'],
+  ['N OF', 'north of'],
+  ['S OF', 'south of'],
+  ['E OF', 'east of'],
+  ['W OF', 'west of'],
+  ['THE N', 'the north'],
+  ['THE S', 'the south'],
+  ['THE E', 'the east'],
+  ['THE W', 'the west'],
   ['RST IS', 'signal report'],
   ['UR SIG', 'your signal'],
   ['HW CPY', 'how do you copy?'],
@@ -39,7 +59,12 @@ QRX stand by|QSY changing frequency|QRL frequency in use|CUAGN see you again|CUL
 COND conditions|CONGRATS congratulations|NAME my name is|OP operator|NR number|STN station|STNS stations|DX long distance|HI haha
 WKD worked|WID with|YRS years|YR year|SRI sorry|TMW tomorrow|BURO bureau|XYL wife|YL lady operator|LIC licensed|SOLID solid
 73 best regards|72 best regards|88 love and kisses|EE bye|CL closing down|SN understood|HH correction:|TEST contest|OK OK
-W watts|MTRS metres|FT feet|WRK work|WRKG working|GG going|NW now|THRU through|BCNU see you|CUZ because|INFO information|HNY happy new year|BTU back to you`
+MTRS metres|FT feet|WRK work|WRKG working|GG going|NW now|THRU through|BCNU see you|CUZ because|INFO information|HNY happy new year|BTU back to you
+FRM from|PLSNT pleasant|PROPGN propagation|PROP propagation|BRK break|ATM at the moment|VG very good|HBREW homebrew|HMBREW homebrew
+HIHI haha|HWCPY how do you copy?|WXHR weather here|WXRPT weather report|WXRPRT weather report|RU are you|IM I'm|IVE I've|ITS it's|THATS that's|DONT don't|DIDNT didn't|CANT can't|ISNT isn't|PLS please|SKED schedule
+HVE have|HV have|KNW know|TDA today|YDA yesterday|TMRW tomorrow|XMAS Christmas|FREQ frequency|DEG degrees|XCVR transceiver|TRX transceiver
+XMTR transmitter|RCVR receiver|VERT vertical|NITE night|TKU thank you|WRKD worked|CPI copy|CPYD copied|SUM some|ENUF enough
+AWDH goodbye|AWDS goodbye|VSICKO everything|ZDR hello|ZDRAVEJ hello|ZDRAWEJ hello|BLAGODARA thank you|BLG thank you`
     .split(/[|\n]/)
     .map((line) => {
       const space = line.indexOf(' ')
@@ -47,10 +72,23 @@ W watts|MTRS metres|FT feet|WRK work|WRKG working|GG going|NW now|THRU through|B
     }),
 )
 
-export const ABBREVIATIONS = new Set([...Object.keys(WORDS), ...PHRASES.flatMap(([p]) => p.split(' '))])
+const UNITS: Record<string, string> = { W: 'watts', C: '°C', F: '°F' }
+const PLACE_WORDS: Record<string, string> = { KM: 'km', OF: 'of', N: 'north', S: 'south', E: 'east', W: 'west' }
+
+export const ABBREVIATIONS = new Set([
+  ...Object.keys(UNITS),
+  ...Object.keys(WORDS),
+  ...PHRASES.flatMap(([p]) => p.split(' ')),
+])
 
 /** Common English words, which would shout in capitals, and names, which keep their first capital. */
 const title = (text: string) => text.replace(/[A-Z]+/g, (w) => w[0] + w.slice(1).toLowerCase())
+
+/** Ends with the same mark as was sent. */
+function ended(written: string, sent: string): string {
+  const mark = /[?.,]$/.exec(sent)?.[0] ?? ''
+  return written.endsWith(mark) ? written : written + mark
+}
 
 export interface Piece {
   text: string
@@ -61,36 +99,52 @@ export interface Piece {
 export function plain(words: Word[]): Piece[] {
   const out: Piece[] = []
   let i = 0
+  // Without a number before them, these are not units.
+  const isUnit = (at: number) => /\d$/.test(words[at - 1]?.text ?? '')
   while (i < words.length) {
     const { text, label } = words[i]
     // Said twice to be sure it is heard.
-    if (label !== 'other' && out.at(-1)?.label === label && words[i - 1]?.text === text) {
+    const sent = label === 'report' ? text.replaceAll('N', '9') : text
+    if (
+      label !== 'other' &&
+      out.at(-1)?.label === label &&
+      (words[i - 1]?.text === text || out.at(-1)?.text === sent)
+    ) {
       i++
       continue
     }
-    if (label === 'name' || label === 'place') out.push({ text: title(text), label })
-    else if (label === 'report') out.push({ text: text.replaceAll('N', '9'), label })
+    if (label === 'name' || label === 'place') out.push({ text: PLACE_WORDS[text] ?? title(text), label })
+    else if (label === 'report') out.push({ text: sent, label })
     else if (label !== 'other') out.push({ text, label })
     else {
       const phrase = PHRASES.find(([sent]) =>
         sent.split(' ').every((w, k) => {
           const word = words[i + k]
-          return word?.label === 'other' && word.text.replace(/\?$/, '') === w
+          return (
+            word?.label === 'other' && word.text.replace(k === sent.split(' ').length - 1 ? /[?.,]$/ : '', '') === w
+          )
         }),
       )
       if (phrase) {
         const count = phrase[0].split(' ').length
-        const asked = words[i + count - 1].text.endsWith('?') && !phrase[1].endsWith('?')
-        out.push({ text: phrase[1] + (asked ? '?' : ''), label })
+        out.push({ text: ended(phrase[1], words[i + count - 1].text), label })
         i += count
         continue
       }
-      const asked = text.endsWith('?') && text.length > 1
-      const base = asked ? text.slice(0, -1) : text
-      const written = Object.hasOwn(WORDS, base) ? WORDS[base] : /\d/.test(base) ? base : base.toLowerCase()
+      const base = text.length > 1 ? text.replace(/[?.,]$/, '') : text
+      const unit = UNITS[base]
+      const written = unit
+        ? isUnit(i)
+          ? unit
+          : base
+        : Object.hasOwn(WORDS, base)
+          ? WORDS[base]
+          : /\d/.test(base)
+            ? base
+            : base.toLowerCase()
       // Calling CQ several times is still one call.
       if (!(out.at(-1)?.text === written && Object.hasOwn(WORDS, base)))
-        out.push({ text: written + (asked && !written.endsWith('?') ? '?' : ''), label })
+        out.push({ text: base === text ? written : ended(written, text), label })
     }
     i++
   }
