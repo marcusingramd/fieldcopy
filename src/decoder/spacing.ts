@@ -14,6 +14,8 @@ const ADD = 2
 const DROP = 4
 /** Extra for adding a space next to a word that is not known, or every long word would be cut at the words inside it. */
 const STRANGE = 5
+/** Extra for each space left out of a word that is not known, or garbled letters would all run together. */
+const GLUED = 3
 
 const CALL = /^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9]{1,2}[A-Z]{1,3}$/
 const REPORT = /^[1-5][1-9N][9N]$/
@@ -38,6 +40,8 @@ function costOf(
   split: boolean,
 ): { cost: number; strange: boolean } {
   const know = (cost: number) => ({ cost, strange: false })
+  // A question mark ends the word before it.
+  if (text.length > 1 && text.endsWith('?')) return costOf(text.slice(0, -1), heard, alone, split)
   if (alone && ALONE.has(text)) return know(1.5)
   if (ABBREVIATIONS.has(text) || VOCABULARY.has(text)) return know(text.length === 1 ? 3.5 : text.length === 2 ? 2 : 1)
   if (REPORT.test(text)) return know(1.5)
@@ -83,6 +87,7 @@ export function respace(letters: Letter[], readings: Reading[]): Spaced {
     for (let end = 1; end <= at.length; end++) {
       best[end] = Infinity
       let dropped = 0
+      let glued = 0
       for (let start = end - 1; start >= Math.max(0, end - LONGEST); start--) {
         const piece = text.slice(start, end)
         const { cost, strange } = costOf(
@@ -95,12 +100,20 @@ export function respace(letters: Letter[], readings: Reading[]): Spaced {
         const dear = text.slice(back[start], start) === DEAR && piece.length > 3
         const odd = strange && ((added(start) && !dear) || added(end)) ? STRANGE : 0
         const total =
-          best[start] + (dear && strange ? cost / 2 : cost) + odd + dropped + (added(start) ? ADD - longer[start] : 0)
+          best[start] +
+          (dear && strange ? cost / 2 : cost) +
+          odd +
+          dropped +
+          (strange ? glued : 0) +
+          (added(start) ? ADD - longer[start] : 0)
         if (total < best[end]) {
           best[end] = total
           back[end] = start
         }
-        if (spaced[start]) dropped += DROP + longer[start]
+        if (spaced[start]) {
+          dropped += DROP + longer[start]
+          glued += GLUED
+        }
       }
     }
     const begins = new Set<number>()
