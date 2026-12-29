@@ -9,14 +9,24 @@ export interface Token {
   code: string | null
 }
 
+/** Letters in angle brackets, which are sent as one signal. */
+const JOINED = '<[a-z]{1,4}>'
+const JOINED_START = new RegExp(`^${JOINED}`, 'i')
+
+/** Splits text into prosigns and what is between them. */
+export const splitProsigns = (text: string) =>
+  text
+    .split(new RegExp(`(${JOINED})`, 'i'))
+    .map((part, i) => ({ part, prosign: i % 2 === 1 }))
+    .filter(({ part }) => part)
+
 /** Reads a token from the text at `from`, or null if there is nothing complete there yet. */
 export function tokenAt(text: string, from: number): Token | null {
   const rest = text.slice(from)
   if (!rest) return null
   const space = rest.match(/^\s+/)
   if (space) return { length: space[0].length, code: '' }
-  // Letters in angle brackets are sent as one signal.
-  const joined = rest.match(/^<[a-z]{1,4}>/i)
+  const joined = rest.match(JOINED_START)
   if (joined) return { length: joined[0].length, code: signals(joined[0].toUpperCase())[0] }
   // Perhaps still being typed.
   if (/^<[a-z]{0,4}$/i.test(rest)) return null

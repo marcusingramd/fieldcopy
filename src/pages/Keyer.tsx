@@ -10,7 +10,7 @@ import { KeyingSettings, KeyingSpeed } from '../components/KeyingSettings'
 import { TimingPanel } from '../components/TimingPanel'
 import { wake } from '../lib/audio'
 import { CODE_GROUPS } from '../lib/codes'
-import { Sender, tokenAt } from '../lib/sender'
+import { Sender, tokenAt, splitProsigns } from '../lib/sender'
 import { useData } from '../lib/store'
 import { KINDS, addTiming, ditLength, emptyTiming } from '../lib/timing'
 import { useKey } from '../lib/useKey'
@@ -69,7 +69,17 @@ const useStyles = makeStyles({
     },
   },
   now: { color: tokens.colorBrandForeground1 },
-  waiting: { color: tokens.colorNeutralForegroundDisabled },
+  waiting: {
+    color: tokens.colorNeutralForegroundDisabled,
+    '& > span': { color: tokens.colorNeutralForeground3 },
+  },
+  marked: {
+    borderRadius: tokens.borderRadiusSmall,
+    backgroundColor: tokens.colorBrandBackground2,
+    boxShadow: `0 0 0 2px ${tokens.colorBrandBackground2}`,
+    // Keeps it clear of the lines above and below.
+    clipPath: 'inset(3px -2px round 6px)',
+  },
   signal: { height: '24px', fontSize: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   note: { minHeight: '32px' },
   settings: { maxWidth: '440px', margin: '8px 0' },
@@ -137,6 +147,20 @@ function Key() {
         </Box>
       </Boxes>
     </div>
+  )
+}
+
+/** Text with its prosigns highlighted. They keep their width, because the text being typed sits on top. */
+function Marked({ text }: { text: string }) {
+  const s = useStyles()
+  return splitProsigns(text).map(({ part, prosign }, i) =>
+    prosign ? (
+      <span key={i} className={s.marked}>
+        {part}
+      </span>
+    ) : (
+      part
+    ),
   )
 }
 
@@ -213,9 +237,13 @@ function Keyboard() {
       <div className={mergeClasses(s.output, s.focus)}>
         <div className={s.typed}>
           <div className={s.copy} aria-hidden="true">
-            {text.slice(0, now.start)}
-            <span className={s.now}>{text.slice(now.start, now.end)}</span>
-            <span className={s.waiting}>{text.slice(now.end)}</span>
+            <Marked text={text.slice(0, now.start)} />
+            <span className={s.now}>
+              <Marked text={text.slice(now.start, now.end)} />
+            </span>
+            <span className={s.waiting}>
+              <Marked text={text.slice(now.end)} />
+            </span>
             {/* Gives a last empty line its height. */}
             {'\u200b'}
           </div>
