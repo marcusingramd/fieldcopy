@@ -9,6 +9,8 @@ interface Device {
   remindAfter: number
   /** The part of Practice opened last. */
   practice: 'learn' | 'practice' | null
+  /** Whether a decoder mode has been chosen, so it is not asked again. */
+  decoderChosen: boolean
 }
 
 interface InstallEvent extends Event {
@@ -20,7 +22,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000
 const REMIND_ANSWERS = 100
 
 function load(): Device {
-  const initial = { installDismissed: false, backedUpAt: 0, remindAfter: 0, practice: null }
+  const initial = { installDismissed: false, backedUpAt: 0, remindAfter: 0, practice: null, decoderChosen: false }
   try {
     return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
   } catch {
@@ -81,6 +83,7 @@ export function useDevice() {
   const install = installEvent ? 'prompt' : isIOS && !isStandalone && !isFramed ? 'ios' : null
   return {
     practice: device.practice,
+    decoderChosen: device.decoderChosen,
     install: install as 'prompt' | 'ios' | null,
     showInstall: install !== null && !device.installDismissed,
     showBackup: answers() - device.backedUpAt >= REMIND_ANSWERS && Date.now() >= device.remindAfter,
@@ -97,6 +100,7 @@ export async function promptInstall() {
 }
 
 export const openedPractice = (practice: 'learn' | 'practice') => update({ practice })
+export const choseDecoder = () => update({ decoderChosen: true })
 export const dismissInstall = () => update({ installDismissed: true })
 export const snoozeBackup = () => update({ remindAfter: Date.now() + WEEK })
 export const markBackedUp = () => update({ backedUpAt: answers(), remindAfter: Date.now() + WEEK })

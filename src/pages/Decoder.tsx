@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Button,
   Field,
@@ -9,7 +9,6 @@ import {
   Radio,
   RadioGroup,
   Select,
-  Switch,
   Tab,
   TabList,
   Text,
@@ -28,14 +27,15 @@ import { Activity } from '../components/Activity'
 import { Box, Boxes } from '../components/Box'
 import { Conversation, conversationText } from '../components/Conversation'
 import { DecoderDetails } from '../components/DecoderDetails'
-import { DecoderModes } from '../components/DecoderModes'
+import { DecoderModes, ModeMenu } from '../components/DecoderModes'
 import { Recordings, clock } from '../components/Recordings'
 import { Waterfall } from '../components/Waterfall'
 import { ValueSlider } from '../components/ValueSlider'
-import { MODELS } from '../decoder/models'
+import { MODELS, toDownload } from '../decoder/models'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 import { MORSE } from '../lib/morse'
-import { DEFAULT_SETTINGS, updateSettings, useData, type DecoderSettings } from '../lib/store'
+import { choseDecoder, useDevice } from '../lib/device'
+import { DEFAULT_SETTINGS, updateSettings, useData, type DecoderMode, type DecoderSettings } from '../lib/store'
 import { canShare, useDecoder, type Problem } from '../decoder/listen'
 
 const PROBLEMS: Record<Problem, string> = {
@@ -172,7 +172,42 @@ export function Decoder() {
     for (const { current } of [output, morse]) current?.scrollTo(0, current.scrollHeight)
   }, [text, pending])
 
-  if (status === 'none' || status === 'loading') {
+  const { decoderChosen } = useDevice()
+  /** Whether anything has to be downloaded, or null until that is known. */
+  const [downloads, setDownloads] = useState<boolean | null>(null)
+  const shown = useRef(false)
+  useEffect(() => {
+    shown.current = true
+    return () => {
+      shown.current = false
+    }
+  }, [])
+  const open = async (mode: DecoderMode) => {
+    setDownloads(null)
+    const megabytes = await toDownload(mode)
+    if (!shown.current) return
+    setDownloads(megabytes > 0)
+    load(mode)
+  }
+  const first = useRef({ mode: decoder.mode, chosen: decoderChosen })
+  // Opens the last mode. Someone who has already downloaded it chose it before.
+  useEffect(() => {
+    let active = true
+    const { mode, chosen } = first.current
+    void toDownload(mode).then((megabytes) => {
+      if (!active) return
+      setDownloads(megabytes > 0)
+      if (!chosen && megabytes > 0) return
+      if (!chosen) choseDecoder()
+      load(mode)
+    })
+    return () => {
+      active = false
+    }
+  }, [load])
+
+  if (downloads === null) return null
+  if (status === 'none' || (status === 'loading' && downloads)) {
     const { model } = MODELS[decoder.mode]
     return (
       <div className={s.root} data-busy={status === 'loading' || undefined}>
@@ -181,7 +216,10 @@ export function Decoder() {
             mode={decoder.mode}
             problem={problem && PROBLEMS[problem]}
             onChange={(mode) => change({ mode })}
-            onStart={() => load(decoder.mode)}
+            onStart={() => {
+              choseDecoder()
+              void open(decoder.mode)
+            }}
           />
         ) : (
           <div className={s.loading}>
@@ -208,9 +246,14 @@ export function Decoder() {
           Decoder
         </Text>
         <div className={s.push}>
-          <Button appearance="subtle" onClick={unload}>
-            Mode: {MODELS[decoder.mode].name}
-          </Button>
+          <ModeMenu
+            mode={decoder.mode}
+            onChange={(mode) => {
+              unload()
+              change({ mode })
+              void open(mode)
+            }}
+          />
         </div>
       </div>
       <div className={mergeClasses(s.columns, talking && s.talking)}>
@@ -234,11 +277,12 @@ export function Decoder() {
               : 'Hold your device near the sound.'}
           </Text>
           <div className={s.row}>
-            {status === 'idle' ? (
+            {status !== 'listening' ? (
               <Button
                 size="large"
                 appearance="primary"
                 icon={shared ? <TabDesktop20Regular /> : <Mic20Regular />}
+                disabled={status === 'loading'}
                 onClick={() => void start()}
               >
                 {shared ? 'Choose a tab' : 'Start listening'}
@@ -305,7 +349,7 @@ export function Decoder() {
         </div>
         {talking && (
           <div className={mergeClasses(s.column, s.conversation)}>
-            <Conversation conversation={conversation} full={decoder.plain} />
+            <Conversation conversation={conversation} full={decoder.plain} onFull={(plain) => change({ plain })} />
           </div>
         )}
         <div className={s.column}>
@@ -313,14 +357,6 @@ export function Decoder() {
           <Boxes open={['Settings']}>
             <Box title="Settings">
               <div className={s.controls}>
-                {talking && (
-                  <Switch
-                    label="Write out abbreviations"
-                    checked={decoder.plain}
-                    onChange={(_, d) => change({ plain: d.checked })}
-                    style={{ marginLeft: -8 }}
-                  />
-                )}
                 {!shared && inputs.length > 1 && (
                   <Field label="Input">
                     <Select

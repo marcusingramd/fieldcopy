@@ -1,5 +1,19 @@
 import { useEffect, useState } from 'react'
-import { MessageBar, MessageBarBody, Radio, RadioGroup, Text, makeStyles, tokens } from '@fluentui/react-components'
+import {
+  Menu,
+  MenuButton,
+  MenuItemRadio,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  MessageBar,
+  MessageBarBody,
+  Radio,
+  RadioGroup,
+  Text,
+  makeStyles,
+  tokens,
+} from '@fluentui/react-components'
 import { MODELS, toDownload } from '../decoder/models'
 import { canShare } from '../decoder/listen'
 import type { DecoderMode } from '../lib/store'
@@ -26,9 +40,8 @@ interface Props {
   onStart: () => void
 }
 
-/** Shown before the decoder: which model to use and how much it has to download. */
-export function DecoderModes({ mode, problem, onChange, onStart }: Props) {
-  const s = useStyles()
+/** Megabytes each mode still has to download, once known. */
+function useSizes() {
   const [sizes, setSizes] = useState<Record<DecoderMode, number> | null>(null)
   useEffect(() => {
     let active = true
@@ -39,6 +52,53 @@ export function DecoderModes({ mode, problem, onChange, onStart }: Props) {
       active = false
     }
   }, [])
+  return sizes
+}
+
+function ModeList({ mode, onChange }: Pick<Props, 'mode' | 'onChange'>) {
+  const s = useStyles()
+  const sizes = useSizes()
+  return (
+    <MenuList
+      checkedValues={{ mode: [mode] }}
+      onCheckedValueChange={(_, d) => {
+        const chosen = d.checkedItems[0] as DecoderMode
+        if (chosen !== mode) onChange(chosen)
+      }}
+    >
+      {MODES.map((id) => (
+        <MenuItemRadio key={id} name="mode" value={id}>
+          <span className={s.label}>
+            <Text weight="semibold">{MODELS[id].name}</Text>
+            <Text size={200} className={s.muted}>
+              {MODELS[id].text}
+              {!!sizes?.[id] && ` ${sizes[id]} MB to download.`}
+            </Text>
+          </span>
+        </MenuItemRadio>
+      ))}
+    </MenuList>
+  )
+}
+
+/** Changes the mode from the corner of the decoder. */
+export function ModeMenu({ mode, onChange }: Pick<Props, 'mode' | 'onChange'>) {
+  return (
+    <Menu positioning="below-end">
+      <MenuTrigger disableButtonEnhancement>
+        <MenuButton appearance="subtle">Mode: {MODELS[mode].name}</MenuButton>
+      </MenuTrigger>
+      <MenuPopover style={{ maxWidth: 'min(360px, calc(100vw - 32px))' }}>
+        <ModeList mode={mode} onChange={onChange} />
+      </MenuPopover>
+    </Menu>
+  )
+}
+
+/** Shown the first time: which model to use and how much it has to download. */
+export function DecoderModes({ mode, problem, onChange, onStart }: Props) {
+  const s = useStyles()
+  const sizes = useSizes()
   return (
     <StartScreen
       title="Decoder"

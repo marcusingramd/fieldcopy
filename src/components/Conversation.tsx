@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Avatar, Text, makeStyles, mergeClasses, tokens, type AvatarProps } from '@fluentui/react-components'
+import { Avatar, Switch, Text, makeStyles, mergeClasses, tokens, type AvatarProps } from '@fluentui/react-components'
 import { plain } from '../decoder/plain'
 import type { Conversation as Talk, Message, Station } from '../decoder/conversation'
 
@@ -29,16 +29,30 @@ const useStyles = makeStyles({
     '& > div': { display: 'grid', minWidth: 0, alignContent: 'start' },
   },
   muted: { color: tokens.colorNeutralForeground3, overflowWrap: 'anywhere' },
-  log: {
+  window: {
     height: 'clamp(320px, 55vh, 640px)',
     [WIDE]: { flex: 1, height: 'auto', minHeight: 0 },
+    display: 'flex',
+    flexDirection: 'column',
+    border: `1px solid ${tokens.colorNeutralStroke1}`,
+    borderRadius: tokens.borderRadiusMedium,
+    overflow: 'hidden',
+  },
+  bar: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    flexShrink: 0,
+    paddingRight: '4px',
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+  },
+  log: {
+    flex: 1,
+    minHeight: 0,
     overflowY: 'auto',
     display: 'flex',
     flexDirection: 'column',
     gap: '14px',
     padding: '16px',
-    border: `1px solid ${tokens.colorNeutralStroke1}`,
-    borderRadius: tokens.borderRadiusMedium,
     [NARROW]: { padding: '12px' },
   },
   row: { display: 'flex', gap: '10px' },
@@ -117,10 +131,11 @@ interface Props {
   conversation: Talk
   /** Whether to write abbreviations out. */
   full: boolean
+  onFull: (full: boolean) => void
 }
 
 /** Who said what, as a chat. */
-export function Conversation({ conversation: { stations, messages }, full }: Props) {
+export function Conversation({ conversation: { stations, messages }, full, onFull }: Props) {
   const s = useStyles()
   const log = useRef<HTMLDivElement>(null)
   /** Follows new messages, unless the user has scrolled back to read. */
@@ -162,19 +177,29 @@ export function Conversation({ conversation: { stations, messages }, full }: Pro
           ))}
         </div>
       )}
-      <div
-        ref={log}
-        className={s.log}
-        role="log"
-        aria-label="Conversation"
-        tabIndex={0}
-        onScroll={({ currentTarget: e }) => {
-          following.current = e.scrollHeight - e.scrollTop - e.clientHeight < 40
-        }}
-      >
-        {messages.map((m) => (
-          <Bubble key={m.id} message={m} station={stations[m.station]} full={full} />
-        ))}
+      <div className={s.window}>
+        <div className={s.bar}>
+          <Switch
+            label="Write out abbreviations"
+            labelPosition="before"
+            checked={full}
+            onChange={(_, d) => onFull(d.checked)}
+          />
+        </div>
+        <div
+          ref={log}
+          className={s.log}
+          role="log"
+          aria-label="Conversation"
+          tabIndex={0}
+          onScroll={({ currentTarget: e }) => {
+            following.current = e.scrollHeight - e.scrollTop - e.clientHeight < 40
+          }}
+        >
+          {messages.map((m) => (
+            <Bubble key={m.id} message={m} station={stations[m.station]} full={full} />
+          ))}
+        </div>
       </div>
     </>
   )
