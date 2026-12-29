@@ -10,6 +10,16 @@ npm run dev
 npm run build
 ```
 
+## Letter model
+
+The fast and conversation modes read letters with the small [DeepCW](https://github.com/e04/web-deep-cw-decoder) model, trained further on generated signals with noise and fading and on some real recordings. The scripts are in `tools/letters` and need the same Python packages. Run the first line a few times with different file names to use every processor core.
+
+```
+python train.py make signals1.npz 6000
+python train.py letters.pt new.pt 10 signals*.npz
+python export.py new.pt ../../src/decoder/letters.onnx
+```
+
 ## Conversation reader
 
 The decoder's conversation mode uses a small model that marks where another station starts, and which words are callsigns, names, places and reports. It is trained on made-up contacts by the scripts in `tools/conversation`, which need Python with `torch`, `onnx` and `onnxruntime`.

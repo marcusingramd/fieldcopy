@@ -3,6 +3,8 @@ Fieldcopy includes the following third-party work in its decoder and its letteri
 == DeepCW (models and signal processing) ==
 https://github.com/e04/web-deep-cw-decoder
 
+The small model has been trained further for Fieldcopy.
+
 MIT License
 
 Copyright (c) 2026 e04

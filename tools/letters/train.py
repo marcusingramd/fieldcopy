@@ -1,6 +1,6 @@
 """
 Trains the letter model further. First, for every processor core: python train.py make SIGNALS.npz COUNT [RECORDINGS.npz]
-Then: python train.py START.onnx OUT.pt MINUTES SIGNALS.npz...
+Then: python train.py START OUT.pt MINUTES SIGNALS.npz...
 The recordings hold `sound` (rows of 12 s), `bins` (the followed bin at every frame) and `text`.
 """
 
