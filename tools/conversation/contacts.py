@@ -153,6 +153,71 @@ def place(value):
     return out
 
 
+def setting(value):
+    """A place told in a sentence, or by how far it is from one that is known."""
+    side = pick("N", "S", "E", "W", "NE", "NW", "SE", "SW", "NORTH", "SOUTH", "EAST", "WEST")
+    known = r.choice(PLACES)
+    twice = [(value, PLACE)] * pick(1, 1, 2)
+    return pick(
+        say(pick("QTH", "QTH IS", "MY QTH IS", "QTH HR IS")) + [(f"{r.randrange(2, 90)} {pick('KM', 'KMS', 'MI', 'MILES')} {side} OF {value}", PLACE)],
+        say(pick("QTH", "QTH IS", "IM", "I AM", "LIVE")) + say(pick("NR", "NEAR", "JUST OUTSIDE", "CLOSE TO")) + twice,
+        say(f"{pick('IM', 'I AM', 'WE ARE', 'I LIVE')} IN A {pick('SMALL', 'LITTLE', 'NICE', 'QUIET')} {pick('PLACE', 'TOWN', 'VILLAGE')} CALLED") + twice
+        + (say(f"{pick('ON THE', 'IN THE')} {side} {pick('COAST', 'PART', 'END')} OF") + [(known, PLACE)] if chance(0.5) else []),
+        say("QTH") + [(f"{value} {pick('IN', 'IN THE')} {side} {known}", PLACE)],
+        say(pick("QTH IS A FARM IN", "WE MOVED TO", "I LIVE IN", "NOW IN", "QTH IS")) + twice,
+    )
+
+
+def aside(other):
+    """Talk that names the other station in passing, or speaks of a place without giving one."""
+    call = [(other.name, NAME)]
+    return pick(
+        say(pick("OK", "YES", "VG", "NO", "FB", "R", "WELL", "THATS RIGHT", "NICE ONE", "HI", "SO", "SRI")) + call + say(sentence()),
+        say(sentence()) + call,
+        say(pick("THATS MY QTH U DRIVE PAST", "YES THATS MY QTH", "I KNOW UR QTH WELL", "IS UR QTH NEAR THE SEA ?", "UR QTH SOUNDS NICE",
+                 "NICE QTH", "NEVER BEEN TO UR QTH", "IS UR PLACE ON THE SIDE OF THE HWY ?", "I DRIVE PAST QUITE OFTEN", "WE WERE THERE LAST YEAR",
+                 "HOPE TO MOVE QTH SOON", "THE QTH IS QUIET", "QTH IS NOISY TODAY")),
+        say(pick("NICE TO CATCH UP AGN", "NICE TO TOUCH BASE", "GUD TO HR U AGN", "LONG TIME NO HR", "WE WKD BACK IN MARCH")) + call,
+    )
+
+
+SAID = [
+    "IM RUNNING {n} W FRM {a} {thing} BUT IT {does}", "THE {who} IS OUT AT THE MOMENT SO I HAVE A LITTLE TIME", "THERE IS A {thing} SALE ON {day}",
+    "R U GOING ?", "RU GOING ?", "I HPE TO GET TO THE {thing}", "PROPGN NOT VY GUD FER {band} ATM", "SO I WENT TO {band} ES CHATTED WID THE YANKS",
+    "IM TAKING A BRK ES WILL GET A COFFEE", "WILL LET U GO FER {food}", "ITS A NICE {n} C HR WID A {adj} BREEZE", "THE WX WAS {adj} YDAY",
+    "WXHR IS VY {adj} ES ITS SLIGHTLY {adj}ER", "I THINK {n} C", "NOTE UR PWR", "THE {thing} IS {adj} TODAY", "MY {who} SAYS HI", "I NEED A NEW {thing}",
+    "JUST FIXED THE {thing}", "WILL TRY {band} LATER", "BAND WAS {adj} LAST NITE", "USING THE {thing} I GOT FRM MY {who}", "UR {thing} SOUNDS {adj}",
+    "ANT IS ONLY {n} FT UP IN THE TREE", "GOT RAIN ES WIND HR", "WE HAVE SNOW HR", "NO SNOW YET", "THE {who} WANTS TO GO TO THE {thing}",
+    "DO U STILL USE THE {thing} ?", "HAD {food} WID MY {who}", "MUST FEED THE DOG", "HAPPY NEW YEAR TO U ES UR FAMILY", "MERRY XMAS",
+    "I WISH U ES UR FAMILY ALL THE BEST", "WILL BE GLAD TO MEET U AGN", "HPE TO WRK U AGN ON {band}", "BEEN QRL WID WRK", "UR SIG IS UP ES DWN",
+    "SUM QSB BUT SOLID CPY", "I MISSED THE LAST BIT", "TELL ME ABT UR {thing}", "THAT IS A {adj} {thing}", "ITS {adj} HR", "IT TENDS TO MELT THE {thing}",
+]  # fmt: skip
+FILL = dict(
+    who="XYL WIFE SON DAUGHTER FRIEND NEIGHBOR BROTHER DAD BOSS HUSBAND".split(),
+    thing="CAR BOOT|HAM FEST|CABLE|TUNER|ANTENNA|AMP|KEYER|PADDLE|TOWER|BEAM|LOOP|BATTERY|SHED|BOAT|GARDEN|HOUSE|BUG|MIC|RADIO|LAPTOP|ROOF|COAX".split("|"),
+    does=["TENDS TO MELT THE CABLE", "WORKS FB", "GETS HOT", "IS OLD", "IS NOISY", "TRIPS THE BREAKER", "IS GUD ENUF"],
+    adj="NICE COLD WARM WET DRY LOUSY PLSNT WINDY GREAT BAD QUIET NOISY OLD NEW LOUD WEAK".split(),
+    band="20M 15M 40M 80M 10M 30M 17M 12M 160M".split(),
+    day=["JAN 17", "SUNDAY", "SATURDAY", "THE 5TH", "MAY 2", "FRIDAY", "SEPT 30"],
+    food="COFFEE DINNER LUNCH TEA BREAKFAST SUPPER BEER".split(),
+    a=["A", "AN OLD", "MY", "THE"],
+)
+# Pleasantries in other languages, as they are sent in Latin letters. None of it is a name.
+FOREIGN = """HERZLICHEN DANK FUER DEN ANRUF|DANKE FUER QSO|GUTEN TAG LIEBER|VIELE GRUESSE|ALLES GUTE UND GESUNDHEIT|GUTES NEUES JAHR|AWDH|MEIN QTH IST
+HOLA BUENOS DIAS|MUCHAS GRACIAS POR EL QSO|UN ABRAZO|FELIZ ANO NUEVO|SALUDOS AMIGO|BUENAS TARDES|CIAO CARO|GRAZIE PER IL QSO|BUONA GIORNATA|TANTI AUGURI|BUON ANNO
+BONJOUR CHER AMI|MERCI POUR LE QSO|BONNE JOURNEE|BONNE ANNEE|AMITIES|ZDRAVEJ RADVAM SE DA TE CHUA|ZDR RADWAM SE|MNOGO BLAGODARQ|BLAGODARA ZA VRASKATA
+JELAA TI VSICKO NAJ HUBAVO ZA NOVATA GODINA|CHESTITA NOVA GODINA NA TEB I SEMEJSTVOTO|SXQO TI POVELAVAM|BXDETE ZDRAWI|SPASIBO ZA SVQZX|S NOWYM GODOM|ZDOROWXQ I UDACHI|DOBRYJ DENX
+GOD JUL OG GODT NYTT AR|TACK FOR QSO|HYVAA UUTTA VUOTTA|KIITOS QSO|DZIEKUJE ZA QSO|WSZYSTKIEGO NAJLEPSZEGO|DOBRY DEN|HODNE STESTI|KOSZONOM A QSOT|BUEK""".replace("\n", "|").split("|")  # fmt: skip
+
+
+def sentence():
+    text = r.choice(SAID)
+    for key, options in FILL.items():
+        while "{" + key + "}" in text:
+            text = text.replace("{" + key + "}", r.choice(options), 1)
+    return text.replace("{n}", str(r.randrange(2, 500)))
+
+
 def greeting(other):
     out = say(pick("GM", "GA", "GE", "GD", "HI", "HELLO", "R GM", "R R GE", "R", "GUD DAY", "GE ES", "FB"))
     if chance(0.5):
@@ -202,6 +267,10 @@ def chat(me, other):
 
 def words():
     """Ordinary words in any order, so that a word not seen before is not taken for a name."""
+    if chance(0.55):
+        return say(" ".join(sentence() + pick("", "", " .", ".", " =", ",") for _ in range(pick(1, 1, 2, 3))))
+    if chance(0.12):
+        return say(" ".join(r.choice(FOREIGN) for _ in range(pick(1, 2, 3))))
     out = []
     for _ in range(pick(1, 2, 4, 6, 9, 14)):
         w = r.random()
@@ -281,11 +350,11 @@ def ragchew(a, b):
             if chance(0.75):
                 parts.append(name(who.name))
             if chance(0.75):
-                parts.append(place(who.place))
+                parts.append(place(who.place) if chance(0.75) else setting(who.place))
             if chance(0.3):
                 r.shuffle(parts)
         else:
-            parts = [words() if chance(0.45) else chat(who, other) for _ in range(pick(0, 1, 2, 2, 3, 4))]
+            parts = [words() if chance(0.45) else aside(other) if chance(0.2) else chat(who, other) for _ in range(pick(0, 1, 2, 2, 3, 4))]
             if told[who] == 1 and chance(0.25):
                 parts.append(name(who.name))
             if told[who] == 1 and chance(0.25):

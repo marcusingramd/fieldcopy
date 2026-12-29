@@ -6,7 +6,7 @@ import random as r
 import numpy as np
 
 from audio import LETTERS
-from contacts import contact
+from contacts import Station, contact
 
 LENGTH = 320
 CHARS = " ,./0123456789?ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -95,6 +95,21 @@ def station():
     )
 
 
+def crowded(turns):
+    """Others on the same frequency break in with scraps of what they send, which mean nothing."""
+    others = [Station() for _ in range(r.choice([1, 1, 2, 3]))]
+    out = []
+    for turn in turns:
+        out.append(turn)
+        if r.random() < 0.15:
+            s = r.choice(others)
+            scrap = "".join(r.choices(CHARS[1:] + "ETINASHR5" * 5 + " " * 12, k=r.choice([1, 2, 4, 7, 12])))
+            text = [(" ".join(scrap.split()), 0)] if r.random() < 0.6 else [(s.call, 1)] * r.choice([1, 1, 2])
+            if text[0][0]:
+                out.append((s, text))
+    return out
+
+
 def heard():
     """A stretch of a busy frequency: characters, starts, labels and who sends each."""
     speed = r.choice([12, 15, 18, 20, 22, 25, 28, 32])
@@ -107,10 +122,11 @@ def heard():
     chars, starts, labels, who = [], [], [], []
     t, count, need = 0.0, 0, r.choice([60, LENGTH + 80, LENGTH + 300, LENGTH + 700])
     base = 0
+    busy = r.random() < 0.3
     while len(chars) < need:
         stations = {}
         previous = None
-        for k, (s, parts) in enumerate(contact()):
+        for k, (s, parts) in enumerate(crowded(contact()) if busy else contact()):
             if s not in stations:
                 stations[s] = station() | dict(number=base + len(stations), wpm=speed * 2 ** r.gauss(0, 0.22))
             v = stations[s]
