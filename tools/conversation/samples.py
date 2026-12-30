@@ -101,9 +101,9 @@ def crowded(turns):
     out = []
     for turn in turns:
         out.append(turn)
-        if r.random() < 0.15:
+        if r.random() < 0.08:
             s = r.choice(others)
-            scrap = "".join(r.choices(CHARS[1:] + "ETINASHR5" * 5 + " " * 12, k=r.choice([1, 2, 4, 7, 12])))
+            scrap = "".join(r.choices(CHARS[1:] + "ETINASHR5" * 5 + " " * 12, k=r.choice([4, 6, 9, 14])))
             text = [(" ".join(scrap.split()), 0)] if r.random() < 0.6 else [(s.call, 1)] * r.choice([1, 1, 2])
             if text[0][0]:
                 out.append((s, text))
@@ -122,7 +122,7 @@ def heard():
     chars, starts, labels, who = [], [], [], []
     t, count, need = 0.0, 0, r.choice([60, LENGTH + 80, LENGTH + 300, LENGTH + 700])
     base = 0
-    busy = r.random() < 0.3
+    busy = r.random() < 0.08
     while len(chars) < need:
         stations = {}
         previous = None
