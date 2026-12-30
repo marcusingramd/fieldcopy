@@ -208,6 +208,14 @@ async function spaceWeather(): Promise<SpaceWeather> {
   }
 }
 
+/** NOAA's forecast of the sunspot number, smoothed over a year, for each month such as 2026-12. */
+export const parseSunspotForecast = (text: string) =>
+  Object.fromEntries(
+    (JSON.parse(text) as { 'time-tag': string; predicted_ssn: number }[])
+      .slice(0, 24)
+      .map((m) => [m['time-tag'], m.predicted_ssn]),
+  )
+
 const MINUTE = 60_000
 interface Feed<T> {
   load: () => Promise<T>
@@ -231,6 +239,10 @@ const ALL_BANDS = cluster('')
 /** Spots of a source and the name to keep them under. */
 export const spotsOf = (source: Source, band: string): [string, Feed<Spot[]>] =>
   source !== 'dx' ? [source, ACTIVATIONS[source]] : BY_BAND[band] ? [`dx-${band}`, BY_BAND[band]] : ['dx', ALL_BANDS]
+export const SUNSPOTS: Feed<Record<string, number>> = {
+  load: async () => parseSunspotForecast(await get(`${NOAA}json/solar-cycle/predicted-solar-cycle.json`)),
+  every: 24 * 60 * MINUTE,
+}
 export const WEATHER: Feed<SpaceWeather> = { load: spaceWeather, every: 10 * MINUTE }
 
 export interface Latest<T> {

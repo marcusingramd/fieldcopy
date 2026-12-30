@@ -38,3 +38,5 @@ The decoder's conversation mode uses a small model that marks where another stat
 python train.py reader.pt 60
 python export.py reader.pt ../../src/decoder/reader.onnx
 ```
+
+Shack's band forecast is the ITU's own implementation of Recommendation P.533, compiled for the browser with the data for each month. `tools/forecast/build.sh` makes both, and says what it needs. The map and the list of countries are made by `tools/shack/make.mjs`.

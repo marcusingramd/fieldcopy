@@ -1,2 +1,4 @@
 * text=auto
 *.onnx binary
+*.bin binary
+src/shack/forecast/p533.mjs -diff

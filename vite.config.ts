@@ -28,12 +28,12 @@ export default defineConfig({
         navigateFallbackDenylist: [/\.txt$/],
         // Fonts for alphabets that the app does not use are left out.
         globIgnores: ['**/*.{onnx,wasm}', '**/*{cyrillic,vietnamese}*'],
-        // The decoder's models and runtime are large, so they are kept from the first time it is used.
+        // The decoder's and the forecast's files are large, so they are kept from the first time it is used.
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/[^/]+\.(?:onnx|wasm)$/,
+            urlPattern: /\/assets\/[^/]+\.(?:onnx|wasm|bin)$/,
             handler: 'CacheFirst',
-            options: { cacheName: 'decoder', expiration: { maxEntries: 8 } },
+            options: { cacheName: 'decoder', expiration: { maxEntries: 12 } },
           },
         ],
       },

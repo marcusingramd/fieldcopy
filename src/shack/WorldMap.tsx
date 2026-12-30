@@ -1,8 +1,10 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { Text, color, makeStyles, shape } from '../ui'
+import { Icon, Text, color, makeStyles, shape } from '../ui'
 import type { Spot } from './feeds'
-import { cos, shortestPath, sin, wrap, type Point } from './geo'
+import { cos, shortestPath, sin, toLocator, wrap, type Point } from './geo'
 import { BORDERS, LAND } from './land'
+import { STRENGTHS, levelOf, valueAt } from './forecast/grid'
+import type { Reach } from './forecast/useForecast'
 import { overhead } from './sun'
 
 /** The part of the map that is shown, without the ends of the Arctic and Antarctic. */
@@ -23,6 +25,20 @@ const useStyles = makeStyles({
     cursor: 'crosshair',
   },
   layer: { position: 'absolute', inset: 0, width: '100%', height: '100%' },
+  pin: {
+    position: 'absolute',
+    display: 'flex',
+    padding: '4px 4px 2px',
+    border: 0,
+    borderRadius: '50%',
+    backgroundColor: 'transparent',
+    color: color.error,
+    transform: 'translate(-50%, -100%)',
+    cursor: 'grab',
+    touchAction: 'none',
+    '& svg': { filter: `drop-shadow(0 0 1.5px ${color.surface}) drop-shadow(0 0 1.5px ${color.surface})` },
+    '&:active': { cursor: 'grabbing' },
+  },
   tip: {
     position: 'absolute',
     display: 'grid',
@@ -67,20 +83,59 @@ function drawNight(canvas: HTMLCanvasElement, sun: Point) {
   context.putImageData(image, 0, 0)
 }
 
+/** How often a band gets through from the pin, in steps of one color. */
+function drawReach(canvas: HTMLCanvasElement, reach: Reach | null) {
+  const context = canvas.getContext('2d')
+  if (!context) return
+  const { width, height } = canvas
+  context.clearRect(0, 0, width, height)
+  if (!reach) return
+  const fill = getComputedStyle(canvas)
+    .color.match(/[\d.]+/g)
+    ?.map(Number) ?? [0, 0, 0]
+  const image = context.createImageData(width, height)
+  for (let j = 0, at = 0; j < height; j++) {
+    const lat = 90 - TOP - ((j + 0.5) / height) * TALL
+    for (let i = 0; i < width; i++, at += 4) {
+      const level = levelOf(valueAt(reach.values, reach.step, lat, ((i + 0.5) / width) * 360 - 180))
+      if (level < 0) continue
+      image.data.set(fill, at)
+      image.data[at + 3] = STRENGTHS[level] * 255
+    }
+  }
+  context.putImageData(image, 0, 0)
+}
+
+/** With the arrow keys, in degrees. */
+const MOVES: Record<string, [number, number]> = {
+  ArrowUp: [5, 0],
+  ArrowDown: [-5, 0],
+  ArrowLeft: [0, -5],
+  ArrowRight: [0, 5],
+}
+
 interface Props {
   time: number
   dark: string
   station: Point | null
   target: Point | null
+  /** Where the reach is from. */
+  pin: Point | null
+  reach: Reach | null
   spots: Spot[]
   onSpot: (spot: Spot) => void
   onPoint: (point: Point) => void
+  onPin: (point: Point) => void
 }
 
-export function WorldMap({ time, dark, station, target, spots, onSpot, onPoint }: Props) {
+export function WorldMap({ time, dark, station, target, pin, reach, spots, onSpot, onPoint, onPin }: Props) {
   const s = useStyles()
   const root = useRef<HTMLDivElement>(null)
   const night = useRef<HTMLCanvasElement>(null)
+  const area = useRef<HTMLCanvasElement>(null)
+  /** How far the pin's tip is from the pointer that holds it. */
+  const grab = useRef<[number, number] | null>(null)
+  const [moving, setMoving] = useState<Point | null>(null)
   const [width, setWidth] = useState(0)
   const [over, setOver] = useState<Spot[]>([])
   const sun = overhead(time)
@@ -93,6 +148,9 @@ export function WorldMap({ time, dark, station, target, spots, onSpot, onPoint }
   useEffect(() => {
     if (night.current) drawNight(night.current, overhead(time))
   }, [time, dark])
+  useEffect(() => {
+    if (area.current) drawReach(area.current, reach)
+  }, [reach, dark])
 
   /** One pixel in degrees. */
   const px = width ? 360 / width : 0
@@ -113,7 +171,8 @@ export function WorldMap({ time, dark, station, target, spots, onSpot, onPoint }
     return best && away(best) <= NEAR * px ? placed.filter((p) => p.lat === best.lat && p.lon === best.lon) : []
   }
   const tip = over.length && placed.includes(over[0] as Spot & Point) ? (over[0] as Spot & Point) : null
-  const path = station && target ? shortestPath(station, target) : []
+  const shownPin = moving ?? pin
+  const path = pin && target ? shortestPath(pin, target) : []
 
   return (
     <div
@@ -136,6 +195,7 @@ export function WorldMap({ time, dark, station, target, spots, onSpot, onPoint }
         <Countries />
       </svg>
       <canvas ref={night} className={s.layer} style={{ color: color.tertiary }} width={1440} height={TALL * 4} />
+      <canvas ref={area} className={s.layer} style={{ color: color.primary }} width={1080} height={TALL * 3} />
       {px > 0 && (
         <svg
           className={s.layer}
@@ -188,6 +248,47 @@ export function WorldMap({ time, dark, station, target, spots, onSpot, onPoint }
             />
           )}
         </svg>
+      )}
+      {shownPin && (
+        <button
+          type="button"
+          className={s.pin}
+          aria-label={`Pin at ${toLocator(shownPin)}. Move it with the arrow keys.`}
+          title="Drag to see the reach from another place"
+          style={{ left: `${x(shownPin.lon) / 3.6}%`, top: `${((y(shownPin.lat) - TOP) / TALL) * 100}%` }}
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            const tip = e.currentTarget.getBoundingClientRect()
+            // Stays under the pointer as it was picked up.
+            grab.current = [tip.left + tip.width / 2 - e.clientX, tip.bottom - e.clientY]
+          }}
+          onPointerMove={(e) => {
+            e.stopPropagation()
+            if (!grab.current) return
+            const [dx, dy] = grab.current
+            const at = pointOf({ clientX: e.clientX + dx, clientY: e.clientY + dy })
+            setMoving({ lon: at.lon, lat: Math.min(84, Math.max(-79, at.lat)) })
+          }}
+          onPointerUp={() => {
+            grab.current = null
+            if (moving) onPin(moving)
+            setMoving(null)
+          }}
+          onPointerCancel={() => {
+            grab.current = null
+            setMoving(null)
+          }}
+          onKeyDown={(e) => {
+            const move = MOVES[e.key]
+            if (!move) return
+            e.preventDefault()
+            const lat = Math.min(84, Math.max(-79, shownPin.lat + move[0]))
+            onPin({ lat, lon: wrap(shownPin.lon + move[1]) })
+          }}
+        >
+          <Icon name="location_on_fill" size={32} />
+        </button>
       )}
       {tip && (
         <div

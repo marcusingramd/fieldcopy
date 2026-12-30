@@ -6,7 +6,9 @@ import {
   EXPANDED,
   Icon,
   Link,
+  Message,
   Select,
+  Slider,
   Switch,
   Text,
   TextField,
@@ -17,7 +19,11 @@ import {
   shape,
 } from '../ui'
 import { WorldMap } from '../shack/WorldMap'
-import { BAND_NAMES, WEATHER, bandOf, spotsOf, useFeed, type Latest, type Spot } from '../shack/feeds'
+import { BAND_NAMES, SUNSPOTS, WEATHER, bandOf, spotsOf, useFeed, type Latest, type Spot } from '../shack/feeds'
+import type { SpaceWeather as Weather } from '../shack/feeds'
+import { ForecastChart, ForecastLegend } from '../shack/forecast/BandForecast'
+import { MHZ } from '../shack/forecast/grid'
+import { useForecast } from '../shack/forecast/useForecast'
 import { AROUND_KM, bearing, distanceKm, toLocator, type Point } from '../shack/geo'
 import { findPlace, tidy } from '../shack/places'
 import { height, nextSun, overhead } from '../shack/sun'
@@ -57,6 +63,7 @@ const useStyles = makeStyles({
   head: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '4px 16px' },
   form: { display: 'flex', flexWrap: 'wrap', alignItems: 'start', gap: '12px', '& > .field': { flex: '1 1 200px' } },
   buttons: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', minHeight: '56px' },
+  actions: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
   legend: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -65,6 +72,14 @@ const useStyles = makeStyles({
     '& > span': { display: 'flex', alignItems: 'center', gap: '8px' },
   },
   mark: { width: '12px', height: '12px', flexShrink: 0 },
+  fields: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    gap: '12px',
+    [COMPACT]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+  },
+  hour: { display: 'flex', alignItems: 'center', gap: '16px', '& > .slider': { flex: 1 }, minHeight: '40px' },
+  clock: { width: '84px', flexShrink: 0 },
   target: { display: 'flex', flexWrap: 'wrap', gap: '12px 32px' },
   tiles: {
     display: 'grid',
@@ -236,9 +251,8 @@ function Updated({ at, failed, now }: Pick<Latest<unknown>, 'at' | 'failed'> & {
   )
 }
 
-function SpaceWeather({ now }: { now: number }) {
+function SpaceWeather({ data, at, failed, now }: Latest<Weather> & { now: number }) {
   const s = useStyles()
-  const { data, at, failed } = useFeed('weather', WEATHER)
   const show = (value: number | string | null | undefined, unit = '') => (value == null ? '–' : `${value}${unit}`)
   const level = (letter: string, value: number | null | undefined) => (value == null ? '–' : `${letter}${value}`)
   const tiles: [string, string, boolean?][] = [
@@ -276,6 +290,23 @@ function SpaceWeather({ now }: { now: number }) {
   )
 }
 
+/** The signal that each mode needs, in dB over the noise in 1 Hz. */
+const MODES = {
+  morse: { name: 'Morse', needed: 24 },
+  voice: { name: 'Voice', needed: 38 },
+  ft8: { name: 'FT8', needed: 13 },
+}
+const WATTS = [5, 10, 25, 50, 100, 200, 400, 1000]
+const ANTENNAS = [
+  { value: '0', label: 'Vertical or low wire' },
+  { value: '2', label: 'Dipole' },
+  { value: '7', label: 'Beam' },
+]
+/** P.533 is based on the older sunspot number, which is about 0.7 of the one in use since 2015. */
+const OLDER = 0.7
+/** About the middle of the solar cycle, for when NOAA's forecast can't be had. */
+const TYPICAL = 80
+
 interface Target extends Point {
   name: string
   where?: string
@@ -294,12 +325,42 @@ export function Shack() {
   const [search, setSearch] = useState('')
   const [missing, setMissing] = useState(false)
   const station = findPlace(shack.station)
+  /** Where the pin was moved, or null while it is at the station. */
+  const [moved, setMoved] = useState<Point | null>(null)
+  const pin = moved ?? station
+  const rough = !moved && !!station?.country
+  /** The hour that the forecast is for, or null for the current one. */
+  const [chosenHour, setHour] = useState<number | null>(null)
   const sun = overhead(now)
 
   const { data, at, failed } = useFeed(...spotsOf(shack.source, shack.band))
   const spots = (data ?? []).filter(
     (p) => (!shack.morse || p.mode === 'CW') && (!shack.band || bandOf(p.khz) === shack.band),
   )
+
+  const weather = useFeed('weather', WEATHER)
+  const { data: cycle } = useFeed('sunspots', SUNSPOTS)
+  const today = new Date(now)
+  const sunspots = Math.round((cycle?.[today.toISOString().slice(0, 7)] ?? TYPICAL) * OLDER)
+  const thisHour = today.getUTCHours()
+  const hour = chosenHour ?? thisHour
+  const reachBand = shack.reachBand in MHZ ? shack.reachBand : '20 m'
+  const {
+    chart,
+    reach,
+    failed: noForecast,
+  } = useForecast({
+    conditions: {
+      month: today.getUTCMonth() + 1,
+      sunspots: Math.max(1, sunspots),
+      power: 10 * Math.log10(shack.watts / 1000) + shack.gain,
+      needed: MODES[shack.mode].needed,
+    },
+    from: pin && { lat: pin.lat, lon: pin.lon },
+    to: target && { lat: target.lat, lon: target.lon },
+    reach: shack.reach ? { band: reachBand, hour } : null,
+  })
+  const disturbed = !!weather.data && ((weather.data.k ?? 0) >= 5 || !!weather.data.blackout || !!weather.data.storm)
 
   const length = (km: number) =>
     `${Math.round(shack.units === 'miles' ? km / 1.609344 : km).toLocaleString()} ${shack.units === 'miles' ? 'mi' : 'km'}`
@@ -328,22 +389,19 @@ export function Shack() {
       setTarget({ ...place, name: tidy(search), where: place.country ?? undefined, rough: place.country !== null })
   }
 
-  const chosen = station &&
+  const chosen = pin &&
     target && {
-      distance: (target.rough || station.country ? 'About ' : '') + length(distanceKm(station, target)),
-      bearing: direction(bearing(station, target)),
+      distance: (target.rough || rough ? 'About ' : '') + length(distanceKm(pin, target)),
+      bearing: direction(bearing(pin, target)),
     }
 
   const facts: [string, string][] = []
   if (target) {
-    if (station && chosen)
+    if (pin && chosen)
       facts.push(
         ['Distance', chosen.distance],
         ['Bearing', chosen.bearing],
-        [
-          'Long path',
-          `${direction(bearing(station, target) + 180)}, ${length(AROUND_KM - distanceKm(station, target))}`,
-        ],
+        ['Long path', `${direction(bearing(pin, target) + 180)}, ${length(AROUND_KM - distanceKm(pin, target))}`],
       )
     facts.push(['Locator', target.rough ? toLocator(target).slice(0, 4) : toLocator(target)], ['Light', light(target)])
   }
@@ -386,13 +444,16 @@ export function Shack() {
       <div className={s.columns}>
         <div className={s.column}>
           <WorldMap
-            time={now}
+            time={chosenHour === null ? now : new Date(now).setUTCHours(chosenHour, 0, 0, 0)}
             dark={`${settings.theme} ${settings.color}`}
             station={station}
             target={target}
+            pin={pin}
+            reach={reach}
             spots={spots}
             onSpot={choose}
             onPoint={(p) => setTarget({ ...p, name: toLocator(p), rough: false })}
+            onPin={setMoved}
           />
           <Text type="body-small" className={s.legend}>
             <span>
@@ -414,6 +475,102 @@ export function Shack() {
               Gray line
             </span>
           </Text>
+          {pin && shack.reach && <ForecastLegend band={reachBand} />}
+          <section className={s.card}>
+            <div className={s.head}>
+              <Text as="h2" type="title-medium" className={s.heading}>
+                Band forecast
+              </Text>
+              {pin && (
+                <Text type="body-small" className={s.muted}>
+                  {today.toLocaleDateString(undefined, { month: 'long', timeZone: 'UTC' })}, from{' '}
+                  {moved ? toLocator(moved) : shack.station}
+                </Text>
+              )}
+            </div>
+            <div className={s.fields}>
+              <Select
+                label="Band"
+                value={reachBand}
+                onChange={(band) => change({ reachBand: band })}
+                options={Object.keys(MHZ).map((b) => ({ value: b, label: b }))}
+              />
+              <Select
+                label="Mode"
+                value={shack.mode}
+                onChange={(mode) => change({ mode: mode as ShackSettings['mode'] })}
+                options={Object.entries(MODES).map(([value, { name }]) => ({ value, label: name }))}
+              />
+              <Select
+                label="Power"
+                value={String(shack.watts)}
+                onChange={(watts) => change({ watts: Number(watts) })}
+                options={WATTS.map((w) => ({ value: String(w), label: `${w} W` }))}
+              />
+              <Select
+                label="Antenna"
+                value={String(shack.gain)}
+                onChange={(gain) => change({ gain: Number(gain) })}
+                options={ANTENNAS}
+              />
+            </div>
+            <div className={s.hour}>
+              <Text type="title-small" className={s.clock}>
+                {String(hour).padStart(2, '0')}:00 UTC
+              </Text>
+              <Slider
+                label="Hour"
+                text={`${hour}:00 UTC`}
+                min={0}
+                max={23}
+                step={1}
+                value={hour}
+                onChange={(h) => setHour(h)}
+              />
+              <Button idle={chosenHour === null} onClick={() => setHour(null)}>
+                Now
+              </Button>
+            </div>
+            <Switch label="Show reach on the map" checked={shack.reach} onChange={(on) => change({ reach: on })} />
+            {noForecast && <Message tone="error">The forecast couldn't load. Check your connection.</Message>}
+            {disturbed && (
+              <Message tone="warning">
+                The sun is disturbing radio at the moment, so bands may be worse than in the forecast.
+              </Message>
+            )}
+            {!pin ? (
+              <Text className={s.muted}>Enter your station, or choose a place on the map and move the pin there.</Text>
+            ) : !target ? (
+              <Text className={s.muted}>Choose a station or a place on the map to see every band by hour.</Text>
+            ) : (
+              chart && (
+                <>
+                  <Text type="title-small">To {target.name}</Text>
+                  <ForecastChart
+                    chart={chart}
+                    band={reachBand}
+                    hour={hour}
+                    now={thisHour}
+                    onChoose={(band, h) => {
+                      change({ reachBand: band })
+                      setHour(h === thisHour ? null : h)
+                    }}
+                  />
+                </>
+              )
+            )}
+            {pin && target && <ForecastLegend />}
+            {(moved || target) && (
+              <div className={s.actions}>
+                {target && (
+                  <Button onClick={() => setMoved({ lat: target.lat, lon: target.lon })}>
+                    Move pin to {target.name}
+                  </Button>
+                )}
+                {moved && station && <Button onClick={() => setMoved(null)}>Move pin to your station</Button>}
+              </div>
+            )}
+          </section>
           <section className={s.card}>
             <Text as="h2" type="title-medium" className={s.heading}>
               Distance and bearing
@@ -453,7 +610,7 @@ export function Shack() {
               </>
             )}
           </section>
-          <SpaceWeather now={now} />
+          <SpaceWeather {...weather} now={now} />
         </div>
         <section className={mergeClasses(s.card, s.spots)}>
           <div className={s.head}>
@@ -533,7 +690,12 @@ export function Shack() {
         <Link href="https://www.swpc.noaa.gov" external>
           NOAA
         </Link>
-        . These sites can see your IP address, but your station's location is not sent to them.
+        . The band forecast uses the ITU's{' '}
+        <Link href="https://www.itu.int/rec/R-REC-P.533/en" external>
+          P.533
+        </Link>{' '}
+        method, for typical conditions in the month. These sites can see your IP address, but your station's location is
+        not sent to them.
       </Text>
     </div>
   )

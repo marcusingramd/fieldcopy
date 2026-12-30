@@ -52,6 +52,14 @@ export interface ShackSettings {
   band: string
   /** Leaves out spots in other modes. */
   morse: boolean
+  /** Whether the map shows how far a band reaches, and which. */
+  reach: boolean
+  reachBand: string
+  /** What the forecasts are for. */
+  mode: 'morse' | 'voice' | 'ft8'
+  watts: number
+  /** The antenna's gain in dBi. */
+  gain: number
 }
 
 export interface Settings extends AudioSettings {
@@ -133,6 +141,11 @@ export const DEFAULT_SETTINGS: Settings = {
     source: 'dx',
     band: '',
     morse: true,
+    reach: true,
+    reachBand: '20 m',
+    mode: 'morse',
+    watts: 100,
+    gain: 2,
   },
   theme: 'system',
   color: 'spruce',
@@ -200,6 +213,11 @@ function parseShack(raw: unknown): ShackSettings {
     source: raw.source === 'pota' || raw.source === 'sota' ? raw.source : 'dx',
     band: typeof raw.band === 'string' ? raw.band.slice(0, 8) : '',
     morse: raw.morse !== false,
+    reach: raw.reach !== false,
+    reachBand: typeof raw.reachBand === 'string' ? raw.reachBand.slice(0, 8) : base.reachBand,
+    mode: raw.mode === 'voice' || raw.mode === 'ft8' ? raw.mode : 'morse',
+    watts: clamp(raw.watts, 1, 2000, base.watts),
+    gain: clamp(raw.gain, -10, 20, base.gain),
   }
 }
 
