@@ -10,6 +10,16 @@ npm run dev
 npm run build
 ```
 
+## Interface
+
+The interface follows [Material Design 3](https://m3.material.io/). Its components are in `src/ui`. The colors in `src/ui/schemes.ts` are made by `tools/theme/schemes.mjs`. To change them:
+
+```
+npm install --no-save @material/material-color-utilities esbuild
+npx esbuild tools/theme/schemes.mjs --bundle --platform=node --format=esm --outfile=schemes.tmp.mjs
+node schemes.tmp.mjs src/ui/schemes.ts
+```
+
 ## Letter model
 
 The fast and conversation modes read letters with the small [DeepCW](https://github.com/e04/web-deep-cw-decoder) model, trained further on generated signals with noise and fading and on some real recordings. The scripts are in `tools/letters` and need the same Python packages. Run the first line a few times with different file names to use every processor core.

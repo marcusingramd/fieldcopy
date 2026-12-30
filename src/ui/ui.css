@@ -645,6 +645,9 @@
     border-end-start-radius: 16px;
     border-end-end-radius: 16px;
   }
+  .item > h2 {
+    border-radius: inherit;
+  }
   .panel-head {
     display: flex;
     align-items: center;

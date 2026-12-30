@@ -80,7 +80,7 @@ const useStyles = makeStyles({
   wrong: { color: color.error },
   muted: { color: color.onSurfaceVariant },
   big: { fontSize: '96px', lineHeight: '112px', fontWeight: 600 },
-  controls: { display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '12px' },
+  controls: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '12px' },
 })
 
 /** Words get faster as they are copied and slower when missed, which settles at the user's copying speed. */

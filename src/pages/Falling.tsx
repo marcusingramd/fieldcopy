@@ -74,6 +74,8 @@ const useStyles = makeStyles({
     flex: 1,
     overflow: 'hidden',
     borderBottom: `2px solid ${color.outline}`,
+    borderRadius: '16px 16px 0 0',
+    backgroundColor: color.surfaceContainer,
   },
   signal: {
     position: 'absolute',

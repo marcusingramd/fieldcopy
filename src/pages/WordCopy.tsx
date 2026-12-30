@@ -90,7 +90,7 @@ const useStyles = makeStyles({
   muted: { color: color.onSurfaceVariant },
   body: { maxWidth: '400px', textAlign: 'center' },
   big: { fontSize: '96px', lineHeight: '112px', fontWeight: 600 },
-  controls: { display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '12px' },
+  controls: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '12px' },
 })
 
 export function WordCopy({ onExit }: { onExit: () => void }) {
