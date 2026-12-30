@@ -357,8 +357,8 @@ export function App() {
               </ErrorBoundary>
             </main>
             <footer className={s.footer}>
-              <Link href="https://github.com/marcusingramd/morse-trainer" external>
-                marcusingramd/morse-trainer
+              <Link href="https://github.com/marcusingramd/fieldcopy" external>
+                marcusingramd/fieldcopy
               </Link>{' '}
               on GitHub
               <div>Version {import.meta.env.VITE_VERSION}</div>
