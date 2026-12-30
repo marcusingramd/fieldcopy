@@ -1,9 +1,29 @@
 const JUST_OPENED = 15_000
 const CHECK_EVERY = 60 * 60 * 1000
+/** How long a new version may take to arrive before reloading without it. */
+const PATIENCE = 10_000
 
 let waiting = false
 /** Whether a new version has replaced this one, which can then load no more files. */
 export const updateReady = () => waiting
+
+/** Reloads after a failure, first fetching a new version if there is one, as that may have the fix. */
+export async function reloadNewest() {
+  const wait = new Promise((resolve) => setTimeout(resolve, PATIENCE))
+  const fetched = async () => {
+    const registration = await navigator.serviceWorker?.getRegistration()
+    await registration?.update()
+    const next = registration?.installing ?? registration?.waiting
+    if (!next || waiting) return
+    await new Promise<void>((resolve) => {
+      next.addEventListener('statechange', () => {
+        if (next.state === 'activated' || next.state === 'redundant') resolve()
+      })
+    })
+  }
+  await Promise.race([wait, fetched().catch(() => {})])
+  location.reload()
+}
 
 /**
  * The offline copy is shown first, so a new version arrives while the old one is open.

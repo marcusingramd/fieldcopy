@@ -286,7 +286,7 @@ export function Decoder() {
     talking && conversation.messages.length ? `${conversationText(conversation)}\n\nDecoded text: ${raw}` : raw
 
   return (
-    <div className={mergeClasses(s.root, s.wide)} data-busy>
+    <div className={mergeClasses(s.root, s.wide)} data-busy={status === 'listening' || !!raw || unsaved || undefined}>
       <div className={s.bar}>
         <Text as="h1" size={500} weight="bold" style={{ margin: 0 }}>
           Decoder
