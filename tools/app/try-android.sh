@@ -68,5 +68,7 @@ adb shell am start -W -n $app/.MainActivity > /dev/null
 press "Logbook" && press "W1ABC" || works=1
 sleep 2
 adb exec-out screencap -p > logbook.png
-adb logcat -d | grep -E "AndroidRuntime|FATAL|UnsatisfiedLink|RustStdoutStderr|DEBUG  *:|Tauri|chromium.*(ERROR|CONSOLE)" | tail -60
+echo "Crashes:"
+adb logcat -d -b crash | tail -80
+adb logcat -d | grep -E "UnsatisfiedLink|RustStdoutStderr|ActivityManager: (Process $app|Killing .*$app)|lowmemorykiller.*$app|libc  *: Fatal|chromium.*(ERROR|CONSOLE)" | tail -40
 exit $works

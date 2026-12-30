@@ -228,6 +228,13 @@ class ScreensTest {
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     fun conversationTablet() = conversation("conversation-tablet")
 
+    @Test
+    fun conversationEmpty() {
+        val sound = sound()
+        show(Page.Decoder) { DecoderScreen(Decoding(Status.Ready), Conversation(), Settings(mode = Mode.Conversation), sound, emptyList(), false, null, actions) }
+        save("conversation-empty")
+    }
+
     private val log: Logbook
         get() {
             val now = System.currentTimeMillis().let { it - it % 86_400_000 + 53_000_000 }
