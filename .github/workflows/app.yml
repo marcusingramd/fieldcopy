@@ -99,6 +99,9 @@ jobs:
         with:
           workspaces: android/core
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          # Only the main branch keeps downloads otherwise, which doesn't build the apps.
+          cache-read-only: false
       - name: Get the signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
