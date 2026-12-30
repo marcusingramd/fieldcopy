@@ -6,7 +6,12 @@ import type { DecoderStats, Engine } from '../decoder/worker'
 import type { DecoderMode } from '../lib/store'
 
 const useStyles = makeStyles({
-  root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '24px' },
+  root: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
+    alignItems: 'start',
+    gap: '24px 32px',
+  },
   group: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '4px' },
   heading: { margin: 0 },
   list: { margin: 0 },

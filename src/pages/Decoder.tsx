@@ -58,23 +58,19 @@ const useStyles = makeStyles({
     margin: '0 auto',
   },
   wide: { [WIDE]: { maxWidth: 'none' } },
-  /** Next to each other on wide screens, below each other on others. */
+  /** The conversation is next to the rest on wide screens. */
   columns: {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
     gap: '16px',
     [WIDE]: {
       gap: '16px 24px',
-      gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)',
-      gridTemplateRows: 'auto 1fr',
+      gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+      gridTemplateRows: 'auto auto 1fr',
       alignItems: 'start',
     },
   },
-  talking: {
-    [WIDE]: { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gridTemplateRows: 'auto auto 1fr' },
-  },
   left: { [WIDE]: { gridColumn: '1' } },
-  right: { [WIDE]: { gridColumn: '2', gridRow: '1 / span 2' } },
   column: { display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 },
   conversation: {
     [WIDE]: {
@@ -103,7 +99,8 @@ const useStyles = makeStyles({
   controls: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', maxWidth: '480px' },
   advanced: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '24px' },
   setting: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '8px' },
-  tall: { [WIDE]: { height: 'calc(24px + round(down, clamp(128px, 100dvh - 462px, 448px), 32px))' } },
+  /** Leaves room for the closed settings below it. */
+  tall: { [WIDE]: { height: 'calc(24px + round(down, clamp(128px, 100dvh - 592px, 448px), 32px))' } },
   morse: {
     height: '108px',
     backgroundColor: color.surfaceContainerHighest,
@@ -313,7 +310,7 @@ export function Decoder() {
           />
         </div>
       </div>
-      <div className={mergeClasses(s.columns, talking && s.talking)}>
+      <div className={talking ? s.columns : s.column}>
         <div className={mergeClasses(s.column, s.left)}>
           {canShare && (
             <ButtonGroup
@@ -410,7 +407,7 @@ export function Decoder() {
             </span>
           </div>
         </div>
-        <div className={mergeClasses(s.column, talking ? s.left : s.right)}>
+        <div className={mergeClasses(s.column, s.left)}>
           <Recordings recordings={recordings} unsaved={unsaved} onDelete={deleteRecording} />
           <Boxes>
             <Box title="Settings">
