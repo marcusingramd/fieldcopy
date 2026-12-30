@@ -60,7 +60,14 @@ const useStyles = makeStyles({
     maxWidth: '560px',
     margin: '0 auto',
   },
-  choice: { minWidth: 0, minHeight: '60px', padding: '8px 12px', touchAction: 'manipulation' },
+  choice: {
+    minWidth: 0,
+    height: 'auto',
+    minHeight: '60px',
+    padding: '8px 12px',
+    whiteSpace: 'normal',
+    touchAction: 'manipulation',
+  },
 })
 
 interface Props {
@@ -77,7 +84,7 @@ export function Prosigns({ level, onExit, onNext }: Props) {
   const [steps, setSteps] = useState(() => buildCodeRound(getData().progress, level))
   const [index, setIndex] = useState(0)
   const [answer, setAnswer] = useState<string | null>(null)
-  // Forward one for each right answer, back one for each wrong, as in Learn.
+  // Right answers so far. The level ends at CODE_PROMPTS.
   const [position, setPosition] = useState(0)
   const [results, setResults] = useState<{ id: string; correct: boolean }[]>([])
 
@@ -111,14 +118,9 @@ export function Prosigns({ level, onExit, onNext }: Props) {
     setResults([...results, { id: step.item.id, correct: ok }])
     if (ok) return setPosition(position + 1)
     replay()
-    setPosition(Math.max(0, position - 1))
     const at = Math.min(index + 1 + REQUEUE_AFTER, steps.length)
-    const next = steps.toSpliced(at, 0, codePrompt(group, step.item))
-    if (position > 0) {
-      const asked = steps.filter((x) => x.kind === 'prompt')
-      next.push(codePrompt(group, asked[Math.floor(Math.random() * asked.length)].item))
-    }
-    setSteps(next)
+    // The missed one returns shortly.
+    setSteps(steps.toSpliced(at, 0, codePrompt(group, step.item)))
   }
 
   useEffect(() => {

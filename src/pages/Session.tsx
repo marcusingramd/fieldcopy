@@ -5,18 +5,7 @@ import { Keypad } from '../components/Keypad'
 import { SilentToggle } from '../components/SilentToggle'
 import { play, stop } from '../lib/audio'
 import { keepStorage } from '../lib/device'
-import {
-  MODES,
-  PASS,
-  PROMPTS,
-  buildPrompts,
-  isDone,
-  isMastered,
-  pickReview,
-  poolFor,
-  recordAnswer,
-  type Mode,
-} from '../lib/levels'
+import { MODES, PASS, PROMPTS, buildPrompts, isDone, isMastered, poolFor, recordAnswer, type Mode } from '../lib/levels'
 import { getData, updateProgress, useData } from '../lib/store'
 import { inToolbar, useKeydown } from '../lib/useKeydown'
 
@@ -87,7 +76,7 @@ export function Session({ mode, level, onExit, onNext }: Props) {
   const [steps, setSteps] = useState(() => buildSteps(mode, level))
   const [index, setIndex] = useState(0)
   const [answer, setAnswer] = useState<string | null>(null)
-  // Forward one for each right answer, back one for each wrong. The level ends at PROMPTS.
+  // Right answers so far. The level ends at PROMPTS.
   const [position, setPosition] = useState(0)
   const [results, setResults] = useState<{ char: string; correct: boolean }[]>([])
 
@@ -117,12 +106,9 @@ export function Session({ mode, level, onExit, onNext }: Props) {
       return
     }
     replay()
-    setPosition(Math.max(0, position - 1))
-    // The missed character returns shortly. Losing a position adds one more prompt at the end.
+    // The missed character returns shortly.
     const at = Math.min(index + 1 + REQUEUE_AFTER, steps.length)
-    const next = steps.toSpliced(at, 0, { kind: 'prompt', char: step.char })
-    if (position > 0) next.push({ kind: 'prompt', char: pickReview(getData().progress, pool) })
-    setSteps(next)
+    setSteps(steps.toSpliced(at, 0, { kind: 'prompt', char: step.char }))
   }
 
   const restart = () => {
