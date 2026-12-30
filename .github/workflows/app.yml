@@ -58,17 +58,34 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev librsvg2-dev patchelf imagemagick
       - run: npm ci
       - run: cargo test --release --target ${{ matrix.target }} -p fieldcopy-decoder -- --nocapture --test-threads 1
         working-directory: src-tauri
       - run: npx tauri build --target ${{ matrix.target }} --bundles ${{ runner.os == 'Linux' && 'deb' || 'nsis' }}
+      - name: Try it on the system that Raspberry Pi OS is made from
+        if: runner.os == 'Linux'
+        run: |
+          mkdir try
+          cp src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb try/fieldcopy.deb
+          docker run --rm --shm-size 1g -v "$PWD/try:/try" debian:12 bash -c '
+            apt-get update -qq && apt-get install -y -qq /try/fieldcopy.deb xvfb dbus-x11 imagemagick > /dev/null 2>&1
+            cat /usr/share/applications/*ieldcopy.desktop
+            Xvfb :1 -screen 0 1024x600x24 & export DISPLAY=:1
+            dbus-run-session -- fieldcopy & app=$!
+            sleep 20
+            import -window root /try/screen.png
+            identify -format "%k colors\n" /try/screen.png
+            kill -0 $app'
+          # An empty window has only a few.
+          test "$(identify -format %k try/screen.png)" -gt 50
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
           path: |
             src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
             src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+            try/screen.png
           if-no-files-found: error
 
   android:
@@ -99,9 +116,11 @@ jobs:
         run: |
           if [ -z "$KEYSTORE" ]; then echo "No key, so this version can't update another."; exit; fi
           echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/fieldcopy.jks"
+          # It is named differently by each tool that makes one.
+          alias=$(keytool -list -keystore "$RUNNER_TEMP/fieldcopy.jks" -storepass "$PASSWORD" | grep PrivateKeyEntry | cut -d, -f1)
           {
             echo "storeFile=$RUNNER_TEMP/fieldcopy.jks"
-            echo "keyAlias=fieldcopy"
+            echo "keyAlias=$alias"
             echo "password=$PASSWORD"
           } > src-tauri/gen/android/keystore.properties
       - run: npx tauri android build --apk --target aarch64
