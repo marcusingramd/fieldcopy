@@ -309,6 +309,10 @@ export function TextArea({ label, value, spellCheck, onChange }: TextAreaProps) 
 }
 
 interface TextFieldProps {
+  /** A callsign or another code unless it says otherwise. */
+  kind?: 'code' | 'words' | 'number' | 'date' | 'time'
+  placeholder?: string
+  ref?: Ref<HTMLInputElement>
   label: string
   value: string
   hint?: string
@@ -316,17 +320,21 @@ interface TextFieldProps {
   onChange: (value: string) => void
 }
 
-/** For a callsign or another code, so nothing is corrected. */
-export function TextField({ label, value, hint, error, onChange }: TextFieldProps) {
+/** Nothing typed is corrected, as it may be a callsign or another code. */
+export function TextField({ kind = 'code', placeholder, ref, label, value, hint, error, onChange }: TextFieldProps) {
   const id = useId()
   return (
     <div className="field">
       <div className="box">
         <label htmlFor={id}>{label}</label>
         <input
+          ref={ref}
           id={id}
+          type={kind === 'date' || kind === 'time' ? kind : 'text'}
+          inputMode={kind === 'number' ? 'decimal' : undefined}
+          placeholder={placeholder}
           value={value}
-          autoCapitalize="characters"
+          autoCapitalize={kind === 'words' ? 'words' : 'characters'}
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}

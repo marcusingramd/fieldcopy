@@ -51,15 +51,18 @@ export function useKey(active: boolean, handlers: Handlers) {
     const forButton = (e: KeyboardEvent) =>
       (e.key === ' ' || e.key === 'Enter') &&
       !!(e.target as HTMLElement).matches?.(':is(button, a, input, [role]):focus-visible')
+    /** What is typed into a field isn't keyed. */
+    const forText = (e: KeyboardEvent) => (e.target as HTMLElement).matches?.('input:not([type=range]), textarea')
     const onDown = (e: KeyboardEvent) => {
       const contact = contactFor(e.code)
-      if (!contact || forButton(e)) return
+      if (!contact || forButton(e) || forText(e)) return
       e.preventDefault()
       if (!e.repeat) press(contact)
     }
     const onUp = (e: KeyboardEvent) => {
       const contact = contactFor(e.code)
       if (!contact) return
+      if (forText(e) && !down.includes(contact)) return
       release(contact)
       if (!forButton(e)) e.preventDefault()
     }

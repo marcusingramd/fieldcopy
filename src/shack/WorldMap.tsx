@@ -167,6 +167,8 @@ interface Props {
   pin: Point | null
   reach: Reach | null
   spots: Spot[]
+  /** Whether a spot's station is in the log. */
+  worked: (spot: Spot) => boolean
   onSpot: (spot: Spot) => void
   onPoint: (point: Point) => void
   onPin: (point: Point) => void
@@ -174,7 +176,20 @@ interface Props {
   children: (full: boolean) => ReactNode
 }
 
-export function WorldMap({ time, dark, station, target, pin, reach, spots, onSpot, onPoint, onPin, children }: Props) {
+export function WorldMap({
+  time,
+  dark,
+  station,
+  target,
+  pin,
+  reach,
+  spots,
+  worked,
+  onSpot,
+  onPoint,
+  onPin,
+  children,
+}: Props) {
   const s = useStyles()
   const root = useRef<HTMLDivElement>(null)
   const night = useRef<HTMLCanvasElement>(null)
@@ -429,17 +444,21 @@ export function WorldMap({ time, dark, station, target, pin, reach, spots, onSpo
                 strokeLinejoin="round"
               />
             ))}
-            {shown.map((p) => (
-              <circle
-                key={p.id}
-                cx={x(p.lon)}
-                cy={y(p.lat)}
-                r={5 * px}
-                fill={color.primary}
-                stroke={color.surface}
-                strokeWidth={2 * px}
-              />
-            ))}
+            {shown.map((p) => {
+              // A ring if every station there was worked.
+              const ring = placed.every((q) => q.lat !== p.lat || q.lon !== p.lon || worked(q))
+              return (
+                <circle
+                  key={p.id}
+                  cx={x(p.lon)}
+                  cy={y(p.lat)}
+                  r={(ring ? 4.5 : 5) * px}
+                  fill={ring ? color.surface : color.primary}
+                  stroke={ring ? color.primary : color.surface}
+                  strokeWidth={(ring ? 3 : 2) * px}
+                />
+              )
+            })}
             {target && (
               <circle
                 cx={x(target.lon)}

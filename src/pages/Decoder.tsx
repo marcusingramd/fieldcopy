@@ -15,7 +15,11 @@ import {
 } from '../ui'
 import { Activity } from '../components/Activity'
 import { Box, Boxes } from '../components/Box'
-import { Conversation, conversationText } from '../components/Conversation'
+import { Conversation, conversationText, title } from '../components/Conversation'
+import { ContactDialog, type Draft } from '../components/ContactForm'
+import type { Station } from '../decoder/conversation'
+import { baseCall } from '../log/contact'
+import { useLog } from '../log/log'
 import { DecoderDetails } from '../components/DecoderDetails'
 import { DecoderModes, ModeMenu } from '../components/DecoderModes'
 import { Marked } from '../components/Marked'
@@ -223,6 +227,24 @@ export function Decoder() {
     output.current?.scrollTo(0, output.current.scrollHeight)
   }, [copy, pending])
 
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const { activations } = useLog()
+  const log = (station: Station) => {
+    const own = getData().settings.log.call
+    const me = conversation.stations.find((x) => x.call !== null && own && baseCall(x.call) === baseCall(own))
+    /** As numbers, where 9 and 0 were cut to N and T. */
+    const digits = (report: string) => report.replaceAll('N', '9').replaceAll('T', '0')
+    setDraft({
+      call: station.call ?? '',
+      name: station.name ? title(station.name) : '',
+      place: station.place ? title(station.place) : '',
+      time: conversation.messages.find((m) => m.station === station.id)?.from,
+      mode: 'CW',
+      ...(station.report && { sent: digits(station.report) }),
+      ...(me?.report && { received: digits(me.report) }),
+    })
+  }
+
   const { decoderChosen } = useDevice()
   /** Whether anything has to be downloaded, or null until that is known. */
   const [downloads, setDownloads] = useState<boolean | null>(null)
@@ -379,7 +401,7 @@ export function Decoder() {
         </div>
         {talking && (
           <div className={mergeClasses(s.column, s.conversation)}>
-            <Conversation conversation={conversation} full={decoder.plain} onFull={writeOut} />
+            <Conversation conversation={conversation} full={decoder.plain} onFull={writeOut} onLog={log} />
           </div>
         )}
         <div className={mergeClasses(s.column, s.left)}>
@@ -525,6 +547,13 @@ export function Decoder() {
           </Boxes>
         </div>
       </div>
+      {draft && (
+        <ContactDialog
+          draft={draft}
+          activation={activations.find((a) => a.to === null)}
+          onClose={() => setDraft(null)}
+        />
+      )}
       <Text className={s.muted} type="body-small">
         The sound is decoded on your device and is never uploaded. Uses{' '}
         <Link href="https://github.com/e04/web-deep-cw-decoder" external>

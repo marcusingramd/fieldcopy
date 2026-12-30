@@ -109,6 +109,25 @@ export const ShackThumb = () => (
   </Thumb>
 )
 
+export const LogbookThumb = () => (
+  <Thumb tone="primary">
+    <rect x="24" y="10" width="48" height="44" rx="5" fill="none" stroke="currentColor" strokeWidth="2.5" />
+    {[21, 32, 43].map((y) => (
+      <g key={y}>
+        <circle cx="34" cy={y} r="2.5" />
+        <path d={`M42 ${y}h21`} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" opacity="0.6" />
+      </g>
+    ))}
+  </Thumb>
+)
+
+export const ContactsThumb = () => (
+  <Thumb tone="primary">
+    <path d="M18 12h34a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5H30l-8 7v-7h-4a5 5 0 0 1-5-5V17a5 5 0 0 1 5-5z" opacity="0.6" />
+    <path d="M64 24h14a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5h-4v7l-8-7H46a5 5 0 0 1-5-5v-2h12a9 9 0 0 0 9-9z" />
+  </Thumb>
+)
+
 export const KeyerThumb = () => (
   <Thumb tone="tertiary">
     <rect x="16" y="14" width="64" height="36" rx="4" fill="none" stroke="currentColor" strokeWidth="2.5" />

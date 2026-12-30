@@ -84,8 +84,8 @@ function DeleteEverything() {
           })
         }}
       >
-        This deletes your progress, scores, settings, station, decoded text and recordings from this browser. You can't
-        undo this. To keep a copy, first export a backup in Settings and save your recordings.
+        This deletes your log, progress, scores, settings, station, decoded text and recordings from this browser. You
+        can't undo this. To keep a copy, first export a backup in Settings and save your recordings.
       </Confirm>
     </>
   )
@@ -127,6 +127,10 @@ export function About() {
           expected number of sunspots, your power, antenna and mode to estimate on how many days of the month a signal
           should get through. It doesn't know about today's conditions.
         </Part>
+        <Part title="Logbook">
+          The <Link href="#logbook">logbook</Link> keeps your contacts, with a count for parks and summits. It works
+          without a connection, and saves the log as an ADIF file, which other logs and award sites can read.
+        </Part>
         <Part title="Learn and Practice">
           <Link href="#learn">Learn</Link> adds a few characters at a time and moves on as you get them right.{' '}
           <Link href="#practice">Practice</Link> uses the characters you have met, and scores more for harder ones.
@@ -138,9 +142,9 @@ export function About() {
           Fieldcopy has no server of its own that collects anything. There is no tracking, no analytics and no cookies.
         </Part>
         <Part title="What is kept on your device">
-          Your name, progress, scores, settings and station are saved in this browser. So are the last decoded text,
-          your recordings with their text and corrections, and the latest spots and space weather. None of it is sent to
-          us.
+          Your callsign, progress, scores, settings, station and log are saved in this browser. So are the last decoded
+          text, your recordings with their text and corrections, and the latest spots and space weather. None of it is
+          sent to us.
         </Part>
         <Part title="Microphone and tab sound">
           Your browser asks before the decoder can listen. The sound is decoded on your device and is never uploaded. It
@@ -149,6 +153,10 @@ export function About() {
         <Part title="Recordings">
           Recordings stay on your device until you delete them, and only leave it if you save or share the file. They
           can hold other people's callsigns, names and voices, so think of them before you share one.
+        </Part>
+        <Part title="Logbook">
+          Your log is never uploaded. It leaves your device only if you export it or a backup and share the file. It
+          holds other people's callsigns, names and places.
         </Part>
         <Part title="Location">
           Shack only asks for your location if you press Use my location. It keeps a locator, which is a square of a few
@@ -173,8 +181,8 @@ export function About() {
         </Part>
         <Part title="Deleting your data">
           Reset progress in <Link href="#options">Settings</Link> deletes only your levels and scores. Delete everything
-          also deletes your settings, station, decoded text, recordings and downloaded decoder files. As nothing is kept
-          elsewhere, it can't be brought back.
+          also deletes your log, settings, station, decoded text, recordings and downloaded decoder files. As nothing is
+          kept elsewhere, it can't be brought back.
         </Part>
         <DeleteEverything />
       </Section>

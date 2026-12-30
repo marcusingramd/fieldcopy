@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
-import { COMPACT, Icon, Link, Tabs, Text, color, makeStyles, mergeClasses, type IconName } from './ui'
+import { COMPACT, Icon, Link, Tabs, color, makeStyles, mergeClasses, type IconName } from './ui'
 import { applyTheme } from './ui/theme'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { InstallBanner } from './components/InstallBanner'
@@ -11,6 +11,7 @@ import type { Mode } from './lib/levels'
 import { openedPractice, useDevice } from './lib/device'
 import { useData } from './lib/store'
 import { About } from './pages/About'
+import { Contacts } from './pages/Contacts'
 import { Decoder } from './pages/Decoder'
 import { Falling } from './pages/Falling'
 import { Home } from './pages/Home'
@@ -19,6 +20,7 @@ import { Keying } from './pages/Keying'
 import { PracticePage } from './pages/PracticePage'
 import { Prosigns } from './pages/Prosigns'
 import { Learn } from './pages/Learn'
+import { Logbook } from './pages/Logbook'
 import { Reference } from './pages/Reference'
 import { Shack } from './pages/Shack'
 import { Session } from './pages/Session'
@@ -32,6 +34,7 @@ const PAGES: { id: string; name: string; icon: IconName; active: IconName }[] = 
   { id: 'decoder', name: 'Decoder', icon: 'headphones', active: 'headphones_fill' },
   { id: 'keyer', name: 'Keyer', icon: 'keyboard', active: 'keyboard_fill' },
   { id: 'shack', name: 'Shack', icon: 'public', active: 'public_fill' },
+  { id: 'logbook', name: 'Logbook', icon: 'list_alt', active: 'list_alt_fill' },
   { id: 'practice', name: 'Practice', icon: 'school', active: 'school_fill' },
   { id: 'reference', name: 'Reference', icon: 'menu_book', active: 'menu_book_fill' },
 ]
@@ -40,6 +43,7 @@ const TITLES: Record<string, string | undefined> = {
   decoder: 'Decoder',
   keyer: 'Keyer',
   shack: 'Shack',
+  logbook: 'Logbook',
   practice: 'Practice',
   learn: 'Learn',
   prosigns: 'Prosigns',
@@ -50,6 +54,7 @@ const TITLES: Record<string, string | undefined> = {
   falling: 'Falling signals',
   keying: 'Keying',
   words: 'Word copy',
+  contacts: 'Contacts',
 }
 
 const useStyles = makeStyles({
@@ -119,6 +124,7 @@ const useStyles = makeStyles({
       opacity: 0,
     },
   },
+  brand: { color: 'inherit', textDecorationLine: 'none' },
   // Phones have a bar at the top and one at the bottom instead.
   header: {
     display: 'none',
@@ -134,7 +140,7 @@ const useStyles = makeStyles({
     display: 'none',
     [COMPACT]: {
       display: 'grid',
-      gridTemplateColumns: `repeat(${PAGES.length}, minmax(0, 1fr))`,
+      gridTemplateColumns: `repeat(${PAGES.length - 1}, minmax(0, 1fr))`,
       position: 'fixed',
       zIndex: 2,
       insetInline: 0,
@@ -158,7 +164,7 @@ const useStyles = makeStyles({
     padding: '32px 24px 48px',
     [COMPACT]: { padding: '8px 16px 32px' },
   },
-  // The decoder and the shack set their own widths.
+  // The decoder, the shack and the logbook set their own widths.
   full: { maxWidth: '1920px', paddingTop: '24px' },
   parts: { marginBottom: '24px' },
   footer: {
@@ -191,6 +197,7 @@ function pageFromHash(): string {
     id === 'learn' ||
     id === 'falling' ||
     id === 'words' ||
+    id === 'contacts' ||
     id === 'keying' ||
     id === 'prosigns' ||
     id === 'speed' ||
@@ -280,6 +287,8 @@ export function App() {
         <Falling onExit={() => (location.hash = 'practice')} />
       ) : page === 'keying' ? (
         <Keying onExit={() => (location.hash = 'practice')} />
+      ) : page === 'contacts' ? (
+        <Contacts onExit={() => (location.hash = 'practice')} />
       ) : page === 'words' ? (
         <WordCopy onExit={() => (location.hash = 'practice')} />
       ) : (
@@ -310,10 +319,10 @@ export function App() {
             {link('options', 'Settings', 'settings', 'settings_fill')}
           </div>
           <header className={s.header}>
-            <Text type="title-large">
+            <a href="#home" className={mergeClasses('text title-large', s.brand)} aria-label="Fieldcopy, home">
               <img src="./icon.svg" alt="" width={28} height={28} />
               Fieldcopy
-            </Text>
+            </a>
             <SilentToggle />
             <a
               href="#options"
@@ -325,12 +334,15 @@ export function App() {
             </a>
           </header>
           <div className={s.content}>
-            <main className={mergeClasses(s.main, (page === 'decoder' || page === 'shack') && s.full)}>
+            <main
+              className={mergeClasses(s.main, (page === 'decoder' || page === 'shack' || page === 'logbook') && s.full)}
+            >
               <ErrorBoundary key={tab}>
                 {page === 'home' ? <Home /> : null}
                 {page === 'keyer' ? <KeyerPage /> : null}
                 {page === 'decoder' ? <Decoder /> : null}
                 {page === 'shack' ? <Shack /> : null}
+                {page === 'logbook' ? <Logbook /> : null}
                 {part && !asked ? (
                   // Someone who came for the levels stays there.
                   <Welcome
@@ -372,7 +384,8 @@ export function App() {
             </footer>
           </div>
           <nav className={s.bottomNav} aria-label="Pages">
-            {pages}
+            {/* Home is the name at the top. */}
+            {pages.slice(1)}
           </nav>
         </div>
       )}

@@ -62,7 +62,16 @@ export interface ShackSettings {
   gain: number
 }
 
+/** What a new contact in the log starts with. */
+export interface LogSettings {
+  /** The user's own callsign, or empty. */
+  call: string
+  frequency: string
+  mode: string
+}
+
 export interface Settings extends AudioSettings {
+  log: LogSettings
   decoder: DecoderSettings
   shack: ShackSettings
   keying: KeyingSettings
@@ -81,7 +90,16 @@ export interface Stats {
 /** Skipped means every letter and number in the activities, with levels opening in order. */
 export type Experience = 'new' | 'alphabet' | 'skipped'
 
-const SCORED = ['falling', 'words', 'callsigns', 'keyedCharacters', 'keyedWords'] as const
+const SCORED = [
+  'falling',
+  'words',
+  'callsigns',
+  'keyedCharacters',
+  'keyedWords',
+  'contact',
+  'contest',
+  'pileup',
+] as const
 export type Scored = (typeof SCORED)[number]
 
 export interface Progress {
@@ -147,6 +165,7 @@ export const DEFAULT_SETTINGS: Settings = {
     watts: 100,
     gain: 2,
   },
+  log: { call: '', frequency: '', mode: 'CW' },
   theme: 'system',
   color: 'spruce',
 }
@@ -157,7 +176,7 @@ const emptyProgress = (): Progress => ({
   chars: {},
   codes: {},
   scores: { simple: {}, koch: {}, codes: {} },
-  points: { falling: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0 },
+  points: { falling: 0, words: 0, callsigns: 0, keyedCharacters: 0, keyedWords: 0, contact: 0, contest: 0, pileup: 0 },
   speed: { wpm: 0, characters: 0 },
 })
 
@@ -221,6 +240,13 @@ function parseShack(raw: unknown): ShackSettings {
   }
 }
 
+function parseLog(raw: unknown): LogSettings {
+  const base = DEFAULT_SETTINGS.log
+  if (!isObject(raw)) return base
+  const text = (v: unknown, fallback: string) => (typeof v === 'string' ? v.slice(0, 20) : fallback)
+  return { call: text(raw.call, ''), frequency: text(raw.frequency, ''), mode: text(raw.mode, base.mode) }
+}
+
 function parseStats(raw: unknown, valid: (id: string) => boolean): Record<string, Stats> {
   const result: Record<string, Stats> = {}
   if (!isObject(raw)) return result
@@ -281,6 +307,7 @@ function parse(raw: unknown): Data {
       keying: parseKeying(s.keying),
       decoder: parseDecoder(s.decoder),
       shack: parseShack(s.shack),
+      log: parseLog(s.log),
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
       color: typeof s.color === 'string' && Object.hasOwn(COLORS, s.color) ? (s.color as Color) : 'spruce',
     },

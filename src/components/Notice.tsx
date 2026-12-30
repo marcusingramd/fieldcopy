@@ -1,5 +1,6 @@
 import { Button, IconButton, Message, makeStyles } from '../ui'
-import { backup, snoozeBackup, useDevice } from '../lib/device'
+import { snoozeBackup, useDevice } from '../lib/device'
+import { backup } from '../log/backup'
 
 const useStyles = makeStyles({ root: { marginBottom: '16px', paddingRight: '8px' } })
 

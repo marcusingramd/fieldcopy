@@ -20,16 +20,9 @@ import { KeyingSettings } from '../components/KeyingSettings'
 import { SpeedSettings } from '../components/SpeedSettings'
 import { ValueSlider } from '../components/ValueSlider'
 import { setSilent } from '../components/SilentToggle'
-import { backup, markBackedUp, promptInstall, useDevice } from '../lib/device'
-import {
-  DEFAULT_SETTINGS,
-  importData,
-  resetProgress,
-  updateProgress,
-  updateSettings,
-  useData,
-  type Settings,
-} from '../lib/store'
+import { markBackedUp, promptInstall, useDevice } from '../lib/device'
+import { backup, restore } from '../log/backup'
+import { DEFAULT_SETTINGS, resetProgress, updateProgress, updateSettings, useData, type Settings } from '../lib/store'
 
 const useStyles = makeStyles({
   root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px', maxWidth: '600px', margin: '0 auto' },
@@ -82,7 +75,7 @@ export function Options() {
   const onFile = async (f: File | undefined) => {
     if (!f) return
     try {
-      importData(await f.text())
+      await restore(await f.text())
       markBackedUp()
       setMessage({ tone: 'success', text: 'Backup imported' })
     } catch {

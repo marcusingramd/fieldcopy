@@ -111,18 +111,14 @@ export const dismissInstall = () => update({ installDismissed: true })
 export const snoozeBackup = () => update({ remindAfter: Date.now() + WEEK })
 export const markBackedUp = () => update({ backedUpAt: answers(), remindAfter: Date.now() + WEEK })
 
-/** Saves a backup file. iOS home screen apps cannot download, so iOS uses the share sheet. */
-export async function backup() {
-  const now = new Date()
-  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
-  const file = new File([JSON.stringify(getData(), null, 2)], `fieldcopy-${date}.json`, {
-    type: 'application/json',
-  })
+/** Saves a file. iOS home screen apps cannot download, so iOS uses the share sheet. False if it was cancelled there. */
+export async function saveFile(content: string, name: string, type: string): Promise<boolean> {
+  const file = new File([content], name, { type })
   if (isIOS && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] })
     } catch {
-      return // Cancelled
+      return false
     }
   } else {
     const url = URL.createObjectURL(file)
@@ -132,7 +128,13 @@ export async function backup() {
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
-  markBackedUp()
+  return true
+}
+
+/** The date here, for the name of a file. */
+export const today = () => {
+  const now = new Date()
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 }
 
 /** Asks the browser not to evict saved data. Skipped in Firefox, which shows a permission prompt. */

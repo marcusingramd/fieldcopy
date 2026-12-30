@@ -1,6 +1,16 @@
 import type { ReactNode } from 'react'
 import { Icon, Text, color, makeStyles, mergeClasses } from '../ui'
-import { DecoderThumb, FallingThumb, KeyerThumb, KeyingThumb, ShackThumb, SpeedThumb, WordsThumb } from './Thumbs'
+import {
+  ContactsThumb,
+  DecoderThumb,
+  FallingThumb,
+  KeyerThumb,
+  KeyingThumb,
+  LogbookThumb,
+  ShackThumb,
+  SpeedThumb,
+  WordsThumb,
+} from './Thumbs'
 
 export interface Activity {
   href: string
@@ -50,6 +60,20 @@ export const SHACK: Activity = {
   name: 'Shack',
   text: 'See who is on the air, where it is day and night, and how the sun is affecting radio.',
   thumb: <ShackThumb />,
+}
+
+export const LOGBOOK: Activity = {
+  href: '#logbook',
+  name: 'Logbook',
+  text: 'Log your contacts, at home or from a park or summit, and export them as ADIF.',
+  thumb: <LogbookThumb />,
+}
+
+export const CONTACTS: Activity = {
+  href: '#contacts',
+  name: 'Contacts',
+  text: 'Talk to made-up stations with your key: a first contact, a contest, or several calling at once.',
+  thumb: <ContactsThumb />,
 }
 
 export const KEYING: Activity = {

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react'
-import { Avatar, Switch, Text, color, makeStyles, mergeClasses, mono, shape } from '../ui'
+import { Avatar, IconButton, Switch, Text, color, makeStyles, mergeClasses, mono, shape } from '../ui'
 import { Marked } from './Marked'
 import { plain } from '../decoder/plain'
 import type { Conversation as Talk, Message, Station } from '../decoder/conversation'
@@ -28,6 +28,7 @@ const useStyles = makeStyles({
     backgroundColor: color.surfaceContainer,
     '& > div': { display: 'grid', minWidth: 0, alignContent: 'start' },
   },
+  add: { margin: '-4px -6px -4px auto', flexShrink: 0 },
   muted: { color: color.onSurfaceVariant, overflowWrap: 'anywhere' },
   window: {
     height: 'clamp(320px, 55vh, 640px)',
@@ -130,7 +131,7 @@ const Bubble = memo(function Bubble({ message, station, full }: BubbleProps) {
   )
 }, same)
 
-const title = (text: string) => text.replace(/[A-Z]+/g, (w) => w[0] + w.slice(1).toLowerCase())
+export const title = (text: string) => text.replace(/[A-Z]+/g, (w) => w[0] + w.slice(1).toLowerCase())
 const initials = ({ call, id }: Station) => call?.split('/')[0].slice(-2) ?? String(id + 1)
 
 interface Props {
@@ -138,10 +139,16 @@ interface Props {
   /** Whether to write abbreviations out. */
   full: boolean
   onFull: (full: boolean) => void
+  onLog: (station: Station) => void
 }
 
 /** Who said what, as a chat. */
-export const Conversation = memo(function Conversation({ conversation: { stations, messages }, full, onFull }: Props) {
+export const Conversation = memo(function Conversation({
+  conversation: { stations, messages },
+  full,
+  onFull,
+  onLog,
+}: Props) {
   const s = useStyles()
   const log = useRef<HTMLDivElement>(null)
   /** Follows new messages, unless the user has scrolled back to read. */
@@ -179,6 +186,9 @@ export const Conversation = memo(function Conversation({ conversation: { station
                     .join(', ')}
                 </Text>
               </div>
+              {x.call !== null && (
+                <IconButton className={s.add} icon="add" label={`Log ${x.call}`} onClick={() => onLog(x)} />
+              )}
             </div>
           ))}
         </div>

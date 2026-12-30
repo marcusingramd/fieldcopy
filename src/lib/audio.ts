@@ -18,6 +18,8 @@ const LEAD_IN = 0.05
 
 let ctx: AudioContext | null = null
 let current: Tone | null = null
+/** Stations sending at the same time. */
+let several: Tone[] = []
 
 /** Tells iOS how sound is used. Without "playback" it mutes Web Audio when the ring switch is off, but that blocks the microphone. */
 export function setCapturing(capturing: boolean) {
@@ -66,6 +68,9 @@ export function stop() {
   const playing = current
   current = null
   playing?.cut()
+  const all = several
+  several = []
+  for (const tone of all) tone.cut()
 }
 
 /** Seconds on the clock that `sendCode` uses. */
@@ -100,21 +105,11 @@ export function duration(word: string, settings: AudioSettings): number {
   return (units * 1.2) / settings.wpm + (word.length - 1) * gaps(settings).char
 }
 
-/** Plays text as Morse, replacing anything already playing. `onEnd` is not called if interrupted. */
-export function play(text: string, settings: AudioSettings, onEnd?: () => void) {
-  stop()
-  if (settings.silent) return
-  const ac = context()
+/** Plans the tones of a text from `start` on, and returns when the last one ends. */
+function schedule(tone: Tone, text: string, settings: AudioSettings, start: number): number {
   const dit = 1.2 / settings.wpm
   const gap = gaps(settings)
-
-  const tone = createTone(settings, () => {
-    if (current !== tone) return
-    current = null
-    onEnd?.()
-  })
-  current = tone
-  let t = ac.currentTime + LEAD_IN
+  let t = start
   let end = t
   for (const word of text.toUpperCase().trim().split(/\s+/)) {
     for (const code of signals(word)) {
@@ -129,6 +124,45 @@ export function play(text: string, settings: AudioSettings, onEnd?: () => void) 
     }
     t = end + gap.word
   }
+  return end
+}
 
+export interface Part {
+  text: string
+  settings: AudioSettings
+  /** Seconds to wait before it. */
+  after: number
+}
+
+/** Plays several stations at once, replacing anything already playing. `onEnd` is not called if interrupted. */
+export function playTogether(parts: Part[], onEnd: () => void) {
+  stop()
+  const ac = context()
+  let left = parts.length
+  const tones = parts.map(({ text, settings, after }) => {
+    const tone = createTone(settings, () => {
+      if (several !== tones || --left) return
+      several = []
+      onEnd()
+    })
+    const end = schedule(tone, text, settings, ac.currentTime + LEAD_IN + after)
+    tone.end(end + 0.05)
+    return tone
+  })
+  several = tones
+}
+
+/** Plays text as Morse, replacing anything already playing. `onEnd` is not called if interrupted. */
+export function play(text: string, settings: AudioSettings, onEnd?: () => void) {
+  stop()
+  if (settings.silent) return
+  const ac = context()
+  const tone = createTone(settings, () => {
+    if (current !== tone) return
+    current = null
+    onEnd?.()
+  })
+  current = tone
+  const end = schedule(tone, text, settings, ac.currentTime + LEAD_IN)
   tone.end(end + 0.05)
 }

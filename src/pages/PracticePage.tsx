@@ -1,4 +1,4 @@
-import { Activities, FALLING, KEYING, SPEED, WORDS } from '../components/Activities'
+import { Activities, CONTACTS, FALLING, KEYING, SPEED, WORDS } from '../components/Activities'
 import { speedText } from '../lib/points'
 import { useData } from '../lib/store'
 
@@ -17,6 +17,11 @@ export function PracticePage() {
     points.keyedCharacters && `Characters ${points.keyedCharacters}`,
     points.keyedWords && `Words ${points.keyedWords}`,
   ].filter(Boolean)
+  const contacts = [
+    points.contact && `One contact ${points.contact}`,
+    points.contest && `Contest ${points.contest}`,
+    points.pileup && `Pile-up ${points.pileup}`,
+  ].filter(Boolean)
   return (
     <Activities
       items={[
@@ -24,6 +29,7 @@ export function PracticePage() {
         { ...WORDS, detail: list(copy) },
         { ...SPEED, detail: speed.wpm ? `Best ${speedText(speed)}` : undefined },
         { ...KEYING, detail: list(keyed) },
+        { ...CONTACTS, detail: list(contacts) },
       ]}
     />
   )

@@ -1,4 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { ContactDialog, type Draft } from '../components/ContactForm'
+import { MODES as MODES_LOGGED, bandFor, baseCall, workedBands } from '../log/contact'
+import { useLog } from '../log/log'
 import {
   Button,
   ButtonGroup,
@@ -123,6 +126,12 @@ const useStyles = makeStyles({
     '&:focus-visible': { outlineOffset: '-3px' },
   },
   mono: { fontFamily: mono, fontWeight: 600 },
+  call: { display: 'flex', alignItems: 'center', gap: '6px', '& > svg': { flexShrink: 0 } },
+  log: {
+    padding: '4px 16px 12px',
+    backgroundColor: color.secondaryContainer,
+    '& > .button': { backgroundColor: color.surface, color: color.onSurface },
+  },
   whole: { gridColumn: '1 / -1' },
   right: { textAlign: 'right' },
   cut: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
@@ -338,6 +347,15 @@ export function Shack() {
     (p) => (!shack.morse || p.mode === 'CW') && (!shack.band || bandOf(p.khz) === shack.band),
   )
 
+  const { contacts, activations } = useLog()
+  const worked = useMemo(() => workedBands(contacts), [contacts])
+  /** Whether a station is in the log, on the same band or only on others. */
+  const workedOn = (p: Spot): 'band' | 'other' | null => {
+    const bands = worked.get(baseCall(p.call))
+    return bands ? (bands.has(bandFor(p.khz)) ? 'band' : 'other') : null
+  }
+  const [draft, setDraft] = useState<Draft | null>(null)
+
   const weather = useFeed('weather', WEATHER)
   const { data: cycle } = useFeed('sunspots', SUNSPOTS)
   const today = new Date(now)
@@ -451,6 +469,7 @@ export function Shack() {
             pin={pin}
             reach={reach}
             spots={spots}
+            worked={(p) => !!workedOn(p)}
             onSpot={choose}
             onPoint={(p) => setTarget({ ...p, name: toLocator(p), rough: false })}
             onPin={setMoved}
@@ -462,6 +481,19 @@ export function Shack() {
                     <span className={s.mark} style={{ borderRadius: '50%', backgroundColor: color.primary }} />
                     Spots
                   </span>
+                  {spots.some(workedOn) && (
+                    <span>
+                      <span
+                        className={s.mark}
+                        style={{
+                          borderRadius: '50%',
+                          border: `3px solid ${color.primary}`,
+                          backgroundColor: color.surface,
+                        }}
+                      />
+                      Worked
+                    </span>
+                  )}
                   {station && (
                     <span>
                       <span className={s.mark} style={{ borderRadius: '2px', backgroundColor: color.onSurface }} />
@@ -660,8 +692,15 @@ export function Shack() {
                     aria-pressed={target?.spot === p.id}
                     onClick={() => choose(p)}
                   >
-                    <Text type="body-large" className={mergeClasses(s.mono, s.cut)}>
+                    <Text type="body-large" className={mergeClasses(s.mono, s.cut, s.call)}>
                       {p.call}
+                      {workedOn(p) && (
+                        <Icon
+                          name={workedOn(p) === 'band' ? 'check_circle' : 'check'}
+                          size={18}
+                          label={workedOn(p) === 'band' ? 'Worked on this band' : 'Worked on another band'}
+                        />
+                      )}
                     </Text>
                     <Text type="body-large" className={mergeClasses(s.mono, s.right)}>
                       {p.khz.toFixed(1)}
@@ -678,6 +717,23 @@ export function Shack() {
                       </Text>
                     )}
                   </button>
+                  {target?.spot === p.id && (
+                    <div className={s.log}>
+                      <Button
+                        icon="add"
+                        onClick={() =>
+                          setDraft({
+                            call: p.call,
+                            khz: p.khz,
+                            mode: MODES_LOGGED.includes(p.mode) ? p.mode : undefined,
+                            reference: p.reference ?? '',
+                          })
+                        }
+                      >
+                        Log contact
+                      </Button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -686,6 +742,13 @@ export function Shack() {
           )}
         </section>
       </div>
+      {draft && (
+        <ContactDialog
+          draft={draft}
+          activation={activations.find((a) => a.to === null)}
+          onClose={() => setDraft(null)}
+        />
+      )}
       <Text type="body-small" className={s.muted}>
         Spots come from{' '}
         <Link href="https://www.hamqth.com" external>
