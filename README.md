@@ -40,3 +40,15 @@ python export.py reader.pt ../../src/decoder/reader.onnx
 ```
 
 Shack's band forecast is the ITU's own implementation of Recommendation P.533, compiled for the browser with the data for each month. `tools/forecast/build.sh` makes both, and says what it needs. The map and the list of countries are made by `tools/shack/make.mjs`.
+
+## The app
+
+The decoder and logbook are also an app for Windows, Android and Raspberry Pi, made with [Tauri](https://tauri.app/). It shares its pages with the site. Sound and decoding are native, in `src-tauri`.
+
+- `src/app` holds what only the app has, and `src/platform` what differs between the two.
+- `src-tauri/decoder` is the decoder in Rust. It reads the same models as the site and gives the same text.
+- `npx tauri dev` runs the app, and `npx tauri build` makes an installer. Both need [Rust and a few system packages](https://tauri.app/start/prerequisites/).
+
+GitHub builds every installer on a push to the `app` branch. A tag such as `app-v1.0.0`, which has to match the version in `src-tauri/tauri.conf.json`, publishes them.
+
+Android only installs an update that was signed with the same key as before. The key is in the secrets `ANDROID_KEYSTORE` (a PKCS #12 file as base64) and `ANDROID_KEYSTORE_PASSWORD`.
