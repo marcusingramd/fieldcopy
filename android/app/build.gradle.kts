@@ -20,6 +20,8 @@ android {
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
+        // The decoder is only built for these phones. Libraries bring parts for others, which could then install the app.
+        ndk { abiFilters += "arm64-v8a" }
         applicationId = "net.fieldcopy.app"
         minSdk = 26
         targetSdk = 37

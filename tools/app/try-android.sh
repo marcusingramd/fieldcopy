@@ -33,6 +33,7 @@ press() {
 }
 
 works=0
+adb shell dumpsys package $app | grep primaryCpuAbi
 press "Keep" && sleep 2 && press "Start listening" || works=1
 sleep 10
 texts

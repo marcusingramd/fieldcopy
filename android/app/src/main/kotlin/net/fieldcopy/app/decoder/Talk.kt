@@ -124,7 +124,8 @@ object Talker {
             } catch (_: IOException) {
                 ""
             }
-            handle = NativeTalk.open(kept)
+            // The decoder tells if the library is missing.
+            handle = runCatching { NativeTalk.open(kept) }.getOrDefault(0L)
             if (handle != 0L && kept.isNotEmpty()) sort("[]")
         }
     }

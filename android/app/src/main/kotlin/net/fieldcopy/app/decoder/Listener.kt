@@ -52,6 +52,9 @@ object Listener {
     /** Guards the handle, so that it isn't closed while another thread hands over sound. */
     private val lock = Any()
     private var handle = 0L
+
+    /** The mode that is loaded, if it could be. */
+    @Volatile
     private var mode: Mode? = null
     private var ticking: ScheduledFuture<*>? = null
     private var failures = 0
@@ -88,6 +91,8 @@ object Listener {
     /** The microphone permission must have been given. */
     fun start(context: Context) {
         if (state.value.status != Status.Ready) return
+        // Without a decoder, there is nothing to listen for.
+        if (mode == null) return load(Store.settings.value.mode)
         state.update { it.copy(status = Status.Starting, problem = null, stats = null) }
         ListenService.start(context, Store.settings.value.input) { problem ->
             worker.execute {
