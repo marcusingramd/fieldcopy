@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
-import { COMPACT, Link, Text, color, makeStyles, shape } from '../ui'
+import { useEffect, useState, type ReactNode } from 'react'
+import { DELETED, deleteEverything } from '../lib/forget'
+import { Button, COMPACT, Confirm, Link, Message, Text, color, makeStyles, shape } from '../ui'
 
 const useStyles = makeStyles({
   root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' },
@@ -45,6 +46,48 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </Text>
       {children}
     </section>
+  )
+}
+
+function DeleteEverything() {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [done] = useState(() => history.state === DELETED)
+  useEffect(() => {
+    if (done) history.replaceState(null, '')
+  }, [done])
+  return (
+    <>
+      <div>
+        <Button icon="delete" variant="error" idle={busy} onClick={() => setAsking(true)}>
+          Delete everything
+        </Button>
+      </div>
+      {done && !failed && <Message tone="success">Everything was deleted.</Message>}
+      {failed && (
+        <Message tone="error">
+          Some data couldn't be deleted. Clear the data for this site in your browser's settings instead.
+        </Message>
+      )}
+      <Confirm
+        open={asking}
+        title="Delete everything?"
+        action="Delete everything"
+        onClose={() => setAsking(false)}
+        onConfirm={() => {
+          setBusy(true)
+          setFailed(false)
+          deleteEverything().catch(() => {
+            setBusy(false)
+            setFailed(true)
+          })
+        }}
+      >
+        This deletes your progress, scores, settings, station, decoded text and recordings from this browser. You can't
+        undo this. To keep a copy, first export a backup in Settings and save your recordings.
+      </Confirm>
+    </>
   )
 }
 
@@ -129,10 +172,11 @@ export function About() {
           explains.
         </Part>
         <Part title="Deleting your data">
-          Reset progress in <Link href="#options">Settings</Link> deletes your levels and scores. To delete everything,
-          clear the data for fieldcopy.net in your browser's settings. As nothing is kept elsewhere, it can't be brought
-          back without a backup.
+          Reset progress in <Link href="#options">Settings</Link> deletes only your levels and scores. Delete everything
+          also deletes your settings, station, decoded text, recordings and downloaded decoder files. As nothing is kept
+          elsewhere, it can't be brought back.
         </Part>
+        <DeleteEverything />
       </Section>
 
       <Section title="Credits">

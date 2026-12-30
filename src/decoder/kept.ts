@@ -64,4 +64,12 @@ export function keep(patch: Partial<Kept>) {
   timer ??= setTimeout(save, SAVE_AFTER)
 }
 
+/** Forgets the text, without saving what was about to be. */
+export function dropKept() {
+  clearTimeout(timer)
+  timer = undefined
+  kept = { copy: NO_COPY, conversation: NOTHING, memory: null }
+  changed = true
+}
+
 window.addEventListener('pagehide', () => timer !== undefined && save())

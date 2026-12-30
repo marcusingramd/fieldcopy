@@ -1,5 +1,10 @@
 type Action<T> = (store: IDBObjectStore) => IDBRequest<T>
 
+const clears: (() => Promise<void>)[] = []
+
+/** Empties every database that the app uses. */
+export const clearDatabases = () => Promise.all(clears.map((clear) => clear()))
+
 /** Storage for things too big for where settings are kept. Failures are reported where it is used. */
 export function openDatabase(name: string, stores: Record<string, IDBObjectStoreParameters>) {
   const database = new Promise<IDBDatabase>((resolve, reject) => {
@@ -11,6 +16,15 @@ export function openDatabase(name: string, stores: Record<string, IDBObjectStore
     request.onerror = () => reject(request.error)
   })
   database.catch(() => {})
+  clears.push(async () => {
+    const names = Object.keys(stores)
+    const transaction = (await database).transaction(names, 'readwrite')
+    for (const store of names) transaction.objectStore(store).clear()
+    return new Promise((resolve, reject) => {
+      transaction.oncomplete = () => resolve()
+      transaction.onabort = transaction.onerror = () => reject(transaction.error)
+    })
+  })
   return async <T>(store: string, mode: IDBTransactionMode, action: Action<T>): Promise<T> => {
     const transaction = (await database).transaction(store, mode)
     const request = action(transaction.objectStore(store))
