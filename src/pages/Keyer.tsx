@@ -145,7 +145,7 @@ function Key() {
         </div>
       </div>
       <TimingPanel wide timing={timing} keying={keying} kinds={KINDS} />
-      <Boxes open={['Settings']}>
+      <Boxes>
         <Box title="Settings">
           <div className={s.settings}>
             <KeyingSettings />
@@ -312,7 +312,7 @@ function Keyboard() {
           </Button>
         </div>
       </div>
-      <Boxes open={['Prosigns', 'Settings']}>
+      <Boxes open={['Prosigns']}>
         <Box title="Prosigns">
           <div className={s.prosigns}>
             {PROSIGNS.map((c) => (

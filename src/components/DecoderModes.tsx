@@ -86,7 +86,9 @@ export function ModeMenu({ mode, onChange }: Pick<Props, 'mode' | 'onChange'>) {
   return (
     <Menu positioning="below-end">
       <MenuTrigger disableButtonEnhancement>
-        <MenuButton appearance="subtle">Mode: {MODELS[mode].name}</MenuButton>
+        <MenuButton appearance="subtle" style={{ marginRight: -12 }}>
+          Mode: {MODELS[mode].name}
+        </MenuButton>
       </MenuTrigger>
       <MenuPopover style={{ maxWidth: 'min(360px, calc(100vw - 32px))' }}>
         <ModeList mode={mode} onChange={onChange} />

@@ -229,7 +229,11 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
-    document.body.style.backgroundColor = activeTheme.colorNeutralBackground1
+    const background = activeTheme.colorNeutralBackground1
+    document.documentElement.style.backgroundColor = background
+    document.body.style.backgroundColor = background
+    // The bars around the installed app.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background)
   }, [dark, activeTheme])
 
   return (

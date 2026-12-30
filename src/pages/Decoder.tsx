@@ -56,6 +56,7 @@ const PROBLEMS: Record<Problem, string> = {
 }
 
 const WIDE = '@media (min-width: 1024px)'
+const NARROW = '@media (max-width: 599px)'
 
 const useStyles = makeStyles({
   root: {
@@ -72,14 +73,23 @@ const useStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
     gap: '16px',
-    [WIDE]: { gap: '16px 24px', gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)', alignItems: 'start' },
+    [WIDE]: {
+      gap: '16px 24px',
+      gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)',
+      gridTemplateRows: 'auto 1fr',
+      alignItems: 'start',
+    },
   },
-  talking: { [WIDE]: { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gridTemplateRows: 'auto 1fr' } },
+  talking: {
+    [WIDE]: { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gridTemplateRows: 'auto auto 1fr' },
+  },
+  left: { [WIDE]: { gridColumn: '1' } },
+  right: { [WIDE]: { gridColumn: '2', gridRow: '1 / span 2' } },
   column: { display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 },
   conversation: {
     [WIDE]: {
       gridColumn: '2',
-      gridRow: '1 / span 2',
+      gridRow: '1 / span 3',
       position: 'sticky',
       top: '16px',
       // Ends at the bottom of the screen before any scrolling.
@@ -88,8 +98,18 @@ const useStyles = makeStyles({
     },
   },
   bar: { display: 'flex', alignItems: 'center', gap: '12px', height: '40px' },
-  row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px' },
+  row: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '8px',
+    // Pairs of the same width on phones.
+    [NARROW]: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' },
+  },
+  start: { [NARROW]: { gridColumn: '1 / -1' } },
   push: { marginLeft: 'auto', display: 'flex', gap: '8px' },
+  pair: { [NARROW]: { display: 'contents' } },
+  nothing: { [NARROW]: { display: 'none' } },
   controls: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', maxWidth: '440px', margin: '8px 0' },
   recording: { color: tokens.colorPaletteRedForeground1 },
   tall: { [WIDE]: { height: 'calc(24px + round(down, clamp(128px, 100dvh - 644px, 448px), 32px))' } },
@@ -283,7 +303,7 @@ export function Decoder() {
         </div>
       </div>
       <div className={mergeClasses(s.columns, talking && s.talking)}>
-        <div className={s.column}>
+        <div className={mergeClasses(s.column, s.left)}>
           {canShare && (
             <TabList
               appearance="subtle-circular"
@@ -297,16 +317,18 @@ export function Decoder() {
               <Tab value="shared">Browser tab</Tab>
             </TabList>
           )}
-          <Text>
-            {shared
-              ? 'Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio is shared.'
-              : 'Hold your device near the sound.'}
-          </Text>
+          {shared && (
+            <Text>
+              Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio
+              is shared.
+            </Text>
+          )}
           <div className={s.row}>
             {status !== 'listening' ? (
               <Button
                 size="large"
                 appearance="primary"
+                className={s.start}
                 icon={shared ? <TabDesktop20Regular /> : <Mic20Regular />}
                 disabled={status === 'loading'}
                 onClick={() => void start()}
@@ -328,11 +350,11 @@ export function Decoder() {
                 {recorded === null ? 'Record' : `Recording ${clock(recorded)}`}
               </Button>
             )}
-            <div className={s.push}>
-              <Button disabled={!text} onClick={() => void navigator.clipboard.writeText(copy)}>
+            <div className={mergeClasses(s.push, s.pair, !text && !pending && s.nothing)}>
+              <Button size="large" disabled={!text} onClick={() => void navigator.clipboard.writeText(copy)}>
                 Copy
               </Button>
-              <Button disabled={!text && !pending} onClick={clear}>
+              <Button size="large" disabled={!text && !pending} onClick={clear}>
                 Clear
               </Button>
             </div>
@@ -352,6 +374,13 @@ export function Decoder() {
             </MessageBar>
           )}
           <Activity analyser={analyser} hz={hz} wpm={wpm} shared={shared} />
+        </div>
+        {talking && (
+          <div className={mergeClasses(s.column, s.conversation)}>
+            <Conversation conversation={conversation} full={decoder.plain} onFull={writeOut} />
+          </div>
+        )}
+        <div className={mergeClasses(s.column, s.left)}>
           <Waterfall
             analyser={analyser}
             hz={decoder.hz ?? hz}
@@ -380,12 +409,7 @@ export function Decoder() {
             </span>
           </div>
         </div>
-        {talking && (
-          <div className={mergeClasses(s.column, s.conversation)}>
-            <Conversation conversation={conversation} full={decoder.plain} onFull={writeOut} />
-          </div>
-        )}
-        <div className={s.column}>
+        <div className={mergeClasses(s.column, talking ? s.left : s.right)}>
           <Recordings recordings={recordings} unsaved={unsaved} onDelete={deleteRecording} />
           <Boxes open={['Settings']}>
             <Box title="Settings">
