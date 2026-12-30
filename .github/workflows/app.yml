@@ -10,10 +10,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: app-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   CARGO_INCREMENTAL: 0
 

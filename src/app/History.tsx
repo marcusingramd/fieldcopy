@@ -41,11 +41,11 @@ export function History() {
       </Text>
       {sessions.length > 0 && <TextField label="Search" value={search} onChange={setSearch} />}
       {!found.length && <Text className={s.muted}>{words.length ? 'Nothing found.' : 'Nothing decoded yet.'}</Text>}
-      {found.slice(0, shown).map(({ id, to, text }) => (
+      {found.slice(0, shown).map(({ id, text }) => (
         <section key={id} className={s.item}>
           <div className={s.row}>
             <Text type="title-small" className={s.time}>
-              {FORMAT.format(id)}, {clock(id)}–{clock(to)} UTC
+              {FORMAT.format(id)}, {clock(id)} UTC
             </Text>
             <Button variant="text" onClick={() => void navigator.clipboard.writeText(text)}>
               Copy

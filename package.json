@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "tauri": "tauri",
     "dev:app": "vite --mode app",
     "build:app": "tsc --noEmit -p tsconfig.app.json && vite build --mode app && node tools/app-licenses.mjs",
     "preview": "vite preview",
