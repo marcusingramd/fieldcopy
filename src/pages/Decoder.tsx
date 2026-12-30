@@ -101,10 +101,12 @@ const useStyles = makeStyles({
   pair: { [NARROW]: { display: 'contents' } },
   nothing: { [NARROW]: { display: 'none' } },
   controls: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', maxWidth: '480px' },
+  advanced: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '24px' },
   setting: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '8px' },
-  tall: { [WIDE]: { height: 'calc(24px + round(down, clamp(128px, 100dvh - 586px, 448px), 32px))' } },
+  tall: { [WIDE]: { height: 'calc(24px + round(down, clamp(128px, 100dvh - 462px, 448px), 32px))' } },
   morse: {
     height: '108px',
+    backgroundColor: color.surfaceContainerHighest,
     fontSize: '16px',
     lineHeight: '28px',
     color: color.primary,
@@ -163,6 +165,28 @@ function latest(text: string): string {
 
 const Morse = memo(({ text }: { text: string }) => inMorse(text))
 
+/** The decoded text in dits and dahs, following the latest. */
+function MorsePanel({ text, pending }: { text: string; pending: string }) {
+  const s = useStyles()
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.scrollTo(0, ref.current.scrollHeight)
+  }, [text, pending])
+  return (
+    <section className={s.setting}>
+      <Text as="h3" type="title-small">
+        Morse
+      </Text>
+      <div ref={ref} className={mergeClasses(s.output, s.morse)} role="region" aria-label="Morse" tabIndex={0}>
+        <Morse text={text} />
+        <span className={s.muted}>
+          <Morse text={pending} />
+        </span>
+      </div>
+    </section>
+  )
+}
+
 const writeOut = (plain: boolean) => updateSettings({ decoder: { ...getData().settings.decoder, plain } })
 
 export function Decoder() {
@@ -199,10 +223,9 @@ export function Decoder() {
   const talking = decoder.mode === 'conversation'
   const change = (patch: Partial<DecoderSettings>) => updateSettings({ decoder: { ...decoder, ...patch } })
   const output = useRef<HTMLDivElement>(null)
-  const morse = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    for (const { current } of [output, morse]) current?.scrollTo(0, current.scrollHeight)
+    output.current?.scrollTo(0, output.current.scrollHeight)
   }, [text, pending])
 
   const { decoderChosen } = useDevice()
@@ -386,12 +409,6 @@ export function Decoder() {
               {pending}
             </span>
           </div>
-          <div ref={morse} className={mergeClasses(s.output, s.morse)} role="region" aria-label="Morse" tabIndex={0}>
-            <Morse text={visible} />
-            <span className={s.muted}>
-              <Morse text={pending} />
-            </span>
-          </div>
         </div>
         <div className={mergeClasses(s.column, talking ? s.left : s.right)}>
           <Recordings recordings={recordings} unsaved={unsaved} onDelete={deleteRecording} />
@@ -499,13 +516,16 @@ export function Decoder() {
               </div>
             </Box>
             <Box title="Advanced">
-              <DecoderDetails
-                mode={decoder.mode}
-                engine={engine}
-                stats={stats}
-                inputRate={inputRate}
-                count={(text + pending).replaceAll(' ', '').length}
-              />
+              <div className={s.advanced}>
+                <MorsePanel text={visible} pending={pending} />
+                <DecoderDetails
+                  mode={decoder.mode}
+                  engine={engine}
+                  stats={stats}
+                  inputRate={inputRate}
+                  count={(text + pending).replaceAll(' ', '').length}
+                />
+              </div>
             </Box>
           </Boxes>
         </div>
