@@ -1,0 +1,45 @@
+TNX FER QSO | thanks for the contact
+HPE CUAGN | hope to see you again
+HPE CU AGN | hope to see you again
+UR RST IS | your signal report is
+UR RST | your signal report is
+U R RST | your signal report is
+HW COPY | how do you copy?
+WX HR IS | the weather here is
+WX HR | weather here
+WX RPT | weather report
+MY QTH | my location
+UR QTH | your location
+R U | are you
+FOR AR | for amateur radio
+TNX FER THE QSO | thanks for the contact
+TU FER THE QSO | thank you for the contact
+TU FER QSO | thank you for the contact
+N OF | north of
+S OF | south of
+E OF | east of
+W OF | west of
+THE N | the north
+THE S | the south
+THE E | the east
+THE W | the west
+RST IS | signal report
+UR SIG | your signal
+HW CPY | how do you copy?
+NAME IS | my name is
+NAME HR IS | my name is
+NAME HR | my name is
+QTH IS | my location is
+QTH HR IS | my location is
+QTH HR | my location is
+OP IS | operator is
+INV VEE | inverted vee
+HI HI | haha
+R R | received
+E E | bye
+73 73 | best regards
+VY 73 | best regards
+BEST 73 | best regards
+TNX FER CALL | thanks for the call
+TNX QSO | thanks for the contact
+TNX FB QSO | thanks for the excellent contact

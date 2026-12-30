@@ -1,11 +1,12 @@
-//! Fieldcopy's decoder as native code. It does the same as src/decoder/worker.ts, apart from sorting letters into a
-//! conversation, which the page does for both.
+//! Fieldcopy's decoder as native code. It does the same as src/decoder/worker.ts, and `talk`
+//! sorts the letters into a conversation.
 
 mod engine;
 mod models;
 mod resample;
 mod signal;
 mod speed;
+pub mod talk;
 mod track;
 
 pub use engine::{Copy, Decoder, Details, Error, Files, Letter, Message, Mode, Settings, Stats};

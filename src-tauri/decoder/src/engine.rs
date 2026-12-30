@@ -111,14 +111,14 @@ impl Settings {
 }
 
 /// Decoded text, with a digit for how sure each character is.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Copy {
     pub text: String,
     pub sure: String,
 }
 
 impl Copy {
-    fn add(&mut self, char: char, sure: f64) {
+    pub(crate) fn add(&mut self, char: char, sure: f64) {
         self.text.push(char);
         self.sure.push(char::from(b'0' + (sure * 10.0).min(9.0) as u8));
     }
@@ -129,7 +129,7 @@ impl Copy {
 }
 
 /// A letter for the conversation, as Letter in src/decoder/reader.ts.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Letter {
     pub char: char,
     pub utc: f64,
