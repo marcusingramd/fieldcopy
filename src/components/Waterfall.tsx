@@ -1,22 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, makeStyles, tokens } from '@fluentui/react-components'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
+import { ALL, around } from '../decoder/zoom'
 
 const RANGE_DB = 45
 /** The marker's size around a single pitch. */
 const MARK_HZ = 90
-/** How far either side of the signal is shown at least. */
-const ZOOM_HZ = 250
-const ALL = { low: MIN_HZ, high: MAX_HZ }
-
-/** The pitches to show around a signal. Stays where it is until the signal nears the edge. */
-function around(hz: number, within: number, now: typeof ALL) {
-  const half = Math.min(Math.max(ZOOM_HZ, within * 1.4), (MAX_HZ - MIN_HZ) / 2)
-  const middle = (now.low + now.high) / 2
-  if (Math.round(now.high - now.low) === Math.round(half * 2) && Math.abs(hz - middle) < half * 0.6) return now
-  const low = Math.round(Math.min(Math.max(hz - half, MIN_HZ), MAX_HZ - half * 2))
-  return { low, high: Math.round(low + half * 2) }
-}
 
 const useStyles = makeStyles({
   frame: { position: 'relative' },
