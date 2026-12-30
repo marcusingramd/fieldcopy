@@ -50,6 +50,9 @@ const PITCH_APART = 6
 const FADES = 8
 const LEVEL_APART = 5
 const PACE_APART = 4
+/** For two stations with the same callsign to be one: in Hz, and in doublings of the speed. */
+const SAME_PITCH = 1.5
+const SAME_PACE = 0.15
 /** What an unsigned callsign counts for. */
 const UNSIGNED = 0.4
 /** Turns with little to go by only become a new station if they fit none at all. */
@@ -78,7 +81,8 @@ const inMorse = (text: string) => [...text].map((c) => MORSE[c] ?? '').join('')
 /** Whether two callsigns, one perhaps misread, are the same. */
 function sameCall(a: string, b: string): boolean {
   const apart = distance(a, b)
-  if (Math.min(a.length, b.length) < 5) return apart === 0
+  // Short callsigns are close to each other, but a letter can be left out of a longer one.
+  if (Math.max(a.length, b.length) < 5) return apart === 0
   // Two wrong letters can come from one slip, as V sent as IU.
   return apart < 2 || (apart === 2 && distance(inMorse(a), inMorse(b)) <= 2)
 }
@@ -384,6 +388,21 @@ function fit(turn: Turn, others: Turn[], fresh: number): number {
   return points
 }
 
+function isOne(a: Turn[], b: Turn[]): boolean {
+  const [x, y] = [a, b].map((list) =>
+    agreed(
+      list.flatMap((t) => t.own),
+      isCall,
+    ),
+  )
+  if (!x || !y || !isCall(x) || !isCall(y) || !sameCall(x, y) || ![...a, ...b].some((t) => t.signed)) return false
+  const far = (key: 'hz' | 'level' | 'pace') => {
+    const [p, q] = [a, b].map((list) => middle(known(list.map((t) => t[key]))))
+    return p === null || q === null ? Infinity : Math.abs(p - q)
+  }
+  return far('hz') < SAME_PITCH && far('level') < FADES && far('pace') < SAME_PACE
+}
+
 /** Sorts turns by station. First in order, then again now that what came later is known too. */
 function assign(turns: Turn[], fresh: number): Turn[][] {
   let count = 0
@@ -405,6 +424,10 @@ function assign(turns: Turn[], fresh: number): Turn[][] {
       turn.station = best < 0 ? count++ : best
     })
   }
+  // Two that sound alike and give the same callsign are one.
+  const sent = (id: number) => turns.filter((t) => t.station === id)
+  for (let a = 0; a < count; a++)
+    for (let b = a + 1; b < count; b++) if (isOne(sent(a), sent(b))) for (const t of sent(b)) t.station = a
   // Number the stations in the order they are first heard.
   const members = new Map<number, Turn[]>()
   for (const t of turns) members.set(t.station, [...(members.get(t.station) ?? []), t])
@@ -440,6 +463,16 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
   })
 
   const members = assign(turns, fresh)
+  // Answering a CQ with the other's callsign first can look like the sender's own.
+  const signedBy = turns.filter((t) => t.signed).flatMap((t) => t.own.map((call) => ({ call, station: t.station })))
+  for (const t of turns) {
+    if (t.signed) continue
+    const theirs = (call: string) =>
+      signedBy.some((s) => s.station !== t.station && sameCall(s.call, call)) &&
+      !signedBy.some((s) => s.station === t.station && sameCall(s.call, call))
+    t.other.push(...t.own.filter(theirs))
+    t.own = t.own.filter((call) => !theirs(call))
+  }
 
   const stations = members.map((list, id): Station => {
     const own = letters.filter((_, i) => list.some((t) => i >= t.first && i < t.end))
@@ -523,7 +556,8 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
     const used = (name: string) =>
       own[s.id].has(name) && turns.some((t) => t.station !== s.id && t.words.some((w) => w.text === name))
     s.name = agreed(names[s.id], used)
-    s.place = agreed(places[s.id])
+    // Someone's name is no place.
+    s.place = agreed(places[s.id].filter((place) => !names.some((list) => list.includes(place))))
   }
 
   const named = new Set(stations.flatMap(({ name }) => (name && name.length > 2 && !ORDINARY.has(name) ? [name] : [])))

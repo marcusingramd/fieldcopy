@@ -20,6 +20,9 @@ const JOINED = 2
 const GLUED = 3
 
 const CALL = /^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9]{1,2}[A-Z]{1,3}$/
+const CALLING = /^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9]{1,2}[A-Z]/
+/** For cutting a run such as K1ABCDEW2XYZ anywhere but around the DE. */
+const RUN_ON = 6
 const REPORT = /^[1-5][1-9N][9N]$/
 const NUMBER = /^[0-9]+[A-Z]?$/
 /** Often sent as a word of their own. */
@@ -32,6 +35,16 @@ export interface Spaced {
   letters: Letter[]
   /** Where each letter was before, or -1 for a space that was added. */
   from: number[]
+}
+
+/** Whether a callsign has taken letters from the DE between it and the next one. */
+function runOn(piece: string, rest: string, spaced: boolean): boolean {
+  const [call, next] = piece.endsWith('DE')
+    ? [piece.slice(0, -2), rest]
+    : piece.endsWith('D') && rest.startsWith('E') && !spaced
+      ? [piece.slice(0, -1), rest.slice(1)]
+      : ['', '']
+  return CALL.test(call) && CALLING.test(next) && !next.startsWith(call)
 }
 
 /** How unlikely a word is, with those heard on their own elsewhere in the conversation more likely. */
@@ -100,6 +113,7 @@ export function respace(letters: Letter[], readings: Reading[]): Spaced {
           (!start || spaced[start]) && (end === at.length || spaced[end]),
           dropped > 0,
         )
+        const cut = runOn(piece, text.slice(end), end < at.length && spaced[end]) ? RUN_ON : 0
         const added = (k: number) => k > 0 && k < at.length && !spaced[k]
         const dear = text.slice(back[start], start) === DEAR && piece.length > 3
         const odd = strange && ((added(start) && !dear) || added(end)) ? STRANGE : 0
@@ -107,6 +121,7 @@ export function respace(letters: Letter[], readings: Reading[]): Spaced {
           best[start] +
           (dear && strange ? cost / 2 : cost) +
           odd +
+          cut +
           dropped +
           (strange ? glued : 0) +
           (added(start) ? ADD - longer[start] : 0)

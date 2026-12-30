@@ -47,6 +47,9 @@ test('spaces go where they make words', () => {
       .letters.map((l) => l.char)
       .join('')
   }
+  expect(space('RZ6ODER8TS GM')).toBe('RZ6O DE R8TS GM')
+  expect(space('ON6FTDEN1TO')).toBe('ON6FT DE N1TO')
+  expect(space('CQ DE K1ADE K1ADE')).toBe('CQ DE K1ADE K1ADE')
   expect(space('TNXFER THE QSO')).toBe('TNX FER THE QSO')
   expect(space('ES NOTE UR PWR FROM A SMALL PLACE')).toBe('ES NOTE UR PWR FROM A SMALL PLACE')
   expect(space('OK TKSFERCALL DR KRASSY')).toBe('OK TKS FER CALL DR KRASSY')
