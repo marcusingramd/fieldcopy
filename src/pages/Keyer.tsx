@@ -80,7 +80,14 @@ const useStyles = makeStyles({
     // Keeps it clear of the lines above and below.
     clipPath: 'inset(3px -2px round 6px)',
   },
-  signal: { height: '24px', fontSize: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  signal: {
+    height: '24px',
+    margin: '-6px 0',
+    fontSize: '20px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   note: { minHeight: '32px' },
   settings: { maxWidth: '440px', margin: '8px 0' },
   prosigns: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
@@ -111,7 +118,6 @@ function Key() {
 
   return (
     <div className={s.root} data-busy={items.length > 0 || undefined}>
-      <Text>Send with the keys below or on your keyboard. What you send is shown as text.</Text>
       <div ref={output} className={s.output} role="log" aria-label="Keyed text" tabIndex={0}>
         <div className={s.keyed}>
           <KeyedText items={items} />
@@ -257,7 +263,7 @@ function Keyboard() {
 
   return (
     <div className={s.root} data-busy={!!text || undefined}>
-      <Text>Type and it is sent in Morse as you go. You can change anything that has not been sent yet.</Text>
+      <Text>You can change anything that has not been sent yet.</Text>
       <div className={mergeClasses(s.output, s.focus)}>
         <div className={s.typed}>
           <div className={s.copy} aria-hidden="true">

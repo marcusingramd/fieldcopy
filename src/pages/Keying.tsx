@@ -259,7 +259,7 @@ export function Keying({ onExit }: { onExit: () => void }) {
             { label: 'Best characters', value: best.keyedCharacters || '–' },
             { label: 'Best words', value: best.keyedWords || '–' },
             {
-              label: 'Characters in play',
+              label: 'Characters',
               value: mode === 'words' ? charactersIn(progress, 'words') : knownChars(progress).length,
             },
           ]}

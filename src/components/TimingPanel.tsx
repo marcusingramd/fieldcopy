@@ -105,7 +105,7 @@ export function TimingPanel({ timing, keying, kinds, summary, wide }: Props) {
           Set to {keying.wpm} WPM
         </Text>
       </div>
-      {straight && !summary && (
+      {straight && !summary && last && (
         <div className={s.strips} aria-hidden="true">
           <span>You</span>
           {strip(last?.marks ?? [], s.yours)}

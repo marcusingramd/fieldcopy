@@ -60,6 +60,8 @@ const useStyles = makeStyles({
     margin: '0 auto',
     padding: '12px 16px calc(16px + env(safe-area-inset-bottom))',
   },
+  // Puts the title where the other activities have it.
+  start: { gap: 0 },
   bar: { display: 'flex', alignItems: 'center', gap: '4px', height: '40px', flexShrink: 0 },
   stats: {
     flex: 1,
@@ -267,7 +269,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
   const g = game.current
   const active = phase === 'playing' || phase === 'paused'
   return (
-    <div className={s.root}>
+    <div className={mergeClasses(s.root, phase === 'ready' && s.start)}>
       <div className={s.bar}>
         <Button data-toolbar appearance="subtle" icon={<Dismiss24Regular />} aria-label="Exit" onClick={onExit} />
         <div className={s.stats}>
@@ -295,8 +297,8 @@ export function Falling({ onExit }: { onExit: () => void }) {
           }
           stats={[
             { label: 'Best score', value: progress.points.falling || '–' },
-            { label: 'Characters in play', value: pool.length },
-            { label: 'Characters mastered', value: masteredCount(progress) },
+            { label: 'Characters', value: pool.length },
+            { label: 'Mastered', value: masteredCount(progress) },
           ]}
           settings={!silent && <SpeedSettings />}
           onStart={start}

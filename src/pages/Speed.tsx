@@ -218,8 +218,8 @@ export function Speed({ onExit }: { onExit: () => void }) {
           }
           stats={[
             { label: 'Best WPM', value: best.wpm || '–' },
-            { label: 'WPM elsewhere', value: settings.effectiveWpm },
-            { label: 'Characters in play', value: charactersIn(progress, 'words') },
+            { label: 'Usual WPM', value: settings.effectiveWpm },
+            { label: 'Characters', value: charactersIn(progress, 'words') },
           ]}
           settings={
             !silent && (

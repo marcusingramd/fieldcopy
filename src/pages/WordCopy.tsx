@@ -264,7 +264,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
           stats={[
             { label: 'Best words', value: best.words || '–' },
             { label: 'Best callsigns', value: best.callsigns || '–' },
-            { label: 'Characters in play', value: charactersIn(progress, mode) },
+            { label: 'Characters', value: charactersIn(progress, mode) },
           ]}
           settings={!silent && <SpeedSettings />}
           onStart={start}

@@ -13,6 +13,8 @@ html,
 body {
   margin: 0;
   -webkit-text-size-adjust: 100%;
+  /* Avoids a last line with a single word. */
+  text-wrap: pretty;
 }
 
 @media (prefers-reduced-motion: reduce) {

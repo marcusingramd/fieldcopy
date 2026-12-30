@@ -41,7 +41,7 @@ export const MODELS: Record<
   accurate: {
     name: 'Accurate',
     model: 'DeepCW full',
-    text: 'Makes fewer mistakes with echo, noise and uneven sending. Letters take about 7 seconds to become final. Best on a fast device.',
+    text: 'Listens for longer before it decides, so letters take about 7 seconds to become final. Fast reads weak signals better.',
     parameters: '3.6 million',
     files: [file(fullUrl, 15_054_698, 13.2), RUNTIME],
   },

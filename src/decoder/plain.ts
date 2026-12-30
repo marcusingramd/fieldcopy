@@ -126,7 +126,7 @@ export function plain(words: Word[]): Piece[] {
   while (i < words.length) {
     const { text, label } = words[i]
     // Said twice to be sure it is heard.
-    const sent = label === 'report' ? text.replaceAll('N', '9') : text
+    const sent = label === 'report' && /^\d/.test(text) ? text.replaceAll('N', '9') : text
     if (
       label !== 'other' &&
       out.at(-1)?.label === label &&

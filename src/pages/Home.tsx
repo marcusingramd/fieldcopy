@@ -7,7 +7,7 @@ import { FallingThumb, LearnThumb, ReferenceThumb } from '../components/Thumbs'
 const REFERENCE: Activity = {
   href: '#reference',
   name: 'Reference',
-  text: 'Look up any character, prosign or Q-code, or translate between text and Morse.',
+  text: 'Look up any character, prosign or Q\u2060-\u2060code, or translate between text and Morse.',
   thumb: <ReferenceThumb />,
 }
 
@@ -21,7 +21,7 @@ const PRACTICE: Activity = {
 const LEARN: Activity = {
   href: '#learn',
   name: 'Learn',
-  text: 'Learn Morse a few characters at a time, then prosigns, Q-codes and abbreviations.',
+  text: 'Learn Morse a few characters at a time, then prosigns, Q\u2060-\u2060codes and abbreviations.',
   thumb: <LearnThumb />,
 }
 
