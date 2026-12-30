@@ -60,7 +60,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev librsvg2-dev patchelf
       - run: npm ci
-      - run: cargo test --release --target ${{ matrix.target }} --workspace -- --nocapture --test-threads 1
+      - run: cargo test --release --target ${{ matrix.target }} -p fieldcopy-decoder -- --nocapture --test-threads 1
         working-directory: src-tauri
       - run: npx tauri build --target ${{ matrix.target }} --bundles ${{ runner.os == 'Linux' && 'deb' || 'nsis' }}
       - uses: actions/upload-artifact@v7
@@ -89,10 +89,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - name: Set up the Android tools
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "ndk;28.2.13676358" > /dev/null
-          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      # Gradle gets the rest of the Android tools itself.
+      - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" | tee -a "$GITHUB_ENV"
       - run: npm ci
       - name: Get the signing key
         env:

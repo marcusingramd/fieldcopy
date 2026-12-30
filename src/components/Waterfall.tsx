@@ -81,19 +81,23 @@ export function Waterfall({ analyser, hz, within = MARK_HZ, onPick }: Props) {
     let top = -60
     let frame = requestAnimationFrame(function draw() {
       frame = requestAnimationFrame(draw)
-      analyser.getFloatFrequencyData(levels)
+      const columns = analyser.columns?.() ?? [levels]
+      if (columns[0] === levels) analyser.getFloatFrequencyData(levels)
+      if (!columns.length) return
       a.globalCompositeOperation = 'copy'
       a.globalAlpha = 1
-      a.drawImage(all, -1, 0)
+      a.drawImage(all, -columns.length, 0)
       a.globalCompositeOperation = 'source-over'
       a.fillStyle = getComputedStyle(canvas).color
-      const band = levels.subarray(first, first + count)
-      top = Math.max(top - 0.05, -90, ...band)
-      band.forEach((level, i) => {
-        const strength = 1 - (top - level) / RANGE_DB
-        if (strength <= 0) return
-        a.globalAlpha = strength ** 2
-        a.fillRect(all.width - 1, count - i - 1, 1, 1)
+      columns.forEach((column, x) => {
+        const band = column.subarray(first, first + count)
+        top = Math.max(top - 0.05, -90, ...band)
+        band.forEach((level, i) => {
+          const strength = 1 - (top - level) / RANGE_DB
+          if (strength <= 0) return
+          a.globalAlpha = strength ** 2
+          a.fillRect(all.width - columns.length + x, count - i - 1, 1, 1)
+        })
       })
       const { low, high } = shown.current
       const row = (pitch: number) => count - (pitch / binHz - first)

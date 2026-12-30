@@ -2,7 +2,7 @@
 
 use std::f64::consts::PI;
 
-use fieldcopy_decoder::RATE;
+use crate::RATE;
 
 /// Pitches above this are not needed, and would come back as others at the lower rate.
 const HIGHEST: f64 = 3200.0;

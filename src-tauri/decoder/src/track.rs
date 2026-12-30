@@ -111,8 +111,7 @@ impl<'a> Tones<'a> {
         }
         // Fading and different stations change the level, so it is judged against the loudest sound nearby.
         let block = (0.6 / STEP_SECONDS).round() as usize;
-        let loudest: Vec<f64> =
-            level.chunks(block).map(|c| c.iter().copied().fold(0f32, f32::max) as f64).collect();
+        let loudest: Vec<f64> = level.chunks(block).map(|c| c.iter().copied().fold(0f32, f32::max) as f64).collect();
         let mut sorted = level.clone();
         sort(&mut sorted);
         let floor = sorted[(length as f64 * 0.3) as usize] as f64 * 3.0;

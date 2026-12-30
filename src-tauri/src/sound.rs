@@ -11,7 +11,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::listen::Order;
-use crate::resample::Resampler;
+use fieldcopy_decoder::Resampler;
 
 #[derive(Serialize)]
 pub struct Input {
@@ -73,9 +73,9 @@ where
     device.build_input_stream::<T, _, _>(
         config,
         move |data, _| {
-            let mixed = data.chunks_exact(channels).map(|frame| {
-                frame.iter().map(|&x| f32::from_sample_(x)).sum::<f32>() / channels as f32
-            });
+            let mixed = data
+                .chunks_exact(channels)
+                .map(|frame| frame.iter().map(|&x| f32::from_sample_(x)).sum::<f32>() / channels as f32);
             let _ = orders.send(Order::Sound(resampler.convert(mixed)));
         },
         move |e| {

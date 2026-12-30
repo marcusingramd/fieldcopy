@@ -62,9 +62,7 @@ const LANES: usize = 16;
 fn power(audio: &[f32], bin: &Bin) -> f64 {
     let mut re = [0f32; LANES];
     let mut im = [0f32; LANES];
-    let parts = audio[..WINDOW]
-        .chunks_exact(LANES)
-        .zip(bin.cos.chunks_exact(LANES).zip(bin.sin.chunks_exact(LANES)));
+    let parts = audio[..WINDOW].chunks_exact(LANES).zip(bin.cos.chunks_exact(LANES).zip(bin.sin.chunks_exact(LANES)));
     for (x, (cos, sin)) in parts {
         for i in 0..LANES {
             re[i] += x[i] * cos[i];
@@ -327,9 +325,8 @@ pub fn spectrogram(
     }
     let mut sorted = data.clone();
     sort(&mut sorted);
-    let noise = (quantile(&sorted, 0.9) / (-2.0 * 0.1f64.ln()).sqrt())
-        .max(sorted[sorted.len() - 1] as f64 * 1e-3)
-        .max(1e-5);
+    let noise =
+        (quantile(&sorted, 0.9) / (-2.0 * 0.1f64.ln()).sqrt()).max(sorted[sorted.len() - 1] as f64 * 1e-3).max(1e-5);
     for x in &mut data {
         *x = (*x as f64 / noise).ln_1p() as f32;
     }

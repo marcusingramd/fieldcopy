@@ -176,10 +176,20 @@ pub struct Details {
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Message {
     /// `copy` is final, and `ago` is how many seconds of sound came after it. `pending` may still change.
-    Result { copy: Copy, pending: Copy, hz: Option<f64>, wpm: Option<f64>, ago: f64 },
+    Result {
+        copy: Copy,
+        pending: Copy,
+        hz: Option<f64>,
+        wpm: Option<f64>,
+        ago: f64,
+    },
     /// Final letters for the conversation. A space takes the gap of the letter after it.
-    Letters { letters: Vec<Letter> },
-    Stats { stats: Stats },
+    Letters {
+        letters: Vec<Letter>,
+    },
+    Stats {
+        stats: Stats,
+    },
 }
 
 /// The models, as ONNX files.
@@ -281,13 +291,8 @@ impl Decoder {
         find_tone(&bins, 5.0, None);
         model.read(&try_out(&filters).0)?;
         let took = began.elapsed().as_secs_f64();
-        let details = Details {
-            started: starting.elapsed().as_secs_f64(),
-            window,
-            input: dims,
-            took,
-            slow: took > SLOW_SECONDS,
-        };
+        let details =
+            Details { started: starting.elapsed().as_secs_f64(), window, input: dims, took, slow: took > SLOW_SECONDS };
         Ok(Decoder {
             mode,
             model,
@@ -370,7 +375,14 @@ impl Decoder {
             let noise = Noise::new(&bins, |s| track.at(s));
             let audio = std::mem::take(&mut self.audio);
             let start = seconds(self.heard) - self.details.window;
-            self.hear(&left, start, &Tones::new(&audio, &track), &noise, now - seconds(self.heard) * 1000.0, &mut messages);
+            self.hear(
+                &left,
+                start,
+                &Tones::new(&audio, &track),
+                &noise,
+                now - seconds(self.heard) * 1000.0,
+                &mut messages,
+            );
             self.audio = audio;
         }
         self.pitch = None;
@@ -401,7 +413,9 @@ impl Decoder {
 
     /// Whether a letter has ended, or its reading is worth another look, since the last run.
     fn letter_ended(&self, since: f64) -> bool {
-        let (Some(wpm), Some(pitch)) = (self.steady_speed(), self.pitch) else { return false };
+        let (Some(wpm), Some(pitch)) = (self.steady_speed(), self.pitch) else {
+            return false;
+        };
         let dit = 1.2 / wpm;
         let last = last_letter(&self.audio, pitch, dit);
         // The next letter may already have begun.

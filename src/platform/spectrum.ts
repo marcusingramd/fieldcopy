@@ -2,6 +2,9 @@ import { RATE } from '../decoder/signal'
 import type { SoundView } from './types'
 
 const SIZE = 512
+/** Sound that one column of the waterfall stands for. */
+const COLUMN = Math.round(RATE / 60)
+const MOST = 60
 
 /** Shows the latest sound as an AnalyserNode does, for sound that does not come from the browser. */
 export class Spectrum implements SoundView {
@@ -12,30 +15,43 @@ export class Spectrum implements SoundView {
   /** Sound that arrived together is shown a little at a time, as it was heard. */
   private waiting: Float32Array = new Float32Array(0)
   private shownAt = 0
-  private levels = new Float32Array(SIZE / 2)
-  private stale = true
+  private passed: Float32Array[] = []
+  private latest = new Float32Array(SIZE / 2).fill(-240)
 
   add(samples: Float32Array) {
     const all = new Float32Array(this.waiting.length + samples.length)
     all.set(this.waiting)
     all.set(samples, this.waiting.length)
     // Never more than a moment behind.
-    this.waiting = all.subarray(Math.max(0, all.length - RATE / 5))
+    this.waiting = all.subarray(Math.max(0, all.length - RATE / 2))
   }
 
+  /** Moves on by the time that has passed, in whole columns. */
   private advance() {
     const now = performance.now()
-    const passed = Math.min(0.1, (now - this.shownAt) / 1000)
-    if (passed < 0.004) return
-    this.shownAt = now
     // Faster when a lot is waiting, so that it does not fall behind.
-    const count = Math.min(this.waiting.length, Math.ceil(passed * RATE * (this.waiting.length > RATE / 10 ? 1.3 : 1)))
-    const part = this.waiting.subarray(0, count).subarray(-SIZE)
-    this.waiting = this.waiting.subarray(count)
-    if (!part.length) return
-    this.sound.copyWithin(0, part.length)
-    this.sound.set(part, SIZE - part.length)
-    this.stale = true
+    const speed = this.waiting.length > RATE / 8 ? 1.3 : 1
+    const passed = Math.min(0.5, (now - this.shownAt) / 1000) * speed
+    const due = Math.floor((passed * RATE) / COLUMN)
+    if (!due) return
+    const count = Math.min(due, Math.floor(this.waiting.length / COLUMN))
+    this.shownAt = count < due ? now : now - ((passed - (count * COLUMN) / RATE) * 1000) / speed
+    for (let i = 0; i < count; i++) {
+      this.sound.copyWithin(0, COLUMN)
+      this.sound.set(this.waiting.subarray(i * COLUMN, (i + 1) * COLUMN), SIZE - COLUMN)
+      const levels = new Float32Array(SIZE / 2)
+      spectrum(this.sound, levels)
+      this.passed.push(levels)
+      this.latest = levels
+    }
+    this.waiting = this.waiting.subarray(count * COLUMN)
+    this.passed.splice(0, this.passed.length - MOST)
+  }
+
+  /** What was heard since the last time, however long ago. */
+  columns() {
+    this.advance()
+    return this.passed.splice(0)
   }
 
   getFloatTimeDomainData(sound: Float32Array) {
@@ -45,9 +61,7 @@ export class Spectrum implements SoundView {
 
   getFloatFrequencyData(levels: Float32Array) {
     this.advance()
-    if (this.stale) spectrum(this.sound, this.levels)
-    this.stale = false
-    levels.set(this.levels)
+    levels.set(this.latest)
   }
 }
 

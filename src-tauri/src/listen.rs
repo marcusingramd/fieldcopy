@@ -22,7 +22,9 @@ pub enum Order {
     /// Sound at the decoder's sample rate.
     Sound(Vec<f32>),
     /// Whether silence arrives as nothing at all, as it does from what a computer plays.
-    Start { gaps: bool },
+    Start {
+        gaps: bool,
+    },
     Stop,
     /// Listening ended by itself.
     Ended(&'static str),
@@ -50,7 +52,7 @@ fn work(mut decoder: Decoder, orders: Receiver<Order>, outbox: Arc<Outbox>) {
     let mut listening = false;
     let mut gaps = false;
     let mut heard_at = Instant::now();
-    let mut hear = |decoder: &mut Decoder, samples: &[f32]| {
+    let hear = |decoder: &mut Decoder, samples: &[f32]| {
         outbox.hear(samples);
         decoder.push(samples);
     };
@@ -182,8 +184,15 @@ pub enum Source {
 
 /// Starts listening, and gives the samples a second at which the sound comes in.
 #[tauri::command]
-pub async fn start(app: AppHandle, source: Source, input: String, listener: State<'_, Listener>) -> Result<u32, String> {
-    let Some(orders) = listener.orders() else { return Err("unsupported".into()) };
+pub async fn start(
+    app: AppHandle,
+    source: Source,
+    input: String,
+    listener: State<'_, Listener>,
+) -> Result<u32, String> {
+    let Some(orders) = listener.orders() else {
+        return Err("unsupported".into());
+    };
     let shared = matches!(source, Source::Shared);
     listener.outbox.clear();
     listener.send(Order::Start { gaps: shared && cfg!(windows) });

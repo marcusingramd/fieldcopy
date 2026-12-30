@@ -3,7 +3,6 @@
 mod files;
 mod listen;
 mod outbox;
-mod resample;
 #[cfg_attr(target_os = "android", path = "sound_android.rs")]
 mod sound;
 
@@ -18,6 +17,18 @@ struct Device {
 fn device(app: tauri::AppHandle) -> Device {
     let version = app.package_info().version.to_string();
     Device { version, os: std::env::consts::OS, arch: std::env::consts::ARCH }
+}
+
+/// Fills the screen, or stops if it does unless told what to do.
+#[tauri::command]
+fn full_screen(window: tauri::WebviewWindow, on: Option<bool>) {
+    #[cfg(desktop)]
+    {
+        let on = on.unwrap_or_else(|| !window.is_fullscreen().unwrap_or(false));
+        let _ = window.set_fullscreen(on);
+    }
+    #[cfg(mobile)]
+    let _ = (window, on);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -41,6 +52,7 @@ pub fn run() {
             files::save,
             files::open_link,
             device,
+            full_screen,
         ]);
     #[cfg(desktop)]
     let app = app.manage(sound::Open::default());

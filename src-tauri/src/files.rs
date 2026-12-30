@@ -17,7 +17,9 @@ pub async fn save(app: AppHandle, name: String, content: String, encoded: bool) 
     if let Some((_, extension)) = name.rsplit_once('.') {
         dialog = dialog.add_filter(extension.to_uppercase(), &[extension]);
     }
-    let Some(path) = dialog.blocking_save_file() else { return Ok(false) };
+    let Some(path) = dialog.blocking_save_file() else {
+        return Ok(false);
+    };
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(true);
     let mut file = app.fs().open(path, options).map_err(|e| e.to_string())?;

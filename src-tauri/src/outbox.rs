@@ -72,7 +72,9 @@ impl Outbox {
                         && let Message::Result { pending, hz, wpm, ago, .. } = message.clone()
                     {
                         all.append(copy);
-                        waiting.entries.push(Entry { at, message: Message::Result { copy: all, pending, hz, wpm, ago } });
+                        waiting
+                            .entries
+                            .push(Entry { at, message: Message::Result { copy: all, pending, hz, wpm, ago } });
                         continue;
                     }
                 }

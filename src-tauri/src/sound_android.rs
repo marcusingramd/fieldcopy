@@ -12,7 +12,7 @@ use tauri::plugin::PluginHandle;
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::listen::Order;
-use crate::resample::Resampler;
+use fieldcopy_decoder::Resampler;
 
 #[derive(Serialize, Deserialize)]
 pub struct Input {

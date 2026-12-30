@@ -3,10 +3,12 @@
 
 mod engine;
 mod models;
+mod resample;
 mod signal;
 mod speed;
 mod track;
 
 pub use engine::{Copy, Decoder, Details, Files, Letter, Message, Mode, Settings, Stats};
 pub use models::Reader;
+pub use resample::Resampler;
 pub use signal::RATE;

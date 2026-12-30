@@ -100,7 +100,8 @@ fn runs(levels: &[f32]) -> Vec<Run> {
     let mut on = false;
     for (f, &x) in levels.iter().enumerate() {
         let b = f / NEARBY;
-        let near = loudest[b.saturating_sub(1)..(b + 2).min(loudest.len())].iter().copied().fold(loud * QUIETEST, f64::max);
+        let near =
+            loudest[b.saturating_sub(1)..(b + 2).min(loudest.len())].iter().copied().fold(loud * QUIETEST, f64::max);
         // Two thresholds, so noise at the edge of a tone does not split it.
         on = x as f64 > near.min(loud) * if on { 0.4 } else { 0.55 };
         match result.last_mut() {
@@ -194,10 +195,7 @@ pub fn find_pace(audio: &[f32], hz: f64) -> Option<Pace> {
     // Letters are 3 dits apart and words 7, or more with Farnsworth spacing, so compare with the shorter ones.
     let outer: Vec<f64> = gaps.iter().copied().filter(|&g| g > 2.0 * dit).collect();
     let letter_gap = (3.0 * dit).max(outer.get(outer.len() / 4).copied().unwrap_or(0.0));
-    let word_gaps = found
-        .iter()
-        .filter(|r| !r.on && r.length > letter_gap * WORD_GAP)
-        .map(|r| r.start + r.length / 2.0)
-        .collect();
+    let word_gaps =
+        found.iter().filter(|r| !r.on && r.length > letter_gap * WORD_GAP).map(|r| r.start + r.length / 2.0).collect();
     Some(Pace { wpm, word_gaps })
 }

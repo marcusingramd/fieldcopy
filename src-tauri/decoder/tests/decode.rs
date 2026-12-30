@@ -34,7 +34,8 @@ fn sound() -> Vec<f32> {
 }
 
 fn decode(mode: Mode) -> (String, Vec<Letter>) {
-    let model = |name: &str| std::fs::read(format!("{}/../../src/decoder/{name}.onnx", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let model =
+        |name: &str| std::fs::read(format!("{}/../../src/decoder/{name}.onnx", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let (small, full) = (model("letters"), model("deepcw-full"));
     let mut decoder = Decoder::new(mode, &Files { small: &small, full: &full }).unwrap();
     println!("{mode:?}: {:.0} ms a reading", decoder.details.took * 1000.0);

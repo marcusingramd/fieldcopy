@@ -8,6 +8,8 @@ interface AppState {
   history: boolean | null
   /** Modes that this device can't keep up with, or null until they have been tried. */
   slow: DecoderMode[] | null
+  /** Whether it opens in full screen, on computers. */
+  fullScreen: boolean
   /** When a new version was last looked for. */
   checkedAt: number
   /** The newest version found, unless it was put off. */
@@ -25,7 +27,7 @@ export interface Update {
 const KEY = 'fieldcopy-app'
 
 function load(): AppState {
-  const initial: AppState = { history: null, slow: null, checkedAt: 0, update: null, passed: '' }
+  const initial: AppState = { history: null, slow: null, fullScreen: false, checkedAt: 0, update: null, passed: '' }
   try {
     return { ...initial, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
   } catch {
@@ -53,6 +55,9 @@ export const useApp = () =>
     listeners.add(l)
     return () => listeners.delete(l)
   }, appState)
+
+/** Fills the screen or not, or the other way around from now. */
+export const fillScreen = (on?: boolean) => void invoke('full_screen', { on })
 
 /** Finds out once which modes are too slow here. */
 export async function tryModes() {

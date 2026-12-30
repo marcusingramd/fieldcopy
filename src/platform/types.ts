@@ -64,6 +64,8 @@ export interface SoundView {
   readonly frequencyBinCount: number
   readonly context: { readonly sampleRate: number }
   getFloatFrequencyData: (levels: Float32Array<ArrayBuffer>) => void
+  /** The loudness of each pitch at every moment since the last time, where that is known. */
+  columns?: () => Float32Array[]
   getFloatTimeDomainData: (sound: Float32Array<ArrayBuffer>) => void
 }
 

@@ -4,7 +4,7 @@ import { Frame, useTheme, type Page } from '../components/Frame'
 import { Button, Confirm, Link, Message } from '../ui'
 import { Decoder } from '../pages/Decoder'
 import { Logbook } from '../pages/Logbook'
-import { appState, setApp, tryModes, useApp } from './device'
+import { appState, fillScreen, setApp, tryModes, useApp } from './device'
 import { History } from './History'
 import { Licenses } from './Licenses'
 import { Settings } from './Settings'
@@ -39,6 +39,14 @@ export function App() {
     void device().then((d) => setVersion(d.version))
     void tryModes().catch(() => {})
     checkDaily().catch(() => {})
+    if (appState().fullScreen) fillScreen(true)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'F11') return
+      e.preventDefault()
+      fillScreen()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
   const Shown = PAGES[page]
   return (

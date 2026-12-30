@@ -18,12 +18,10 @@ fn main() {
     let wav = std::fs::read(&args[1]).expect("no such file");
     let data = wav.windows(4).position(|w| w == b"data").expect("not a WAV file") + 8;
     let limit = args.get(2).and_then(|s| s.parse::<usize>().ok()).unwrap_or(usize::MAX / RATE) * RATE;
-    let samples: Vec<f32> = wav[data..]
-        .chunks_exact(2)
-        .take(limit)
-        .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0)
-        .collect();
-    let model = |name: &str| std::fs::read(format!("{}/../../src/decoder/{name}.onnx", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let samples: Vec<f32> =
+        wav[data..].chunks_exact(2).take(limit).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+    let model =
+        |name: &str| std::fs::read(format!("{}/../../src/decoder/{name}.onnx", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let (small, full) = (model("letters"), model("deepcw-full"));
     let mut decoder = Decoder::new(mode, &Files { small: &small, full: &full }).expect("the model does not load");
     decoder.timed = false;
