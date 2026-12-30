@@ -24,9 +24,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.fieldcopy.app.data.History
 import net.fieldcopy.app.data.Mode
 import net.fieldcopy.app.data.Settings
@@ -65,8 +67,8 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
     private val inputs = mutableStateOf(emptyList<Input>())
     private var writing: Job? = null
 
-    /** What is about to be saved to a file. */
-    private var exported = ""
+    /** What is about to be saved to a file. Android may close the app while the place for it is chosen. */
+    private val exported get() = File(cacheDir, "export")
     private val message = mutableStateOf<String?>(null)
     private val draft = mutableStateOf<Draft?>(null)
     private val countries by lazy { Countries.load(this) }
@@ -84,9 +86,12 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
         }
     }
     private val createFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val text = exported
         if (uri != null) lifecycleScope.launch(Dispatchers.IO) {
-            val saved = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.encodeToByteArray()) } }
+            val saved = runCatching {
+                val text = exported.readBytes()
+                contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text) }
+            }
+            exported.delete()
             message.value = if (saved.isSuccess) "File saved." else "The file couldn't be saved."
         }
     }
@@ -238,8 +243,10 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
     override fun importLog() = chooseFile.launch(arrayOf("*/*"))
 
     override fun export(name: String, text: String) {
-        exported = text
-        createFile.launch(name)
+        lifecycleScope.launch {
+            val ready = withContext(Dispatchers.IO) { runCatching { exported.writeText(text) }.isSuccess }
+            if (ready) createFile.launch(name) else message.value = "The file couldn't be saved."
+        }
     }
 
     override fun countryOf(call: String) = countries.of(call)
