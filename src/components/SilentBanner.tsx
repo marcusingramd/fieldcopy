@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MessageBar, MessageBarBody, makeStyles, tokens } from '@fluentui/react-components'
+import { color, makeStyles, shape } from '../ui'
 import { useData } from '../lib/store'
 
 const SHOWN_FOR = 5000
@@ -7,15 +7,17 @@ const SHOWN_FOR = 5000
 const useStyles = makeStyles({
   root: {
     position: 'fixed',
-    top: '64px',
+    bottom: 'calc(var(--navHeight, 0px) + 16px)',
     left: '50%',
     transform: 'translateX(-50%)',
     zIndex: 1000,
     width: 'max-content',
-    maxWidth: 'calc(100vw - 32px)',
-    borderRadius: tokens.borderRadiusMedium,
-    boxShadow: tokens.shadow16,
-    backgroundColor: tokens.colorNeutralBackground1,
+    maxWidth: 'min(560px, calc(100vw - 32px))',
+    padding: '14px 16px',
+    borderRadius: shape.extraSmall,
+    boxShadow: '0 1px 3px rgb(0 0 0 / 30%), 0 4px 8px 3px rgb(0 0 0 / 15%)',
+    backgroundColor: color.inverseSurface,
+    color: color.inverseOnSurface,
     pointerEvents: 'none',
   },
 })
@@ -37,14 +39,8 @@ export function SilentBanner() {
   }, [silent])
 
   return (
-    <div className={s.root} role="status">
-      {shown && (
-        <MessageBar layout="singleline">
-          <MessageBarBody style={{ whiteSpace: 'normal', paddingBlock: 6, paddingRight: 12 }}>
-            Silent mode is on. Answers won't count towards mastery or best scores.
-          </MessageBarBody>
-        </MessageBar>
-      )}
+    <div role="status">
+      {shown && <div className={s.root}>Silent mode is on. Answers won't count towards mastery or best scores.</div>}
     </div>
   )
 }

@@ -1,9 +1,9 @@
-import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
+import { makeStyles, mergeClasses, mono } from '../ui'
 import { signals } from '../lib/morse'
 import { Code } from './Code'
 
 const useStyles = makeStyles({
-  code: { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightMedium },
+  code: { fontFamily: mono, fontWeight: 500 },
   joined: { textDecorationLine: 'overline', textDecorationThickness: '0.08em' },
   signal: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75em 1.75em' },
 })

@@ -1,5 +1,4 @@
-import { Button } from '@fluentui/react-components'
-import { Speaker224Regular, SpeakerMute24Regular } from '@fluentui/react-icons'
+import { IconButton } from '../ui'
 import { stop } from '../lib/audio'
 import { updateSettings, useData } from '../lib/store'
 
@@ -12,12 +11,10 @@ export function SilentToggle() {
   const { silent } = useData().settings
   const label = silent ? 'Turn sound on' : 'Turn silent mode on'
   return (
-    <Button
+    <IconButton
       data-toolbar
-      appearance="subtle"
-      icon={silent ? <SpeakerMute24Regular /> : <Speaker224Regular />}
-      aria-label={label}
-      title={label}
+      icon={silent ? 'volume_off' : 'volume_up'}
+      label={label}
       onClick={() => setSilent(!silent)}
     />
   )

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
-import { ArrowRepeatAll20Regular, Pause20Regular, Play20Regular } from '@fluentui/react-icons'
+import { ButtonGroup, Button, Text, color, disabled, makeStyles, mergeClasses, mono, shape } from '../ui'
 import { Box, Boxes } from '../components/Box'
 import { Code } from '../components/Code'
 import { CodeText } from '../components/CodeText'
@@ -21,10 +20,10 @@ const PROSIGNS = CODE_GROUPS.prosigns.items.filter((c) => c.id.startsWith('<'))
 
 const writing = {
   padding: '16px',
-  fontFamily: tokens.fontFamilyMonospace,
-  fontSize: tokens.fontSizeBase600,
-  lineHeight: tokens.lineHeightBase600,
-  fontWeight: tokens.fontWeightMedium,
+  fontFamily: mono,
+  fontSize: '24px',
+  lineHeight: '32px',
+  fontWeight: 500,
   letterSpacing: 'normal',
   overflowWrap: 'anywhere',
   whiteSpace: 'pre-wrap',
@@ -38,13 +37,13 @@ const useStyles = makeStyles({
     height: '160px',
     flexShrink: 0,
     overflowY: 'auto',
-    border: `1px solid ${tokens.colorNeutralStroke1}`,
-    borderRadius: tokens.borderRadiusMedium,
+    borderRadius: shape.large,
+    backgroundColor: color.surfaceContainer,
   },
   keyed: writing,
   // The typed text sits invisibly on top of a colored copy, which also sets the height.
   typed: { display: 'grid', minHeight: '100%', '& > *': { gridArea: '1 / 1', minWidth: 0 } },
-  focus: { ':focus-within': { outline: `2px solid ${tokens.colorBrandStroke1}`, outlineOffset: '-1px' } },
+  focus: { ':focus-within': { outline: `2px solid ${color.primary}`, outlineOffset: '-1px' } },
   copy: { ...writing, textTransform: 'uppercase' },
   input: {
     ...writing,
@@ -60,23 +59,23 @@ const useStyles = makeStyles({
     overflow: 'hidden',
     backgroundColor: 'transparent',
     color: 'transparent',
-    caretColor: tokens.colorNeutralForeground1,
+    caretColor: color.onSurface,
     '::placeholder': {
-      color: tokens.colorNeutralForeground4,
+      color: color.onSurfaceVariant,
       textTransform: 'none',
-      fontFamily: tokens.fontFamilyBase,
+      fontFamily: 'inherit',
       opacity: 1,
     },
   },
-  now: { color: tokens.colorBrandForeground1 },
+  now: { color: color.primary },
   waiting: {
-    color: tokens.colorNeutralForegroundDisabled,
-    '& > span': { color: tokens.colorNeutralForeground3 },
+    color: disabled,
+    '& > span': { color: color.onSurfaceVariant },
   },
   marked: {
-    borderRadius: tokens.borderRadiusSmall,
-    backgroundColor: tokens.colorBrandBackground2,
-    boxShadow: `0 0 0 2px ${tokens.colorBrandBackground2}`,
+    borderRadius: shape.extraSmall,
+    backgroundColor: color.secondaryContainer,
+    boxShadow: `0 0 0 2px ${color.secondaryContainer}`,
     // Keeps it clear of the lines above and below.
     clipPath: 'inset(3px -2px round 6px)',
   },
@@ -89,7 +88,7 @@ const useStyles = makeStyles({
     justifyContent: 'center',
   },
   note: { minHeight: '32px' },
-  settings: { maxWidth: '440px', margin: '8px 0' },
+  settings: { maxWidth: '480px' },
   prosigns: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
   prosign: { minWidth: '48px' },
 })
@@ -295,7 +294,7 @@ function Keyboard() {
       <div className={s.signal}>{signal && <Code code={signal} />}</div>
       <div className={s.row}>
         <Button
-          icon={paused ? <Play20Regular /> : <Pause20Regular />}
+          icon={paused ? 'play_arrow_fill' : 'pause_fill'}
           onClick={() => {
             setPaused(!paused)
             sender.pause(!paused)
@@ -303,7 +302,7 @@ function Keyboard() {
         >
           {paused ? 'Resume' : 'Pause'}
         </Button>
-        <Button icon={<ArrowRepeatAll20Regular />} disabled={!text.trim()} onClick={() => restart(text)}>
+        <Button icon="replay" disabled={!text.trim()} onClick={() => restart(text)}>
           Send again
         </Button>
         <div className={s.push}>
@@ -312,8 +311,8 @@ function Keyboard() {
           </Button>
         </div>
       </div>
-      <Boxes open={['Prosigns']}>
-        <Box title="Prosigns">
+      <Boxes>
+        <Box title="Prosigns" open>
           <div className={s.prosigns}>
             {PROSIGNS.map((c) => (
               <Button key={c.id} className={s.prosign} title={c.meaning} onClick={() => insert(c.id)}>
@@ -339,14 +338,15 @@ export function KeyerPage() {
   useEffect(wake, [])
   return (
     <div className={s.root}>
-      <TabList
-        appearance="subtle-circular"
-        selectedValue={mode}
-        onTabSelect={(_, d) => setMode(d.value as typeof mode)}
-      >
-        <Tab value="key">Key</Tab>
-        <Tab value="keyboard">Keyboard</Tab>
-      </TabList>
+      <ButtonGroup
+        label="Send with"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'key', label: 'Key' },
+          { value: 'keyboard', label: 'Keyboard' },
+        ]}
+      />
       {mode === 'key' ? <Key /> : <Keyboard />}
     </div>
   )

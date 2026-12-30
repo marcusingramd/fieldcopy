@@ -1,9 +1,8 @@
 import { memo, useEffect, useRef } from 'react'
-import { Avatar, Switch, Text, makeStyles, mergeClasses, tokens, type AvatarProps } from '@fluentui/react-components'
+import { Avatar, Switch, Text, color, makeStyles, mergeClasses, mono, shape } from '../ui'
 import { plain } from '../decoder/plain'
 import type { Conversation as Talk, Message, Station } from '../decoder/conversation'
 
-const COLORS: AvatarProps['color'][] = ['forest', 'pumpkin', 'steel', 'grape', 'cranberry', 'teal', 'brown', 'plum']
 /** The conversation has a column of its own. */
 const WIDE = '@media (min-width: 1024px)'
 const NARROW = '@media (max-width: 599px)'
@@ -24,26 +23,26 @@ const useStyles = makeStyles({
     gap: '10px',
     minWidth: 0,
     padding: '10px 12px',
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
+    borderRadius: shape.large,
+    backgroundColor: color.surfaceContainer,
     '& > div': { display: 'grid', minWidth: 0, alignContent: 'start' },
   },
-  muted: { color: tokens.colorNeutralForeground3, overflowWrap: 'anywhere' },
+  muted: { color: color.onSurfaceVariant, overflowWrap: 'anywhere' },
   window: {
     height: 'clamp(320px, 55vh, 640px)',
     [WIDE]: { flex: 1, height: 'auto', minHeight: 0 },
     display: 'flex',
     flexDirection: 'column',
-    border: `1px solid ${tokens.colorNeutralStroke1}`,
-    borderRadius: tokens.borderRadiusMedium,
+    borderRadius: shape.large,
+    backgroundColor: color.surfaceContainerLow,
     overflow: 'hidden',
   },
   bar: {
     display: 'flex',
     justifyContent: 'flex-end',
     flexShrink: 0,
-    paddingRight: '4px',
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+    padding: '8px 16px',
+    backgroundColor: color.surfaceContainer,
   },
   log: {
     flex: 1,
@@ -60,13 +59,13 @@ const useStyles = makeStyles({
   head: { display: 'flex', flexWrap: 'wrap', gap: '0 8px', alignItems: 'baseline', fontVariantNumeric: 'tabular-nums' },
   bubble: {
     padding: '8px 12px',
-    borderRadius: tokens.borderRadiusXLarge,
-    backgroundColor: tokens.colorNeutralBackground3,
+    borderRadius: '4px 20px 20px 20px',
+    backgroundColor: color.surfaceContainerHighest,
     overflowWrap: 'anywhere',
-    fontSize: tokens.fontSizeBase300,
-    lineHeight: tokens.lineHeightBase300,
+    fontSize: '14px',
+    lineHeight: '20px',
   },
-  call: { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightMedium },
+  call: { fontFamily: mono, fontWeight: 500 },
 })
 
 const time = (utc: number) => new Date(utc).toISOString().slice(11, 19)
@@ -98,19 +97,14 @@ const Bubble = memo(function Bubble({ message, station, full }: BubbleProps) {
   const pieces = full ? plain(message.words) : message.words
   return (
     <div className={s.row}>
-      <Avatar
-        size={28}
-        name={stationName(station)}
-        initials={initials(station)}
-        color={COLORS[station.id % COLORS.length]}
-      />
+      <Avatar size={32} text={initials(station)} person={station.id} />
       <div className={s.body}>
         <div className={s.head}>
-          <Text weight="semibold" className={mergeClasses(station.call !== null && s.call)}>
+          <Text className={mergeClasses(station.call !== null && s.call)} type="title-small">
             {stationName(station)}
           </Text>
-          {station.name && <Text size={200}>{title(station.name)}</Text>}
-          <Text size={200} className={s.muted}>
+          {station.name && <Text type="body-small">{title(station.name)}</Text>}
+          <Text className={s.muted} type="body-small">
             <time dateTime={new Date(message.from).toISOString()}>{time(message.from)} UTC</time>
             {message.wpm && `, ${message.wpm}\u00a0WPM`}
             {message.hz && `, ${Math.round(message.hz)}\u00a0Hz`}
@@ -159,20 +153,20 @@ export const Conversation = memo(function Conversation({ conversation: { station
         <div className={s.stations}>
           {heard.map((x) => (
             <div key={x.id} className={s.station}>
-              <Avatar size={32} name={stationName(x)} initials={initials(x)} color={COLORS[x.id % COLORS.length]} />
+              <Avatar size={40} text={initials(x)} person={x.id} />
               <div>
-                <Text weight="semibold" className={mergeClasses(x.call !== null && s.call)}>
+                <Text className={mergeClasses(x.call !== null && s.call)} type="title-small">
                   {stationName(x)}
                 </Text>
                 {(x.name || x.place) && (
-                  <Text size={200}>
+                  <Text type="body-small">
                     {[x.name, x.place]
                       .filter((v) => v !== null)
                       .map(title)
                       .join(', ')}
                   </Text>
                 )}
-                <Text size={200} className={s.muted}>
+                <Text className={s.muted} type="body-small">
                   {[
                     x.report && `Report\u00a0${x.report}`,
                     x.wpm && `${x.wpm}\u00a0WPM`,
@@ -188,12 +182,7 @@ export const Conversation = memo(function Conversation({ conversation: { station
       )}
       <div className={s.window}>
         <div className={s.bar}>
-          <Switch
-            label="Write out abbreviations"
-            labelPosition="before"
-            checked={full}
-            onChange={(_, d) => onFull(d.checked)}
-          />
+          <Switch label="Write out abbreviations" checked={full} onChange={onFull} />
         </div>
         <div
           ref={log}

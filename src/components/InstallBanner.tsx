@@ -1,5 +1,4 @@
-import { Button, Text, makeStyles, tokens } from '@fluentui/react-components'
-import { Dismiss20Regular } from '@fluentui/react-icons'
+import { Button, IconButton, Text, color, makeStyles } from '../ui'
 import { dismissInstall, promptInstall, useDevice } from '../lib/device'
 
 const useStyles = makeStyles({
@@ -7,10 +6,11 @@ const useStyles = makeStyles({
     display: 'flex',
     alignItems: 'center',
     gap: '12px',
-    minHeight: '48px',
+    minHeight: '56px',
     boxSizing: 'border-box',
     padding: '6px 24px',
-    backgroundColor: tokens.colorBrandBackground2,
+    backgroundColor: color.tertiaryContainer,
+    color: color.onTertiaryContainer,
     '@media (max-width: 599px)': { padding: '6px 8px 6px 16px' },
   },
   text: { marginRight: 'auto' },
@@ -24,7 +24,7 @@ export function InstallBanner() {
   return (
     <aside className={s.root} aria-label="Install">
       <Text className={s.text}>
-        <Text weight="semibold">Install this app locally</Text>
+        <Text type="title-small">Install this app locally</Text>
         {install === 'ios' && (
           <>
             <br />
@@ -32,14 +32,12 @@ export function InstallBanner() {
           </>
         )}
       </Text>
-      {install === 'prompt' && <Button onClick={() => void promptInstall()}>Install</Button>}
-      <Button
-        appearance="transparent"
-        icon={<Dismiss20Regular />}
-        aria-label="Dismiss"
-        title="Dismiss"
-        onClick={dismissInstall}
-      />
+      {install === 'prompt' && (
+        <Button variant="filled" onClick={() => void promptInstall()}>
+          Install
+        </Button>
+      )}
+      <IconButton icon="close" label="Dismiss" onClick={dismissInstall} />
     </aside>
   )
 }

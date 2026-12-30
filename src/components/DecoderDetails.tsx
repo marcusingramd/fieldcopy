@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Text, makeStyles, tokens } from '@fluentui/react-components'
+import { Text, color, makeStyles } from '../ui'
 import { MODELS } from '../decoder/models'
 import { STEP } from '../decoder/signal'
 import type { DecoderStats, Engine } from '../decoder/worker'
@@ -15,8 +15,8 @@ const useStyles = makeStyles({
     justifyContent: 'space-between',
     gap: '16px',
     padding: '6px 0',
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    '& dt': { color: tokens.colorNeutralForeground3 },
+    borderBottom: `1px solid ${color.outlineVariant}`,
+    '& dt': { color: color.onSurfaceVariant },
     '& dd': { margin: 0, textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
   },
   letters: { display: 'flex', gap: '4px', height: '88px', padding: '8px 0' },
@@ -26,10 +26,10 @@ const useStyles = makeStyles({
     width: '100%',
     display: 'flex',
     alignItems: 'flex-end',
-    backgroundColor: tokens.colorNeutralBackground6,
+    backgroundColor: color.surfaceContainerHighest,
   },
-  bar: { width: '100%', backgroundColor: tokens.colorCompoundBrandBackground },
-  muted: { color: tokens.colorNeutralForeground3 },
+  bar: { width: '100%', backgroundColor: color.primary },
+  muted: { color: color.onSurfaceVariant },
 })
 
 const percent = (x: number) => `${Math.round(x * 100)}%`
@@ -52,7 +52,7 @@ export function DecoderDetails({ mode, engine, stats, inputRate, count }: Props)
   const sure = letters.reduce((sum, l) => sum + l.sure, 0) / letters.length
   const group = (title: string, rows: [string, string | 0 | false | null | undefined][], extra?: ReactNode) => (
     <section className={s.group}>
-      <Text as="h3" weight="bold" className={s.heading}>
+      <Text as="h3" className={s.heading} type="title-small">
         {title}
       </Text>
       {extra}
@@ -89,7 +89,7 @@ export function DecoderDetails({ mode, engine, stats, inputRate, count }: Props)
         ],
         letters.length > 0 && (
           <div>
-            <Text size={200} className={s.muted}>
+            <Text className={s.muted} type="body-small">
               Confidence in the latest letters
             </Text>
             <div className={s.letters}>
@@ -98,7 +98,7 @@ export function DecoderDetails({ mode, engine, stats, inputRate, count }: Props)
                   <span className={s.track}>
                     <span className={s.bar} style={{ height: percent(l.sure) }} />
                   </span>
-                  <Text weight="semibold">{l.char}</Text>
+                  <Text type="title-small">{l.char}</Text>
                 </div>
               ))}
             </div>

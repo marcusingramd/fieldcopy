@@ -1,37 +1,41 @@
-import type { ReactNode } from 'react'
-import {
-  Accordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
-  Text,
-  makeStyles,
-  tokens,
-} from '@fluentui/react-components'
-
-const useStyles = makeStyles({
-  boxes: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '12px' },
-  box: { borderRadius: tokens.borderRadiusLarge, backgroundColor: tokens.colorNeutralBackground3 },
-  panel: { margin: '0 12px 12px' },
-})
+import { useId, useState, type ReactNode } from 'react'
+import { Icon } from '../ui'
 
 /** Holds boxes that open and close. */
-export function Boxes({ open, children }: { open?: string[]; children: ReactNode }) {
-  return (
-    <Accordion multiple collapsible defaultOpenItems={open} className={useStyles().boxes}>
-      {children}
-    </Accordion>
-  )
+export function Boxes({ children }: { children: ReactNode }) {
+  return <div className="list">{children}</div>
 }
 
-export function Box({ title, children }: { title: string; children: ReactNode }) {
-  const s = useStyles()
+export function Box({
+  title,
+  open: initial = false,
+  children,
+}: {
+  title: string
+  open?: boolean
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(initial)
+  const id = useId()
   return (
-    <AccordionItem value={title} className={s.box}>
-      <AccordionHeader as="h2" expandIconPosition="end">
-        <Text weight="bold">{title}</Text>
-      </AccordionHeader>
-      <AccordionPanel className={s.panel}>{children}</AccordionPanel>
-    </AccordionItem>
+    <section className="item">
+      <h2 className="text">
+        <button
+          type="button"
+          className="panel-head state"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+        >
+          {title}
+          <span>
+            <Icon name="keyboard_arrow_down" />
+          </span>
+        </button>
+      </h2>
+      <div id={id} className="panel-body" hidden={!open}>
+        {open && children}
+      </div>
+    </section>
   )
 }

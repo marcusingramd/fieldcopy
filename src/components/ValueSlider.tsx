@@ -1,8 +1,8 @@
-import { Field, Slider, makeStyles, tokens } from '@fluentui/react-components'
+import { Slider, Text, color, makeStyles } from '../ui'
 
 const useStyles = makeStyles({
-  value: { marginLeft: '8px', color: tokens.colorNeutralForeground3, fontVariantNumeric: 'tabular-nums' },
-  slider: { marginInline: '-10px' },
+  label: { display: 'flex', justifyContent: 'space-between', gap: '16px' },
+  value: { color: color.onSurfaceVariant, fontVariantNumeric: 'tabular-nums' },
 })
 
 interface Props {
@@ -12,32 +12,31 @@ interface Props {
   max: number
   step?: number
   value: number
+  hint?: string
   onChange: (value: number) => void
 }
 
-export function ValueSlider({ label, unit, min, max, step = 1, value, onChange }: Props) {
+export function ValueSlider({ label, unit, min, max, step = 1, value, hint, onChange }: Props) {
   const s = useStyles()
   const text = unit === '%' ? `${value}%` : `${value} ${unit}`
   return (
-    <Field
-      label={{
-        children: (
-          <>
-            {label}
-            <span className={s.value}>{text}</span>
-          </>
-        ),
-      }}
-    >
-      {/* Counts in steps, because Fluent draws a tick for each one when given `step`. */}
+    <div>
+      <div className={s.label}>
+        <Text type="body-large">{label}</Text>
+        <Text className={s.value} type="body-large">
+          {text}
+        </Text>
+      </div>
       <Slider
-        className={s.slider}
-        min={Math.round(min / step)}
-        max={Math.round(max / step)}
-        value={Math.round(value / step)}
-        aria-valuetext={text}
-        onChange={(_, d) => onChange(Number((d.value * step).toFixed(2)))}
+        label={label}
+        text={text}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(v) => onChange(Number(v.toFixed(2)))}
       />
-    </Field>
+      {hint && <div className="hint">{hint}</div>}
+    </div>
   )
 }

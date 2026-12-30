@@ -1,5 +1,4 @@
-import { Link, Text, makeStyles, tokens } from '@fluentui/react-components'
-import { LockClosed20Regular } from '@fluentui/react-icons'
+import { Icon, Link, Text, color, makeStyles } from '../ui'
 import { Activities, DECODER, KEYER, type Activity } from '../components/Activities'
 import { Hero } from '../components/Hero'
 import { FallingThumb, LearnThumb, ReferenceThumb } from '../components/Thumbs'
@@ -28,7 +27,7 @@ const LEARN: Activity = {
 const useStyles = makeStyles({
   section: { marginBottom: '40px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' },
   heading: { margin: 0 },
-  local: { display: 'flex', gap: '8px', color: tokens.colorNeutralForeground3, '& svg': { flexShrink: 0 } },
+  local: { display: 'flex', gap: '8px', color: color.onSurfaceVariant, '& svg': { flexShrink: 0 } },
   notice: { textAlign: 'justify', '@media (max-width: 599px)': { textAlign: 'left' } },
 })
 
@@ -38,26 +37,23 @@ export function Home() {
     <>
       <Hero />
       <section className={s.section}>
-        <Text as="h2" size={500} weight="bold" className={s.heading}>
+        <Text as="h2" className={s.heading} type="title-large">
           Tools
         </Text>
         <Activities items={[DECODER, KEYER, REFERENCE]} />
       </section>
       <section className={s.section}>
-        <Text as="h2" size={500} weight="bold" className={s.heading}>
+        <Text as="h2" className={s.heading} type="title-large">
           Practice and learn
         </Text>
         <Activities items={[PRACTICE, LEARN]} />
       </section>
       <div className={s.local}>
-        <LockClosed20Regular />
+        <Icon name="lock" size={20} />
         <Text className={s.notice}>
           Your progress and settings are only saved in this browser, on this device. Nothing is uploaded. If you clear
           your browser data they will be deleted, so it's a good idea to export a backup in{' '}
-          <Link inline href="#options">
-            Settings
-          </Link>
-          .
+          <Link href="#options">Settings</Link>.
         </Text>
       </div>
     </>

@@ -4,7 +4,7 @@ import type { AudioSettings } from './audio'
 import type { Mode } from './levels'
 import { CODE_IDS } from './codes'
 import { MORSE } from './morse'
-import { COLORS, type Color } from './themes'
+import { COLORS, type Color } from '../ui/theme'
 import { TONES, type ToneType } from './tone'
 
 export interface KeyBinding {

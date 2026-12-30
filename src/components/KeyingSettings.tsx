@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Radio, RadioGroup, Text, makeStyles } from '@fluentui/react-components'
+import { Button, ButtonGroup, Text, makeStyles } from '../ui'
 import { updateSettings, useData, type KeyBinding, type KeyingSettings as Keying } from '../lib/store'
 import { ValueSlider } from './ValueSlider'
 
@@ -8,7 +8,7 @@ type Slot = 'straight' | 'dit' | 'dah'
 const RESERVED = ['Escape', 'Enter', 'NumpadEnter', 'Tab']
 
 const useStyles = makeStyles({
-  root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px', width: '100%', maxWidth: '440px' },
+  root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px', width: '100%', maxWidth: '552px' },
   row: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' },
   key: { minWidth: '140px' },
 })
@@ -78,25 +78,25 @@ export function KeyingSettings() {
 
   return (
     <div className={s.root}>
-      <RadioGroup
-        layout="horizontal"
-        aria-label="Key type"
+      <ButtonGroup
+        label="Key type"
+        fill
         value={keying.type}
-        onChange={(_, d) => {
+        onChange={(type) => {
           setCapturing(null)
-          change({ type: d.value as Keying['type'] })
+          change({ type })
         }}
-        style={{ marginLeft: -8 }}
-      >
-        <Radio value="straight" label="Straight key" />
-        <Radio value="paddles" label="Paddles" />
-      </RadioGroup>
+        options={[
+          { value: 'straight', label: 'Straight key' },
+          { value: 'paddles', label: 'Paddles' },
+        ]}
+      />
       {slots.map(({ slot, label }) => (
         <div key={slot} className={s.row}>
-          <Text>{label}</Text>
+          <Text type="body-large">{label}</Text>
           <Button
             className={s.key}
-            appearance={capturing === slot ? 'primary' : 'secondary'}
+            variant={capturing === slot ? 'filled' : 'tonal'}
             aria-label={`${label}: ${keying[slot].label}. Change`}
             onClick={() => setCapturing(capturing === slot ? null : slot)}
             onBlur={() => setCapturing(null)}

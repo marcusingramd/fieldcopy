@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { Text, makeStyles, tokens } from '@fluentui/react-components'
-import { ChevronRight20Regular } from '@fluentui/react-icons'
+import { Icon, Text, color, makeStyles, mergeClasses } from '../ui'
 import { DecoderThumb, FallingThumb, KeyerThumb, KeyingThumb, SpeedThumb, WordsThumb } from './Thumbs'
 
 export interface Activity {
@@ -54,37 +53,32 @@ export const KEYING: Activity = {
 }
 
 const useStyles = makeStyles({
-  list: { listStyleType: 'none', margin: 0, padding: 0, borderTop: `1px solid ${tokens.colorNeutralStroke2}` },
   link: {
     display: 'flex',
     alignItems: 'center',
     gap: '16px',
-    padding: '16px 0',
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    color: 'inherit',
+    padding: '16px',
     textDecorationLine: 'none',
-    ':hover': { backgroundColor: tokens.colorNeutralBackground1Hover },
+    ':focus-visible': { outlineOffset: '-3px' },
   },
   body: { flex: 1, display: 'grid', gap: '4px' },
-  muted: { color: tokens.colorNeutralForeground3 },
+  muted: { color: color.onSurfaceVariant },
 })
 
 export function Activities({ items }: { items: Activity[] }) {
   const s = useStyles()
   return (
-    <ul className={s.list}>
+    <ul className="list">
       {items.map((a) => (
         <li key={a.href}>
-          <a href={a.href} className={s.link}>
+          <a href={a.href} className={mergeClasses('item state', s.link)}>
             {a.thumb}
             <span className={s.body}>
-              <Text size={400} weight="semibold">
-                {a.name}
-              </Text>
+              <Text type="title-medium">{a.name}</Text>
               <Text className={s.muted}>{a.text}</Text>
-              {a.detail && <Text weight="semibold">{a.detail}</Text>}
+              {a.detail && <Text type="title-small">{a.detail}</Text>}
             </span>
-            <ChevronRight20Regular />
+            <Icon name="chevron_right" className={s.muted} />
           </a>
         </li>
       ))}

@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { Button, Text } from '@fluentui/react-components'
+import { Button, Text } from '../ui'
 import { reloadNewest } from '../lib/update'
 
 /** Keeps the rest of the app working when a page fails. */

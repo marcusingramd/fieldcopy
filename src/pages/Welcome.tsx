@@ -1,6 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Button, Link, Text, makeStyles, tokens } from '@fluentui/react-components'
-import { ChevronRight20Regular } from '@fluentui/react-icons'
+import { Button, Icon, Link, Text, color, makeStyles, shape } from '../ui'
 import { LearnThumb, SpeedThumb } from '../components/Thumbs'
 import { markBackedUp } from '../lib/device'
 import { importData, updateProgress, type Experience } from '../lib/store'
@@ -15,11 +14,20 @@ const useStyles = makeStyles({
     gap: '12px',
   },
   heading: { margin: '0 0 12px', textAlign: 'center' },
-  choice: { width: '100%', maxWidth: 'none', padding: '16px', gap: '16px', textAlign: 'left' },
+  choice: {
+    width: '100%',
+    height: 'auto',
+    borderRadius: shape.large,
+    whiteSpace: 'normal',
+    fontWeight: 400,
+    padding: '16px',
+    gap: '16px',
+    textAlign: 'left',
+  },
   body: { flex: 1, minWidth: 0, display: 'grid', gap: '4px' },
-  text: { color: tokens.colorNeutralForeground2 },
-  note: { marginTop: '12px', textAlign: 'center', color: tokens.colorNeutralForeground3 },
-  error: { textAlign: 'center', color: tokens.colorPaletteRedForeground1 },
+  text: { color: color.onSurfaceVariant },
+  note: { marginTop: '12px', textAlign: 'center', color: color.onSurfaceVariant },
+  error: { textAlign: 'center', color: color.error },
 })
 
 /** Asked once, the first time Practice is opened. */
@@ -47,21 +55,19 @@ export function Welcome({ onDone }: { onDone: (experience: Experience) => void }
   }
 
   const choice = (experience: Experience, thumb: ReactNode, name: string, text: string) => (
-    <Button className={s.choice} onClick={() => choose(experience)}>
+    <Button variant="surface" className={s.choice} onClick={() => choose(experience)}>
       {thumb}
       <span className={s.body}>
-        <Text size={400} weight="semibold">
-          {name}
-        </Text>
+        <Text type="title-medium">{name}</Text>
         <Text className={s.text}>{text}</Text>
       </span>
-      <ChevronRight20Regular style={{ flexShrink: 0 }} />
+      <Icon name="chevron_right" />
     </Button>
   )
 
   return (
     <div className={s.root}>
-      <Text as="h1" size={600} weight="bold" className={s.heading}>
+      <Text as="h1" className={s.heading} type="headline-small">
         How much Morse code do you know?
       </Text>
       {choice('new', <LearnThumb />, "I'm new to it", 'Start with two letters and learn a few more in each level.')}
@@ -72,13 +78,8 @@ export function Welcome({ onDone }: { onDone: (experience: Experience) => void }
         'Practice with every letter and number, get faster and learn prosigns. All levels are open.',
       )}
       <Text className={s.note}>
-        <Link inline as="button" onClick={() => choose('skipped')}>
-          Skip
-        </Link>
-        . You can change this later in Settings. Used the app before?{' '}
-        <Link inline as="button" onClick={() => file.current?.click()}>
-          Import a backup
-        </Link>
+        <Link onClick={() => choose('skipped')}>Skip</Link>. You can change this later in Settings. Used the app before?{' '}
+        <Link onClick={() => file.current?.click()}>Import a backup</Link>
       </Text>
       {failed && (
         <Text className={s.error} role="alert">

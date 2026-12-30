@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, makeStyles, tokens } from '@fluentui/react-components'
+import { Button, color, makeStyles, shape } from '../ui'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 import { ALL, around } from '../decoder/zoom'
 
@@ -9,13 +9,13 @@ const MARK_HZ = 90
 
 const useStyles = makeStyles({
   frame: { position: 'relative' },
-  zoom: { position: 'absolute', top: '6px', right: '6px' },
+  zoom: { position: 'absolute', top: '8px', right: '8px', height: '32px', padding: '0 12px' },
   limit: {
     position: 'absolute',
     left: '8px',
-    color: tokens.colorNeutralForeground3,
-    fontSize: tokens.fontSizeBase100,
-    lineHeight: tokens.lineHeightBase100,
+    color: color.onSurfaceVariant,
+    fontSize: '11px',
+    lineHeight: '14px',
     fontVariantNumeric: 'tabular-nums',
     pointerEvents: 'none',
   },
@@ -24,17 +24,17 @@ const useStyles = makeStyles({
     position: 'absolute',
     insetInline: 0,
     transform: 'translateY(50%)',
-    borderTop: `1px solid ${tokens.colorNeutralForeground3}`,
-    borderBottom: `1px solid ${tokens.colorNeutralForeground3}`,
+    borderTop: `1px solid ${color.onSurfaceVariant}`,
+    borderBottom: `1px solid ${color.onSurfaceVariant}`,
     pointerEvents: 'none',
   },
   canvas: {
     display: 'block',
     width: '100%',
     height: '100%',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground3,
-    color: tokens.colorBrandForeground1,
+    borderRadius: shape.large,
+    backgroundColor: color.surfaceContainerHigh,
+    color: color.primary,
   },
 })
 
@@ -132,7 +132,7 @@ export function Waterfall({ analyser, hz, within = MARK_HZ, onPick }: Props) {
         )}
       </div>
       {analyser && next !== ALL && (
-        <Button size="small" className={s.zoom} onClick={() => setZoomed(!zoomed)}>
+        <Button className={s.zoom} onClick={() => setZoomed(!zoomed)}>
           {zoomed ? 'Show all' : 'Zoom in'}
         </Button>
       )}

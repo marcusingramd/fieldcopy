@@ -1,0 +1,796 @@
+/* Material 3 components. In a layer, so that a page's own styles win. */
+@layer ui {
+  :root {
+    --font: 'National Park Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --standard: cubic-bezier(0.2, 0, 0, 1);
+    --spring: cubic-bezier(0.42, 1.67, 0.21, 0.9);
+  }
+  body {
+    font: 400 14px/20px var(--font);
+    letter-spacing: 0.01em;
+    color: var(--onSurface);
+    background: var(--surface);
+  }
+  html {
+    background: var(--surface);
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+
+  /* Type scale */
+  .display-large {
+    font-size: 57px;
+    line-height: 64px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .display-medium {
+    font-size: 45px;
+    line-height: 52px;
+    font-weight: 700;
+  }
+  .headline-large {
+    font-size: 32px;
+    line-height: 40px;
+    font-weight: 700;
+  }
+  .headline-medium {
+    font-size: 28px;
+    line-height: 36px;
+    font-weight: 700;
+  }
+  .headline-small {
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 700;
+  }
+  .title-large {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 600;
+  }
+  .title-medium {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .title-small {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+  }
+  .body-large {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 400;
+  }
+  .body-medium {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+  }
+  .body-small {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+  }
+  .label-large {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+  }
+  .label-medium {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+  }
+  .text {
+    margin: 0;
+  }
+
+  /* What can be pressed gets a layer of its text color on top: 8% when pointed at, 10% when pressed or focused. */
+  .state {
+    position: relative;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .state::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms var(--standard);
+  }
+  @media (hover: hover) {
+    .state:hover:not(:disabled, [aria-disabled='true'])::after {
+      opacity: 0.08;
+    }
+  }
+  .state:active:not(:disabled, [aria-disabled='true'])::after {
+    opacity: 0.12;
+  }
+  .state:focus-visible::after {
+    opacity: 0.1;
+  }
+  :focus-visible {
+    outline: 3px solid var(--secondary);
+    outline-offset: 2px;
+  }
+
+  /* Buttons */
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 20px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    transition:
+      border-radius 200ms var(--standard),
+      background-color 200ms,
+      color 200ms;
+  }
+  .button > svg {
+    flex-shrink: 0;
+  }
+  .button:active:not(:disabled, [aria-disabled='true']) {
+    border-radius: 8px;
+  }
+  .button.medium {
+    height: 56px;
+    padding: 0 24px;
+    border-radius: 28px;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .button.medium:active:not(:disabled, [aria-disabled='true']) {
+    border-radius: 12px;
+  }
+  .button.filled {
+    background: var(--primary);
+    color: var(--onPrimary);
+  }
+  .button.tonal {
+    background: var(--secondaryContainer);
+    color: var(--onSecondaryContainer);
+  }
+  .button.outlined {
+    background: transparent;
+    color: var(--onSurfaceVariant);
+    box-shadow: inset 0 0 0 1px var(--outlineVariant);
+  }
+  .button.text-only {
+    background: transparent;
+    color: var(--primary);
+    padding: 0 12px;
+  }
+  .button.surface {
+    background: var(--surfaceContainerHigh);
+    color: var(--onSurface);
+  }
+  .button.error {
+    background: var(--error);
+    color: var(--onError);
+  }
+  .button[aria-pressed='true'] {
+    background: var(--errorContainer);
+    color: var(--onErrorContainer);
+    border-radius: 12px;
+  }
+  .button:disabled,
+  .button[aria-disabled='true'] {
+    background: color-mix(in srgb, var(--onSurface) 10%, transparent);
+    color: color-mix(in srgb, var(--onSurface) 38%, transparent);
+    box-shadow: none;
+    cursor: default;
+  }
+  .button.text-only:disabled {
+    background: transparent;
+  }
+
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    background: transparent;
+    color: var(--onSurfaceVariant);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: border-radius 200ms var(--standard);
+  }
+  /* Easier to hit than it looks. */
+  .icon-button::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+  .icon-button:active {
+    border-radius: 8px;
+  }
+  .icon-button[aria-disabled='true'] {
+    opacity: 0.38;
+    cursor: default;
+  }
+  .icon-button[aria-current] {
+    color: var(--primary);
+  }
+
+  /* Connected buttons, of which one is chosen */
+  .group {
+    display: flex;
+    gap: 2px;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .group.fill {
+    width: 100%;
+  }
+  .group.fill > button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .group > button {
+    height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--surfaceContainerHighest);
+    color: var(--onSurfaceVariant);
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+      border-radius 200ms var(--standard),
+      background-color 200ms,
+      color 200ms;
+  }
+  .group > button:first-child {
+    border-start-start-radius: 20px;
+    border-end-start-radius: 20px;
+  }
+  .group > button:last-child {
+    border-start-end-radius: 20px;
+    border-end-end-radius: 20px;
+  }
+  .group > button:active:not(:disabled) {
+    border-radius: 4px;
+  }
+  .group > button[aria-checked='true'] {
+    background: var(--primary);
+    color: var(--onPrimary);
+    border-radius: 20px;
+  }
+  .group > button:disabled {
+    color: color-mix(in srgb, var(--onSurface) 38%, transparent);
+    cursor: default;
+  }
+  @media (max-width: 599px) {
+    .group > button {
+      padding: 0 12px;
+    }
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--outlineVariant);
+  }
+  .tabs > a {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    height: 48px;
+    color: var(--onSurfaceVariant);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .tabs > a:focus-visible {
+    outline-offset: -3px;
+  }
+  .tabs > a > span {
+    display: flex;
+    align-items: center;
+    position: relative;
+  }
+  .tabs > a[aria-current] {
+    color: var(--primary);
+  }
+  .tabs > a[aria-current] > span::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--primary);
+  }
+
+  /* Switch */
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 40px;
+    cursor: pointer;
+  }
+  .switch {
+    appearance: none;
+    flex-shrink: 0;
+    position: relative;
+    width: 52px;
+    height: 32px;
+    margin: 0;
+    border: 2px solid var(--outline);
+    border-radius: 16px;
+    background: var(--surfaceContainerHighest);
+    cursor: pointer;
+    transition:
+      background-color 150ms,
+      border-color 150ms;
+  }
+  .switch::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 6px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--outline);
+    transform: translateY(-50%);
+    transition: all 250ms var(--spring);
+  }
+  .switch:checked {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+  .switch:checked::before {
+    left: 22px;
+    width: 24px;
+    height: 24px;
+    background: var(--onPrimary);
+  }
+  .switch:active::before {
+    width: 28px;
+    height: 28px;
+    left: 0;
+  }
+  .switch:checked:active::before {
+    left: 20px;
+  }
+
+  /* Radio button */
+  .radio-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    cursor: pointer;
+  }
+  .radio {
+    appearance: none;
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    border: 2px solid var(--onSurfaceVariant);
+    border-radius: 50%;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .radio::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--primary);
+    transform: scale(0);
+    transition: transform 200ms var(--standard);
+  }
+  .radio:checked {
+    border-color: var(--primary);
+  }
+  .radio:checked::before {
+    transform: scale(1);
+  }
+
+  /* Slider: a real range input that can't be seen, on top of what is drawn */
+  .slider {
+    --at: calc(2px + var(--share) * (100% - 4px));
+    position: relative;
+    height: 44px;
+  }
+  .slider > span {
+    position: absolute;
+    top: 14px;
+    height: 16px;
+    pointer-events: none;
+  }
+  .slider > .active {
+    left: 0;
+    width: max(0px, calc(var(--at) - 8px));
+    border-radius: 8px 2px 2px 8px;
+    background: var(--primary);
+  }
+  .slider > .rest {
+    right: 0;
+    left: min(100%, calc(var(--at) + 8px));
+    border-radius: 2px 8px 8px 2px;
+    background: var(--secondaryContainer);
+    overflow: hidden;
+  }
+  .slider > .rest::after {
+    content: '';
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--onSecondaryContainer);
+  }
+  .slider > .handle {
+    top: 0;
+    height: 44px;
+    width: 4px;
+    left: calc(var(--at) - 2px);
+    border-radius: 2px;
+    background: var(--primary);
+  }
+  .slider > input {
+    appearance: none;
+    position: absolute;
+    top: 0;
+    left: -14px;
+    width: calc(100% + 28px);
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    opacity: 0;
+    touch-action: pan-y;
+  }
+  .slider > input::-webkit-slider-thumb {
+    appearance: none;
+    width: 32px;
+    height: 44px;
+  }
+  .slider > input::-moz-range-thumb {
+    width: 32px;
+    height: 44px;
+    border: 0;
+  }
+  .slider > input:active ~ .handle {
+    transform: scaleX(0.5);
+  }
+  .slider > input:focus-visible ~ .handle {
+    outline: 3px solid var(--secondary);
+    outline-offset: 2px;
+  }
+
+  /* Fields */
+  .field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .field > .hint,
+  .hint {
+    color: var(--onSurfaceVariant);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .box {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 4px 4px 0 0;
+    background: var(--surfaceContainerHighest);
+    box-shadow: inset 0 -1px 0 var(--onSurfaceVariant);
+  }
+  .box:focus-within {
+    box-shadow: inset 0 -3px 0 var(--primary);
+  }
+  .box > label {
+    position: absolute;
+    top: 8px;
+    left: 16px;
+    color: var(--onSurfaceVariant);
+    font-size: 12px;
+    line-height: 16px;
+    pointer-events: none;
+  }
+  .box:focus-within > label {
+    color: var(--primary);
+  }
+  .box > :is(select, textarea) {
+    width: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .box > select {
+    appearance: none;
+    height: 56px;
+    padding: 22px 48px 6px 16px;
+    cursor: pointer;
+    border-radius: inherit;
+  }
+  .box > select > option {
+    background: var(--surfaceContainer);
+    color: var(--onSurface);
+  }
+  .box > svg {
+    position: absolute;
+    right: 12px;
+    top: 16px;
+    pointer-events: none;
+    color: var(--onSurfaceVariant);
+  }
+  .box > textarea {
+    display: block;
+    min-height: 88px;
+    padding: 26px 16px 10px;
+    resize: vertical;
+  }
+  .field > .hint {
+    padding: 4px 16px 0;
+  }
+
+  /* Progress */
+  .progress {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 8px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px;
+  }
+  .progress > .done {
+    flex-shrink: 0;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--primary);
+    transition:
+      width 300ms var(--standard),
+      background-color 200ms;
+  }
+  .progress > .left {
+    flex: 1;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--secondaryContainer);
+    position: relative;
+  }
+  .progress > .done:not([style*='width: 0']) + .left {
+    margin-left: 4px;
+  }
+  .progress > .left::after {
+    content: '';
+    position: absolute;
+    right: 2px;
+    top: 2px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--primary);
+  }
+  .progress.error > .done {
+    background: var(--error);
+  }
+  .progress.waiting > .done {
+    width: 35%;
+    animation: waiting 1.4s infinite var(--standard);
+  }
+  @keyframes waiting {
+    from {
+      margin-left: -35%;
+    }
+    to {
+      margin-left: 100%;
+    }
+  }
+
+  /* Lists whose items stand apart */
+  .list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .item {
+    border-radius: 4px;
+    background: var(--surfaceContainer);
+    color: inherit;
+  }
+  .list > :first-child > .item,
+  .list > .item:first-child {
+    border-start-start-radius: 16px;
+    border-start-end-radius: 16px;
+  }
+  .list > :last-child > .item,
+  .list > .item:last-child {
+    border-end-start-radius: 16px;
+    border-end-end-radius: 16px;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 8px 8px 16px;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    text-align: left;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .panel-head > span {
+    display: flex;
+    padding: 4px;
+    border-radius: 16px;
+    transition:
+      transform 200ms var(--standard),
+      background-color 200ms;
+  }
+  .panel-head[aria-expanded='true'] > span {
+    transform: rotate(180deg);
+    background: var(--surfaceContainerHighest);
+  }
+  .panel-body {
+    padding: 4px 16px 16px;
+  }
+
+  /* Menu */
+  .menu-anchor {
+    position: relative;
+  }
+  .menu {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + 4px);
+    right: 0;
+    width: max-content;
+    max-width: min(360px, calc(100vw - 32px));
+    display: grid;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 16px;
+    background: var(--surfaceContainerLow);
+    box-shadow:
+      0 1px 3px rgb(0 0 0 / 30%),
+      0 4px 8px 3px rgb(0 0 0 / 15%);
+  }
+  .menu > button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+  .menu > button:first-child {
+    border-radius: 12px 12px 4px 4px;
+  }
+  .menu > button:last-child {
+    border-radius: 4px 4px 12px 12px;
+  }
+  .menu > button[aria-checked='true'] {
+    border-radius: 12px;
+    background: var(--tertiaryContainer);
+    color: var(--onTertiaryContainer);
+  }
+  .menu > button > svg {
+    flex-shrink: 0;
+  }
+
+  /* Dialog */
+  .dialog {
+    width: min(400px, calc(100vw - 48px));
+    padding: 24px;
+    border: 0;
+    border-radius: 28px;
+    background: var(--surfaceContainerHigh);
+    color: var(--onSurfaceVariant);
+  }
+  .dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+  }
+  .dialog > h2 {
+    margin: 0 0 16px;
+    color: var(--onSurface);
+  }
+  .dialog > div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 24px;
+  }
+
+  /* Messages */
+  .notice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 8px 16px;
+    border-radius: 16px;
+    background: var(--surfaceContainerHigh);
+  }
+  .notice > svg {
+    flex-shrink: 0;
+  }
+  .notice > span {
+    flex: 1;
+  }
+  .notice.error {
+    background: var(--errorContainer);
+    color: var(--onErrorContainer);
+  }
+  .notice.success {
+    background: var(--successContainer);
+    color: var(--onSuccessContainer);
+  }
+  .notice.warning {
+    background: var(--tertiaryContainer);
+    color: var(--onTertiaryContainer);
+  }
+
+  .avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 50%;
+    font-weight: 600;
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--primary);
+    text-decoration: underline;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+}

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, ProgressBar, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
-import { Backspace24Regular, Dismiss24Regular, Speaker248Regular } from '@fluentui/react-icons'
+import { ButtonGroup, Button, IconButton, Progress, Text, color, makeStyles, mergeClasses, mono } from '../ui'
 import { Code } from '../components/Code'
 import { Keypad } from '../components/Keypad'
 import { SpeedSettings } from '../components/SpeedSettings'
@@ -78,19 +77,19 @@ const useStyles = makeStyles({
     alignItems: 'center',
     justifyContent: 'center',
     fontSize: '40px',
-    fontFamily: tokens.fontFamilyMonospace,
-    fontWeight: tokens.fontWeightMedium,
+    fontFamily: mono,
+    fontWeight: 500,
     letterSpacing: '0.04em',
     paddingLeft: '0.04em',
-    borderBottom: `2px solid ${tokens.colorNeutralStroke1}`,
+    borderBottom: `2px solid ${color.outline}`,
   },
   note: { height: '20px' },
   slot: { height: '40px', display: 'flex', alignItems: 'center', gap: '8px' },
-  right: { color: tokens.colorPaletteGreenForeground1 },
-  wrong: { color: tokens.colorPaletteRedForeground1 },
-  muted: { color: tokens.colorNeutralForeground3 },
+  right: { color: color.success },
+  wrong: { color: color.error },
+  muted: { color: color.onSurfaceVariant },
   body: { maxWidth: '400px', textAlign: 'center' },
-  big: { fontSize: '96px', lineHeight: '112px', fontWeight: tokens.fontWeightSemibold },
+  big: { fontSize: '96px', lineHeight: '112px', fontWeight: 600 },
   controls: { display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '12px' },
 })
 
@@ -220,10 +219,10 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
 
   const bar = (
     <div className={s.bar}>
-      <Button data-toolbar appearance="subtle" icon={<Dismiss24Regular />} aria-label="Exit" onClick={onExit} />
+      <IconButton data-toolbar icon="close" label="Exit" onClick={onExit} />
       {prompt ? (
         <>
-          <ProgressBar value={results.length / ROUND} thickness="large" aria-label="Progress" />
+          <Progress value={results.length / ROUND} label="Progress" />
           <Text className={mergeClasses(s.count, s.muted)}>
             {results.length}/{ROUND}
           </Text>
@@ -244,16 +243,15 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
         <StartScreen
           title="Word copy"
           options={
-            <TabList
-              appearance="subtle-circular"
-              selectedValue={mode}
-              onTabSelect={(_, d) => setMode(d.value as CopyMode)}
-            >
-              <Tab value="words">Words</Tab>
-              <Tab value="callsigns" disabled={!callsigns}>
-                Callsigns
-              </Tab>
-            </TabList>
+            <ButtonGroup
+              label="What to copy"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'words', label: 'Words' },
+                { value: 'callsigns', label: 'Callsigns', disabled: !callsigns },
+              ]}
+            />
           }
           text={
             <>
@@ -289,7 +287,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
           ) : (
             <>
               <Text className={s.big}>{points}</Text>
-              <Text size={500}>Points</Text>
+              <Text type="title-large">Points</Text>
               <Text className={s.muted}>
                 {right} of {ROUND} {mode}, {round.characters} characters, {round.wpm} WPM
               </Text>
@@ -304,7 +302,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
             spaced &&
             !silent && (
               <Button
-                appearance="outline"
+                variant="outlined"
                 onClick={() => {
                   updateSettings({ effectiveWpm: closer })
                   setShortened(true)
@@ -315,10 +313,10 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
             )
           )}
           <div className={s.slot}>
-            <Button size="large" onClick={() => setPrompts(null)}>
+            <Button medium onClick={() => setPrompts(null)}>
               Change
             </Button>
-            <Button size="large" appearance="primary" onClick={start}>
+            <Button variant="filled" medium onClick={start}>
               Play again
             </Button>
           </div>
@@ -343,13 +341,7 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
               />
             ))
           ) : (
-            <Button
-              className={s.listen}
-              shape="circular"
-              icon={<Speaker248Regular />}
-              aria-label="Replay"
-              onClick={hearAgain}
-            />
+            <IconButton className={s.listen} icon="volume_up_fill" label="Replay" onClick={hearAgain} />
           )}
         </div>
         <div className={s.answer} aria-live="polite">
@@ -368,11 +360,11 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
           {wrong && (
             <>
               {!silent && (
-                <Button size="large" onClick={hearAgain}>
+                <Button medium onClick={hearAgain}>
                   Replay
                 </Button>
               )}
-              <Button size="large" appearance="primary" onClick={advance}>
+              <Button variant="filled" medium onClick={advance}>
                 Continue
               </Button>
             </>
@@ -381,14 +373,8 @@ export function WordCopy({ onExit }: { onExit: () => void }) {
       </div>
       <Keypad chars={pool} disabled={submitted} onPress={add} />
       <div className={s.controls}>
-        <Button
-          size="large"
-          icon={<Backspace24Regular />}
-          aria-label="Delete"
-          disabledFocusable={submitted || !typed}
-          onClick={remove}
-        />
-        <Button size="large" appearance="primary" disabledFocusable={submitted || !typed} onClick={submit}>
+        <IconButton icon="backspace" label="Delete" idle={submitted || !typed} onClick={remove} />
+        <Button variant="filled" medium idle={submitted || !typed} onClick={submit}>
           Enter
         </Button>
       </div>

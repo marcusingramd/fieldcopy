@@ -1,4 +1,4 @@
-import { Button, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
+import { Button, makeStyles, mergeClasses, shape } from '../ui'
 import { ALL_CHARS } from '../lib/morse'
 
 const useStyles = makeStyles({
@@ -16,7 +16,8 @@ const useStyles = makeStyles({
     width: '48px',
     height: '48px',
     padding: 0,
-    fontSize: tokens.fontSizeBase500,
+    borderRadius: shape.medium,
+    fontSize: '20px',
     touchAction: 'manipulation',
   },
   // Ten to a row on phones, so a full set fits under the play area.
@@ -37,12 +38,7 @@ export function Keypad({ chars, disabled, hidden, onPress }: Props) {
   return (
     <div className={mergeClasses(s.root, dense && s.dense)} style={{ visibility: hidden ? 'hidden' : undefined }}>
       {ALL_CHARS.filter((c) => chars.includes(c)).map((c) => (
-        <Button
-          key={c}
-          className={mergeClasses(s.key, dense && s.denseKey)}
-          disabledFocusable={disabled}
-          onClick={() => onPress(c)}
-        >
+        <Button key={c} className={mergeClasses(s.key, dense && s.denseKey)} idle={disabled} onClick={() => onPress(c)}>
           {c}
         </Button>
       ))}

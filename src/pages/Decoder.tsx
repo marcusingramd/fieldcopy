@@ -1,28 +1,18 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import {
   Button,
-  Field,
+  ButtonGroup,
   Link,
-  MessageBar,
-  MessageBarBody,
-  ProgressBar,
-  Radio,
-  RadioGroup,
+  Message,
+  Progress,
   Select,
-  Tab,
-  TabList,
   Text,
+  color,
   makeStyles,
   mergeClasses,
-  tokens,
-} from '@fluentui/react-components'
-import {
-  Mic20Regular,
-  Record20Filled,
-  Record20Regular,
-  Stop20Regular,
-  TabDesktop20Regular,
-} from '@fluentui/react-icons'
+  mono,
+  shape,
+} from '../ui'
 import { Activity } from '../components/Activity'
 import { Box, Boxes } from '../components/Box'
 import { Conversation, conversationText } from '../components/Conversation'
@@ -91,9 +81,9 @@ const useStyles = makeStyles({
       gridColumn: '2',
       gridRow: '1 / span 3',
       position: 'sticky',
-      top: '16px',
+      top: '24px',
       // Ends at the bottom of the screen before any scrolling.
-      height: 'calc(100dvh - 164px - var(--bannerHeight, 0px))',
+      height: 'calc(100dvh - 104px - var(--bannerHeight, 0px))',
       minHeight: '420px',
     },
   },
@@ -110,16 +100,16 @@ const useStyles = makeStyles({
   push: { marginLeft: 'auto', display: 'flex', gap: '8px' },
   pair: { [NARROW]: { display: 'contents' } },
   nothing: { [NARROW]: { display: 'none' } },
-  controls: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', maxWidth: '440px', margin: '8px 0' },
-  recording: { color: tokens.colorPaletteRedForeground1 },
-  tall: { [WIDE]: { height: 'calc(24px + round(down, clamp(128px, 100dvh - 644px, 448px), 32px))' } },
+  controls: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', maxWidth: '480px' },
+  setting: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '8px' },
+  tall: { [WIDE]: { height: 'calc(24px + round(down, clamp(128px, 100dvh - 586px, 448px), 32px))' } },
   morse: {
     height: '108px',
-    fontSize: tokens.fontSizeBase400,
-    lineHeight: tokens.lineHeightBase500,
-    color: tokens.colorBrandForeground1,
+    fontSize: '16px',
+    lineHeight: '28px',
+    color: color.primary,
   },
-  short: { height: '136px', fontSize: tokens.fontSizeBase500, lineHeight: tokens.lineHeightBase500 },
+  short: { height: '136px', fontSize: '20px', lineHeight: '28px' },
   loading: {
     display: 'grid',
     gap: '12px',
@@ -130,7 +120,7 @@ const useStyles = makeStyles({
     textAlign: 'center',
     justifyItems: 'center',
   },
-  muted: { color: tokens.colorNeutralForeground3 },
+  muted: { color: color.onSurfaceVariant },
   output: {
     height: '184px',
     flexShrink: 0,
@@ -139,14 +129,12 @@ const useStyles = makeStyles({
     // The space above and below stays put and the height fits whole lines, so that scrolling never cuts one in half.
     borderTop: '12px solid transparent',
     borderBottom: '12px solid transparent',
-    outline: `1px solid ${tokens.colorNeutralStroke1}`,
-    outlineOffset: '-1px',
-    ':focus-visible': { outline: `2px solid ${tokens.colorBrandStroke1}` },
-    borderRadius: tokens.borderRadiusMedium,
-    fontSize: tokens.fontSizeBase600,
-    lineHeight: tokens.lineHeightBase600,
-    fontFamily: tokens.fontFamilyMonospace,
-    fontWeight: tokens.fontWeightMedium,
+    borderRadius: shape.large,
+    backgroundColor: color.surfaceContainer,
+    fontSize: '24px',
+    lineHeight: '32px',
+    fontFamily: mono,
+    fontWeight: 500,
     overflowWrap: 'anywhere',
     whiteSpace: 'pre-wrap',
   },
@@ -268,10 +256,10 @@ export function Decoder() {
           />
         ) : (
           <div className={s.loading}>
-            <Text size={400} weight="semibold">
+            <Text type="title-medium">
               {progress < 1 ? `Downloading the ${model} model` : `Starting the ${model} model`}
             </Text>
-            <ProgressBar value={progress < 1 ? progress : undefined} thickness="large" aria-label="Download" />
+            <Progress value={progress < 1 ? progress : undefined} label="Download" />
             <Text className={s.muted}>{progress < 1 ? `${Math.floor(progress * 100)}%` : 'Almost ready'}</Text>
             <Button onClick={unload}>Cancel</Button>
           </div>
@@ -288,7 +276,7 @@ export function Decoder() {
   return (
     <div className={mergeClasses(s.root, s.wide)} data-busy={status === 'listening' || !!raw || unsaved || undefined}>
       <div className={s.bar}>
-        <Text as="h1" size={500} weight="bold" style={{ margin: 0 }}>
+        <Text as="h1" style={{ margin: 0 }} type="title-large">
           Decoder
         </Text>
         <div className={s.push}>
@@ -305,17 +293,18 @@ export function Decoder() {
       <div className={mergeClasses(s.columns, talking && s.talking)}>
         <div className={mergeClasses(s.column, s.left)}>
           {canShare && (
-            <TabList
-              appearance="subtle-circular"
-              selectedValue={shared ? 'shared' : 'microphone'}
-              onTabSelect={(_, d) => {
+            <ButtonGroup
+              label="Listen to"
+              value={shared ? 'shared' : 'microphone'}
+              onChange={(source) => {
                 stop()
-                change({ source: d.value as DecoderSettings['source'] })
+                change({ source })
               }}
-            >
-              <Tab value="microphone">Microphone</Tab>
-              <Tab value="shared">Browser tab</Tab>
-            </TabList>
+              options={[
+                { value: 'microphone', label: 'Microphone' },
+                { value: 'shared', label: 'Browser tab' },
+              ]}
+            />
           )}
           {shared && (
             <Text>
@@ -326,24 +315,25 @@ export function Decoder() {
           <div className={s.row}>
             {status !== 'listening' ? (
               <Button
-                size="large"
-                appearance="primary"
+                variant="filled"
+                medium
                 className={s.start}
-                icon={shared ? <TabDesktop20Regular /> : <Mic20Regular />}
+                icon={shared ? 'tab' : 'mic'}
                 disabled={status === 'loading'}
                 onClick={() => void start()}
               >
                 {shared ? 'Choose a tab' : 'Start listening'}
               </Button>
             ) : (
-              <Button size="large" icon={<Stop20Regular />} onClick={stop}>
+              <Button medium icon="stop_fill" onClick={stop}>
                 Stop
               </Button>
             )}
             {status === 'listening' && (
               <Button
-                size="large"
-                icon={recorded === null ? <Record20Regular /> : <Record20Filled className={s.recording} />}
+                medium
+
+                icon={recorded === null ? 'fiber_manual_record' : 'fiber_manual_record_fill'}
                 aria-pressed={recorded !== null}
                 onClick={recorded === null ? record : stopRecording}
               >
@@ -351,28 +341,22 @@ export function Decoder() {
               </Button>
             )}
             <div className={mergeClasses(s.push, s.pair, !text && !pending && s.nothing)}>
-              <Button size="large" disabled={!text} onClick={() => void navigator.clipboard.writeText(copy)}>
+              <Button medium disabled={!text} onClick={() => void navigator.clipboard.writeText(copy)}>
                 Copy
               </Button>
-              <Button size="large" disabled={!text && !pending} onClick={clear}>
+              <Button medium disabled={!text && !pending} onClick={clear}>
                 Clear
               </Button>
             </div>
           </div>
           {slow && (
-            <MessageBar intent="warning">
-              <MessageBarBody style={{ whiteSpace: 'normal' }}>
-                {decoder.mode === 'accurate'
-                  ? 'Accurate mode is slow on this device. Use Fast if the text falls behind.'
-                  : 'Decoding is slow on this device, so the text may fall behind.'}
-              </MessageBarBody>
-            </MessageBar>
+            <Message tone="warning">
+              {decoder.mode === 'accurate'
+                ? 'Accurate mode is slow on this device. Use Fast if the text falls behind.'
+                : 'Decoding is slow on this device, so the text may fall behind.'}
+            </Message>
           )}
-          {problem && (
-            <MessageBar intent="error">
-              <MessageBarBody style={{ whiteSpace: 'normal' }}>{PROBLEMS[problem]}</MessageBarBody>
-            </MessageBar>
-          )}
+          {problem && <Message tone="error">{PROBLEMS[problem]}</Message>}
           <Activity analyser={analyser} hz={hz} wpm={wpm} shared={shared} />
         </div>
         {talking && (
@@ -411,73 +395,70 @@ export function Decoder() {
         </div>
         <div className={mergeClasses(s.column, talking ? s.left : s.right)}>
           <Recordings recordings={recordings} unsaved={unsaved} onDelete={deleteRecording} />
-          <Boxes open={['Settings']}>
-            <Box title="Settings">
+          <Boxes>
+            <Box title="Settings" open>
               <div className={s.controls}>
                 {!shared && inputs.length > 1 && (
-                  <Field label="Input">
-                    <Select
-                      value={inputs.some((d) => d.deviceId === decoder.input) ? decoder.input : ''}
-                      onChange={(_, d) => {
-                        stop()
-                        change({ input: d.value })
-                      }}
-                    >
-                      <option value="">Default</option>
-                      {inputs.map((d) => (
-                        <option key={d.deviceId} value={d.deviceId}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                )}
-                <Field hint="Turn it up for faint signals, or down if random letters appear.">
-                  <ValueSlider
-                    label="Sensitivity"
-                    unit=""
-                    min={1}
-                    max={10}
-                    step={1}
-                    value={decoder.sensitivity}
-                    onChange={(sensitivity) => change({ sensitivity })}
+                  <Select
+                    label="Input"
+                    value={inputs.some((d) => d.deviceId === decoder.input) ? decoder.input : ''}
+                    onChange={(input) => {
+                      stop()
+                      change({ input })
+                    }}
+                    options={[
+                      { value: '', label: 'Default' },
+                      ...inputs.map((d) => ({ value: d.deviceId, label: d.label })),
+                    ]}
                   />
-                </Field>
-                <Field
-                  label="Noise reduction"
-                  hint="Cuts voices and other sounds close to the signal. Strong can also lose some letters."
-                >
-                  <RadioGroup
-                    layout="horizontal"
+                )}
+                <ValueSlider
+                  label="Sensitivity"
+                  unit=""
+                  min={1}
+                  max={10}
+                  step={1}
+                  value={decoder.sensitivity}
+                  onChange={(sensitivity) => change({ sensitivity })}
+                  hint="Turn it up for faint signals, or down if random letters appear."
+                />
+                <div className={s.setting}>
+                  <Text type="body-large">Noise reduction</Text>
+                  <ButtonGroup
+                    label="Noise reduction"
+                    fill
                     value={decoder.noise}
-                    onChange={(_, d) => change({ noise: d.value as DecoderSettings['noise'] })}
-                    style={{ marginLeft: -8 }}
-                  >
-                    <Radio value="off" label="Off" />
-                    <Radio value="light" label="Light" />
-                    <Radio value="strong" label="Strong" />
-                  </RadioGroup>
-                </Field>
-                <Field
-                  label="Pitch"
-                  hint={
-                    decoder.hz === null
+                    onChange={(noise) => change({ noise })}
+                    options={[
+                      { value: 'off', label: 'Off' },
+                      { value: 'light', label: 'Light' },
+                      { value: 'strong', label: 'Strong' },
+                    ]}
+                  />
+                  <div className="hint">
+                    Cuts voices and other sounds close to the signal. Strong can also lose some letters.
+                  </div>
+                </div>
+                <div className={s.setting}>
+                  <Text type="body-large">Pitch</Text>
+                  <ButtonGroup
+                    label="Pitch"
+                    fill
+                    value={decoder.hz === null ? 'auto' : 'fixed'}
+                    onChange={(value) => change({ hz: value === 'auto' ? null : Math.round((hz ?? 600) / 10) * 10 })}
+                    options={[
+                      { value: 'auto', label: 'Automatic' },
+                      { value: 'fixed', label: 'Fixed' },
+                    ]}
+                  />
+                  <div className="hint">
+                    {decoder.hz === null
                       ? 'Follows the strongest signal. Tap a signal in the picture to stay on it.'
                       : talking
                         ? 'Only listens around this pitch, so other contacts are ignored.'
-                        : 'Only listens to this pitch and ignores other sounds.'
-                  }
-                >
-                  <RadioGroup
-                    layout="horizontal"
-                    value={decoder.hz === null ? 'auto' : 'fixed'}
-                    onChange={(_, d) => change({ hz: d.value === 'auto' ? null : Math.round((hz ?? 600) / 10) * 10 })}
-                    style={{ marginLeft: -8 }}
-                  >
-                    <Radio value="auto" label="Automatic" />
-                    <Radio value="fixed" label="Fixed" />
-                  </RadioGroup>
-                </Field>
+                        : 'Only listens to this pitch and ignores other sounds.'}
+                  </div>
+                </div>
                 {decoder.hz !== null && (
                   <ValueSlider
                     label="Fixed pitch"
@@ -490,17 +471,16 @@ export function Decoder() {
                   />
                 )}
                 {talking && decoder.hz !== null && (
-                  <Field hint="Turn it up if the two stations are far apart in pitch.">
-                    <ValueSlider
-                      label="Listen within"
-                      unit="Hz"
-                      min={50}
-                      max={1500}
-                      step={50}
-                      value={decoder.within}
-                      onChange={(within) => change({ within })}
-                    />
-                  </Field>
+                  <ValueSlider
+                    label="Listen within"
+                    unit="Hz"
+                    min={50}
+                    max={1500}
+                    step={50}
+                    value={decoder.within}
+                    onChange={(within) => change({ within })}
+                    hint="Turn it up if the two stations are far apart in pitch."
+                  />
                 )}
                 <div>
                   <Button
@@ -530,13 +510,13 @@ export function Decoder() {
           </Boxes>
         </div>
       </div>
-      <Text size={200} className={s.muted}>
+      <Text className={s.muted} type="body-small">
         The sound is decoded on your device and is never uploaded. Uses{' '}
-        <Link inline href="https://github.com/e04/web-deep-cw-decoder" target="_blank" rel="noreferrer">
+        <Link href="https://github.com/e04/web-deep-cw-decoder" external>
           DeepCW
         </Link>{' '}
         (
-        <Link inline href="./licenses.txt" target="_blank">
+        <Link href="./licenses.txt" external>
           licenses
         </Link>
         ).

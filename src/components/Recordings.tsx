@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Text, makeStyles, tokens } from '@fluentui/react-components'
-import { ArrowDownload20Regular, Delete20Regular, Share20Regular } from '@fluentui/react-icons'
+import { Button, IconButton, Text, color, makeStyles, shape } from '../ui'
 import type { Recording } from '../decoder/recording'
 
 const useStyles = makeStyles({
@@ -10,12 +9,12 @@ const useStyles = makeStyles({
     gridTemplateColumns: 'minmax(0, 1fr)',
     gap: '8px',
     padding: '12px 16px',
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
+    borderRadius: shape.large,
+    backgroundColor: color.surfaceContainer,
   },
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' },
   name: { marginRight: 'auto', fontVariantNumeric: 'tabular-nums' },
-  muted: { color: tokens.colorNeutralForeground3 },
+  muted: { color: color.onSurfaceVariant },
   player: { width: '100%', height: '40px' },
 })
 
@@ -46,17 +45,17 @@ function Item({ recording, onDelete }: { recording: Recording; onDelete: () => v
         </Text>
         {canShareFile(file) && (
           <Button
-            icon={<Share20Regular />}
+            icon="share"
             // Closing the share window is not a problem.
             onClick={() => void navigator.share({ files: [file] }).catch(() => {})}
           >
             Share
           </Button>
         )}
-        <Button as="a" href={url} download={file.name} icon={<ArrowDownload20Regular />}>
+        <Button href={url} download={file.name} icon="download">
           Save
         </Button>
-        <Button appearance="subtle" icon={<Delete20Regular />} aria-label="Delete" title="Delete" onClick={onDelete} />
+        <IconButton icon="delete" label="Delete" onClick={onDelete} />
       </div>
       <audio className={s.player} controls src={url} />
     </div>
@@ -75,11 +74,11 @@ export function Recordings({ recordings, unsaved, onDelete }: Props) {
   if (!recordings.length) return null
   return (
     <div className={s.root}>
-      <Text weight="semibold">Recordings</Text>
+      <Text type="title-small">Recordings</Text>
       {recordings.map((r) => (
         <Item key={r.id} recording={r} onDelete={() => onDelete(r.id)} />
       ))}
-      <Text size={200} className={s.muted}>
+      <Text className={s.muted} type="body-small">
         {unsaved
           ? 'There is not enough space to keep these. Save them before you close the app.'
           : 'Kept on this device until you delete them.'}{' '}

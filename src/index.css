@@ -25,10 +25,3 @@ body {
     transition: none !important;
   }
 }
-
-/* One even outline, without Fluent's darker line along the bottom. */
-.fui-Input.fui-Input:not(:focus-within),
-.fui-Textarea.fui-Textarea:not(:focus-within),
-.fui-Select__select.fui-Select__select:not(:focus) {
-  border-bottom-color: var(--colorNeutralStroke1);
-}

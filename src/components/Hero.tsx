@@ -1,7 +1,5 @@
-import { makeStyles, tokens } from '@fluentui/react-components'
+import { COMPACT as NARROW, makeStyles, shape } from '../ui'
 import { Code } from './Code'
-
-const NARROW = '@media (max-width: 599px)'
 
 const useStyles = makeStyles({
   hero: {
@@ -9,9 +7,9 @@ const useStyles = makeStyles({
     justifyContent: 'space-between',
     padding: '36px 28px 32px',
     marginBottom: '40px',
-    borderRadius: tokens.borderRadiusXLarge,
-    backgroundColor: 'var(--heroBackground)',
-    color: 'var(--heroForeground)',
+    borderRadius: shape.extraLarge,
+    backgroundColor: 'var(--hero)',
+    color: 'var(--onHero)',
     [NARROW]: { flexDirection: 'column', gap: '20px', padding: '22px 8px 24px', marginBottom: '32px' },
   },
   // On wide screens the two halves dissolve into one row of nine letters.

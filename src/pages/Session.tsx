@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, ProgressBar, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
-import { Dismiss24Regular, Speaker248Regular } from '@fluentui/react-icons'
+import { Button, IconButton, Progress, Text, color, makeStyles, mergeClasses } from '../ui'
 import { Code } from '../components/Code'
 import { Keypad } from '../components/Keypad'
 import { SilentToggle } from '../components/SilentToggle'
@@ -48,7 +47,7 @@ const useStyles = makeStyles({
     minHeight: '320px',
     '@media (min-width: 600px)': { maxHeight: '520px' },
   },
-  char: { fontSize: '96px', lineHeight: '112px', fontWeight: tokens.fontWeightSemibold },
+  char: { fontSize: '96px', lineHeight: '112px', fontWeight: 600 },
   code: { fontSize: '28px', height: '28px' },
   listen: {
     width: '112px',
@@ -59,9 +58,9 @@ const useStyles = makeStyles({
   shown: { height: '112px', display: 'flex', alignItems: 'center' },
   note: { height: '20px' },
   slot: { height: '40px', display: 'flex', alignItems: 'center', gap: '8px' },
-  right: { color: tokens.colorPaletteGreenForeground1 },
-  wrong: { color: tokens.colorPaletteRedForeground1 },
-  muted: { color: tokens.colorNeutralForeground3 },
+  right: { color: color.success },
+  wrong: { color: color.error },
+  muted: { color: color.onSurfaceVariant },
 })
 
 interface Props {
@@ -175,9 +174,7 @@ export function Session({ mode, level, onExit, onNext }: Props) {
     }
   })
 
-  const exit = (
-    <Button data-toolbar appearance="subtle" icon={<Dismiss24Regular />} aria-label="Exit" onClick={onExit} />
-  )
+  const exit = <IconButton data-toolbar icon="close" label="Exit" onClick={onExit} />
 
   if (!step) {
     const passed = score >= PASS
@@ -190,14 +187,14 @@ export function Session({ mode, level, onExit, onNext }: Props) {
           <Text as="h2" className={s.char} style={{ margin: 0 }}>
             {Math.round(score * 100)}%
           </Text>
-          <Text size={500}>{passed ? `Level ${level + 1} passed` : `${PASS * 100}% to pass`}</Text>
+          <Text type="title-large">{passed ? `Level ${level + 1} passed` : `${PASS * 100}% to pass`}</Text>
           {missed.length > 0 && <Text className={s.muted}>Missed: {missed.join(' ')}</Text>}
           <div className={s.slot}>
-            <Button autoFocus={!hasNext} size="large" appearance={hasNext ? 'secondary' : 'primary'} onClick={restart}>
+            <Button medium autoFocus={!hasNext} variant={hasNext ? 'tonal' : 'filled'} onClick={restart}>
               {passed ? 'Repeat' : 'Try again'}
             </Button>
             {hasNext && (
-              <Button autoFocus size="large" appearance="primary" onClick={onNext}>
+              <Button autoFocus variant="filled" medium onClick={onNext}>
                 Next level
               </Button>
             )}
@@ -212,12 +209,7 @@ export function Session({ mode, level, onExit, onNext }: Props) {
     <div className={s.root}>
       <div className={s.bar}>
         {exit}
-        <ProgressBar
-          value={position / PROMPTS}
-          color={answer !== null && !correct ? 'error' : 'brand'}
-          thickness="large"
-          aria-label="Progress"
-        />
+        <Progress value={position / PROMPTS} error={answer !== null && !correct} label="Progress" />
         <Text className={mergeClasses(s.count, s.muted)}>
           {position}/{PROMPTS}
         </Text>
@@ -236,13 +228,7 @@ export function Session({ mode, level, onExit, onNext }: Props) {
                 <Code char={step.char} className={s.code} />
               </div>
             ) : (
-              <Button
-                className={s.listen}
-                shape="circular"
-                icon={<Speaker248Regular />}
-                aria-label="Replay"
-                onClick={replay}
-              />
+              <IconButton className={s.listen} icon="volume_up_fill" label="Replay" onClick={replay} />
             )}
             <div className={s.code} />
           </>
@@ -252,11 +238,11 @@ export function Session({ mode, level, onExit, onNext }: Props) {
           {step.kind === 'teach' || (answer !== null && !correct) ? (
             <>
               {!silent && (
-                <Button size="large" onClick={replay}>
+                <Button medium onClick={replay}>
                   Replay
                 </Button>
               )}
-              <Button size="large" appearance="primary" onClick={advance}>
+              <Button variant="filled" medium onClick={advance}>
                 {step.kind === 'teach' ? 'Next' : 'Continue'}
               </Button>
             </>

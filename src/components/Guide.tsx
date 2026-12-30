@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { Button, Link, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
-import { Play20Regular, Speaker224Regular, SpeakerMute24Regular } from '@fluentui/react-icons'
+import { Button, Icon, Link, Text, color, makeStyles, mergeClasses, shape } from '../ui'
 import { play } from '../lib/audio'
 import { MODES, type Mode } from '../lib/levels'
 import { MORSE } from '../lib/morse'
@@ -18,8 +17,8 @@ const useStyles = makeStyles({
   root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' },
   text: {
     margin: 0,
-    fontSize: tokens.fontSizeBase400,
-    lineHeight: tokens.lineHeightBase500,
+    fontSize: '16px',
+    lineHeight: '28px',
     textAlign: 'justify',
     [NARROW]: { textAlign: 'left' },
   },
@@ -30,20 +29,20 @@ const useStyles = makeStyles({
     justifyItems: 'center',
     gap: '8px',
     padding: '16px 12px',
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground1,
+    borderRadius: shape.large,
+    backgroundColor: color.surfaceContainerHighest,
   },
-  tap: { fontWeight: tokens.fontWeightRegular, cursor: 'pointer' },
-  wave: { display: 'block', width: '100%', maxWidth: '240px', color: tokens.colorBrandForeground1 },
-  muted: { color: tokens.colorNeutralForeground3 },
+  tap: { height: 'auto', fontWeight: 400, whiteSpace: 'normal', cursor: 'pointer' },
+  wave: { display: 'block', width: '100%', maxWidth: '240px', color: color.primary },
+  muted: { color: color.onSurfaceVariant },
   timing: { display: 'grid', rowGap: '8px', alignItems: 'center', justifyItems: 'center' },
-  mark: { width: '100%', height: '16px', borderRadius: '8px', backgroundColor: tokens.colorCompoundBrandBackground },
-  gap: { width: 'calc(100% - 8px)', borderTop: `1px dashed ${tokens.colorNeutralStroke1}` },
+  mark: { width: '100%', height: '16px', borderRadius: '8px', backgroundColor: color.primary },
+  gap: { width: 'calc(100% - 8px)', borderTop: `1px dashed ${color.outline}` },
   small: { height: '10px' },
   diagram: {
     padding: '20px 16px 16px',
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground1,
+    borderRadius: shape.large,
+    backgroundColor: color.surfaceContainerHighest,
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
     gap: '16px',
@@ -53,7 +52,7 @@ const useStyles = makeStyles({
   order: { display: 'flex', justifyContent: 'space-between', width: '100%', maxWidth: '260px' },
   orderChar: { display: 'grid', justifyItems: 'center', alignContent: 'space-between', gap: '10px' },
   orderCode: { fontSize: '7px', height: '8px' },
-  example: { fontSize: '16px', height: '24px', color: tokens.colorBrandForeground1 },
+  example: { fontSize: '16px', height: '24px', color: color.primary },
 })
 
 /** A tone burst inside a frame three dits wide. */
@@ -97,7 +96,7 @@ function Timing({
     const at = `${column} / span ${units}`
     if (lengths) {
       cells.push(
-        <Text key={`n${column}`} size={200} className={s.muted} style={{ gridRow: 1, gridColumn: at }}>
+        <Text key={`n${column}`} className={s.muted} style={{ gridRow: 1, gridColumn: at }} type="body-small">
           {units}
         </Text>,
       )
@@ -116,7 +115,7 @@ function Timing({
       const at = `${column} / span ${units}`
       if (lengths) {
         cells.push(
-          <Text key={`n${column}`} size={200} weight="semibold" style={{ gridRow: 1, gridColumn: at }}>
+          <Text key={`n${column}`} style={{ gridRow: 1, gridColumn: at }} type="label-medium">
             {units}
           </Text>,
         )
@@ -131,7 +130,7 @@ function Timing({
       column += units
     })
     cells.push(
-      <Text key={`c${first}`} weight="semibold" style={{ gridRow: 3, gridColumn: `${first} / ${column}` }}>
+      <Text key={`c${first}`} type="title-small" style={{ gridRow: 3, gridColumn: `${first} / ${column}` }}>
         {char}
       </Text>,
     )
@@ -154,13 +153,11 @@ function Order({ mode }: { mode: Mode }) {
   const { name, levels } = MODES[mode]
   return (
     <div className={s.panel}>
-      <Text weight="semibold">{name}</Text>
+      <Text type="title-small">{name}</Text>
       <div className={s.order}>
         {[...levels.join('').slice(0, 5)].map((c) => (
           <span key={c} className={s.orderChar}>
-            <Text size={500} weight="semibold">
-              {c}
-            </Text>
+            <Text type="title-large">{c}</Text>
             <Code char={c} className={s.orderCode} />
           </span>
         ))}
@@ -173,7 +170,7 @@ function Play({ text, timing }: { text: string; timing?: typeof FARNSWORTH }) {
   const { settings } = useData()
   if (settings.silent) return null
   return (
-    <Button icon={<Play20Regular />} onClick={() => play(text, { ...settings, effectiveWpm: settings.wpm, ...timing })}>
+    <Button icon="play_arrow_fill" onClick={() => play(text, { ...settings, effectiveWpm: settings.wpm, ...timing })}>
       Play
     </Button>
   )
@@ -187,7 +184,7 @@ export function HowItWorks() {
     const content = (
       <>
         <Wave units={units} />
-        <Text weight="semibold">{name}</Text>
+        <Text type="title-small">{name}</Text>
         <Text className={s.muted}>{text}</Text>
       </>
     )
@@ -195,7 +192,7 @@ export function HowItWorks() {
       <div className={s.panel}>{content}</div>
     ) : (
       <Button
-        appearance="transparent"
+        variant="surface"
         className={mergeClasses(s.panel, s.tap)}
         onClick={() => play(char, { ...settings, effectiveWpm: settings.wpm })}
       >
@@ -246,22 +243,19 @@ export function HowToLearn() {
         have time to think.
       </p>
       <div className={s.diagram}>
-        <Text weight="semibold">Normal spacing</Text>
+        <Text type="title-small">Normal spacing</Text>
         <Timing word="TEA" columns={FARNSWORTH_COLUMNS} />
         <Play text="TEA TEA" timing={{ wpm: 20, effectiveWpm: 20 }} />
       </div>
       <div className={s.diagram}>
-        <Text weight="semibold">Farnsworth spacing</Text>
+        <Text type="title-small">Farnsworth spacing</Text>
         <Timing word="TEA" between={FARNSWORTH_GAP} columns={FARNSWORTH_COLUMNS} />
         <Play text="TEA TEA" timing={FARNSWORTH} />
       </div>
       <p className={s.text}>
         As you improve, shorten the gaps until the spacing is normal. Word copy offers to do this after a good round,
         and Speed does it as you play. You can also set the character speed and overall speed in{' '}
-        <Link inline href="#options">
-          Settings
-        </Link>
-        .
+        <Link href="#options">Settings</Link>.
       </p>
       <p className={s.text}>
         There are two ways to work through the characters in Learn. Simple to complex starts with the shortest ones.
@@ -278,13 +272,13 @@ export function HowToLearn() {
       </p>
       <div className={s.pair}>
         <div className={s.panel}>
-          <Speaker224Regular className={s.example} />
+          <Icon name="volume_up" className={s.example} />
           <Text className={s.muted}>Sound</Text>
         </div>
         <div className={s.panel}>
           <Code char="R" className={s.example} />
           <Text className={s.muted}>
-            <SpeakerMute24Regular style={{ width: 16, height: 16, verticalAlign: '-3px' }} /> Silent
+            <Icon name="volume_off" size={16} style={{ verticalAlign: '-3px' }} /> Silent
           </Text>
         </div>
       </div>

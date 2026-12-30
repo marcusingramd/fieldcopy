@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, ProgressBar, Tab, TabList, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
-import { Dismiss24Regular } from '@fluentui/react-icons'
+import { ButtonGroup, Button, IconButton, Progress, Text, color, disabled, makeStyles, mergeClasses, mono } from '../ui'
 import { Code } from '../components/Code'
 import { CodeText } from '../components/CodeText'
 import { KeyPads } from '../components/KeyPads'
@@ -69,28 +68,28 @@ const useStyles = makeStyles({
   target: {
     fontSize: '72px',
     lineHeight: '88px',
-    fontWeight: tokens.fontWeightSemibold,
+    fontWeight: 600,
     '@media (max-width: 599px)': { fontSize: '56px', lineHeight: '72px' },
   },
   small: { '@media (max-width: 599px)': { fontSize: '44px' } },
-  ahead: { color: tokens.colorNeutralForegroundDisabled },
+  ahead: { color: disabled },
   free: {
     width: '100%',
     minHeight: '88px',
     fontSize: '32px',
     lineHeight: '44px',
-    fontFamily: tokens.fontFamilyMonospace,
-    fontWeight: tokens.fontWeightMedium,
+    fontFamily: mono,
+    fontWeight: 500,
     textAlign: 'center',
     overflowWrap: 'anywhere',
   },
   signal: { height: '28px', fontSize: '24px', display: 'flex', alignItems: 'center' },
   note: { minHeight: '20px', display: 'flex', alignItems: 'center', gap: '12px' },
   hint: { fontSize: '12px' },
-  right: { color: tokens.colorPaletteGreenForeground1 },
-  wrong: { color: tokens.colorPaletteRedForeground1 },
-  muted: { color: tokens.colorNeutralForeground3 },
-  big: { fontSize: '96px', lineHeight: '112px', fontWeight: tokens.fontWeightSemibold },
+  right: { color: color.success },
+  wrong: { color: color.error },
+  muted: { color: color.onSurfaceVariant },
+  big: { fontSize: '96px', lineHeight: '112px', fontWeight: 600 },
 })
 
 export function Keying({ onExit }: { onExit: () => void }) {
@@ -191,15 +190,10 @@ export function Keying({ onExit }: { onExit: () => void }) {
 
   const bar = (
     <div className={s.bar}>
-      <Button data-toolbar appearance="subtle" icon={<Dismiss24Regular />} aria-label="Exit" onClick={onExit} />
+      <IconButton data-toolbar icon="close" label="Exit" onClick={onExit} />
       {phase === 'playing' && mode !== 'free' ? (
         <>
-          <ProgressBar
-            value={index / prompts.length}
-            color={mistake === null ? 'brand' : 'error'}
-            thickness="large"
-            aria-label="Progress"
-          />
+          <Progress value={index / prompts.length} error={mistake !== null} label="Progress" />
           <Text className={mergeClasses(s.count, s.muted)}>
             {index}/{prompts.length}
           </Text>
@@ -216,7 +210,7 @@ export function Keying({ onExit }: { onExit: () => void }) {
       <div className={s.root}>
         {bar}
         <div className={s.stage}>
-          <Text as="h1" size={700} weight="bold" style={{ margin: 0 }}>
+          <Text as="h1" style={{ margin: 0 }} type="headline-medium">
             Your key
           </Text>
           <Text className={s.body}>
@@ -226,8 +220,8 @@ export function Keying({ onExit }: { onExit: () => void }) {
           </Text>
           <KeyingSettings />
           <Button
-            size="large"
-            appearance="primary"
+            variant="filled"
+            medium
             onClick={() => {
               updateSettings({ keying: { ...keying, configured: true } })
               setPhase('ready')
@@ -248,11 +242,16 @@ export function Keying({ onExit }: { onExit: () => void }) {
         <StartScreen
           title="Keying"
           options={
-            <TabList appearance="subtle-circular" selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as Mode)}>
-              <Tab value="characters">Characters</Tab>
-              <Tab value="words">Words</Tab>
-              <Tab value="free">Free</Tab>
-            </TabList>
+            <ButtonGroup
+              label="What to key"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'characters', label: 'Characters' },
+                { value: 'words', label: 'Words' },
+                { value: 'free', label: 'Free' },
+              ]}
+            />
           }
           text={TEXT[mode]}
           stats={[
@@ -265,7 +264,7 @@ export function Keying({ onExit }: { onExit: () => void }) {
           ]}
           settings={<KeyingSpeed />}
           extra={
-            <Button size="large" onClick={() => setPhase('setup')}>
+            <Button medium onClick={() => setPhase('setup')}>
               Change keys
             </Button>
           }
@@ -282,7 +281,7 @@ export function Keying({ onExit }: { onExit: () => void }) {
         {bar}
         <div className={s.stage}>
           <Text className={s.big}>{points}</Text>
-          <Text size={500}>Points</Text>
+          <Text type="title-large">Points</Text>
           <Text className={s.muted}>
             {Math.round((right / results.length) * 100)}% correct, {characters} characters, {keying.wpm} WPM
           </Text>
@@ -292,10 +291,10 @@ export function Keying({ onExit }: { onExit: () => void }) {
           {missed.length > 0 && <Text className={mergeClasses(s.body, s.muted)}>Missed: {missed.join(' ')}</Text>}
           <TimingPanel summary timing={timing} keying={keying} kinds={MEASURED[mode]} />
           <div className={s.slot}>
-            <Button size="large" onClick={() => setPhase('ready')}>
+            <Button medium onClick={() => setPhase('ready')}>
               Change
             </Button>
-            <Button size="large" appearance="primary" onClick={start}>
+            <Button variant="filled" medium onClick={start}>
               Play again
             </Button>
           </div>
@@ -336,7 +335,7 @@ export function Keying({ onExit }: { onExit: () => void }) {
             <>
               <KeyedNote items={items} />
               <Button
-                disabledFocusable={!items.length}
+                idle={!items.length}
                 onClick={() => {
                   setItems([])
                   setTiming(emptyTiming())

@@ -1,28 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Button,
-  ColorSwatch,
-  Field,
-  Select,
-  SwatchPicker,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
-  DialogTrigger,
-  MessageBar,
-  MessageBarBody,
+  ButtonGroup,
+  Confirm,
+  Icon,
+  Message,
   Radio,
-  RadioGroup,
+  Select,
   Switch,
   Text,
+  color,
   makeStyles,
-} from '@fluentui/react-components'
-import { Play20Regular } from '@fluentui/react-icons'
+  shape,
+} from '../ui'
 import { play, stop } from '../lib/audio'
-import { COLORS, type Color } from '../lib/themes'
+import { COLORS, type Color } from '../ui/theme'
 import { TONES, type ToneType } from '../lib/tone'
 import { KeyingSettings } from '../components/KeyingSettings'
 import { SpeedSettings } from '../components/SpeedSettings'
@@ -36,13 +28,35 @@ import {
   updateProgress,
   updateSettings,
   useData,
-  type Experience,
   type Settings,
 } from '../lib/store'
 
 const useStyles = makeStyles({
-  section: { marginBottom: '40px', display: 'grid', gap: '16px', maxWidth: '440px' },
-  heading: { margin: 0 },
+  root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px', maxWidth: '600px', margin: '0 auto' },
+  section: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: '16px',
+    padding: '24px',
+    borderRadius: shape.extraLarge,
+    backgroundColor: color.surfaceContainer,
+    '@media (max-width: 599px)': { padding: '20px 16px' },
+  },
+  swatches: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
+  swatch: {
+    appearance: 'none',
+    display: 'grid',
+    width: '48px',
+    height: '48px',
+    padding: 0,
+    border: 0,
+    borderRadius: '24px',
+    color: '#fff',
+    placeItems: 'center',
+    cursor: 'pointer',
+    transition: 'border-radius 200ms',
+    '&[aria-checked="true"]': { borderRadius: '16px' },
+  },
   buttons: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
 })
 
@@ -60,7 +74,8 @@ export function Options() {
   const isDefault = Object.entries(DEFAULT_SOUND).every(([key, value]) => settings[key as keyof Settings] === value)
   const { install } = useDevice()
   const file = useRef<HTMLInputElement>(null)
-  const [message, setMessage] = useState<{ intent: 'success' | 'error'; text: string } | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => stop, [])
 
@@ -69,40 +84,30 @@ export function Options() {
     try {
       importData(await f.text())
       markBackedUp()
-      setMessage({ intent: 'success', text: 'Backup imported' })
+      setMessage({ tone: 'success', text: 'Backup imported' })
     } catch {
-      setMessage({ intent: 'error', text: 'Not a valid backup file' })
+      setMessage({ tone: 'error', text: 'Not a valid backup file' })
     }
   }
 
   return (
-    <>
+    <div className={s.root}>
       <section className={s.section}>
-        <Text as="h2" size={500} weight="bold" className={s.heading}>
+        <Text as="h2" type="title-large">
           Sound
         </Text>
-        <Switch
-          label="Silent mode"
-          checked={settings.silent}
-          onChange={(_, d) => setSilent(d.checked)}
-          style={{ marginLeft: -8 }}
+        <Switch label="Silent mode" checked={settings.silent} onChange={setSilent} />
+        <Select
+          label="Tone"
+          hint={TONES[settings.tone].text}
+          value={settings.tone}
+          onChange={(value) => {
+            const tone = value as ToneType
+            updateSettings({ tone })
+            play('R', { ...settings, tone })
+          }}
+          options={Object.entries(TONES).map(([value, { name }]) => ({ value, label: name }))}
         />
-        <Field label="Tone" hint={TONES[settings.tone].text}>
-          <Select
-            value={settings.tone}
-            onChange={(_, d) => {
-              const tone = d.value as ToneType
-              updateSettings({ tone })
-              play('R', { ...settings, tone })
-            }}
-          >
-            {Object.entries(TONES).map(([id, { name }]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
-        </Field>
         <SpeedSettings />
         {SLIDERS.map(({ key, ...range }) => (
           <ValueSlider
@@ -114,12 +119,12 @@ export function Options() {
         ))}
         <div className={s.buttons}>
           {!settings.silent && (
-            <Button icon={<Play20Regular />} onClick={() => play('PARIS PARIS', settings)}>
+            <Button icon="play_arrow_fill" onClick={() => play('PARIS PARIS', settings)}>
               Test
             </Button>
           )}
           <Button
-            disabledFocusable={isDefault}
+            idle={isDefault}
             onClick={() => {
               stop()
               updateSettings(DEFAULT_SOUND)
@@ -131,61 +136,75 @@ export function Options() {
       </section>
 
       <section className={s.section}>
-        <Text as="h2" size={500} weight="bold" className={s.heading}>
+        <Text as="h2" type="title-large">
           Experience
         </Text>
-        <Field hint="If you're new, Practice only uses characters you have met. If you know the alphabet, all levels are open.">
-          <RadioGroup
-            aria-label="Experience"
-            value={progress.experience ?? ''}
-            onChange={(_, d) => updateProgress((p) => ({ ...p, experience: d.value as Experience }))}
-            style={{ marginLeft: -8 }}
-          >
-            <Radio value="new" label="New to Morse code" />
-            <Radio value="alphabet" label="I know the alphabet" />
-          </RadioGroup>
-        </Field>
+        <div role="radiogroup" aria-label="Experience">
+          {(
+            [
+              ['new', 'New to Morse code'],
+              ['alphabet', 'I know the alphabet'],
+            ] as const
+          ).map(([id, label]) => (
+            <Radio
+              key={id}
+              name="experience"
+              checked={progress.experience === id}
+              onChange={() => updateProgress((p) => ({ ...p, experience: id }))}
+            >
+              <Text type="body-large">{label}</Text>
+            </Radio>
+          ))}
+          <div className="hint">
+            If you're new, Practice only uses characters you have met. If you know the alphabet, all levels are open.
+          </div>
+        </div>
       </section>
 
       <section className={s.section}>
-        <Text as="h2" size={500} weight="bold" className={s.heading}>
+        <Text as="h2" type="title-large">
           Keying
         </Text>
         <KeyingSettings />
       </section>
 
       <section className={s.section}>
-        <Text as="h2" size={500} weight="bold" className={s.heading}>
+        <Text as="h2" type="title-large">
           Theme
         </Text>
-        <RadioGroup
-          layout="horizontal"
-          aria-label="Theme"
+        <ButtonGroup
+          label="Theme"
+          fill
           value={settings.theme}
-          onChange={(_, d) => updateSettings({ theme: d.value as Settings['theme'] })}
-          style={{ marginLeft: -8 }}
-        >
-          <Radio value="system" label="System" />
-          <Radio value="light" label="Light" />
-          <Radio value="dark" label="Dark" />
-        </RadioGroup>
-        <Field label={`Color: ${COLORS[settings.color].name}`}>
-          <SwatchPicker
-            aria-label="Color"
-            shape="circular"
-            spacing="medium"
-            selectedValue={settings.color}
-            onSelectionChange={(_, d) => updateSettings({ color: d.selectedValue as Color })}
-          >
-            {Object.entries(COLORS).map(([id, { name, swatch }]) => (
-              <ColorSwatch key={id} color={swatch} value={id} aria-label={name} />
-            ))}
-          </SwatchPicker>
-        </Field>
+          onChange={(theme) => updateSettings({ theme })}
+          options={[
+            { value: 'system', label: 'System' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+          ]}
+        />
+        <Text type="body-large">Color: {COLORS[settings.color].name}</Text>
+        <div className={s.swatches} role="radiogroup" aria-label="Color">
+          {Object.entries(COLORS).map(([id, { name, swatch }]) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              className={`state ${s.swatch}`}
+              style={{ backgroundColor: swatch }}
+              aria-checked={id === settings.color}
+              aria-label={name}
+              title={name}
+              onClick={() => updateSettings({ color: id as Color })}
+            >
+              {id === settings.color && <Icon name="check" />}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className={s.section}>
-        <Text as="h2" size={500} weight="bold" className={s.heading}>
+        <Text as="h2" type="title-large">
           Progress
         </Text>
         <Text>Stored only on this device.</Text>
@@ -202,47 +221,27 @@ export function Options() {
               e.target.value = ''
             }}
           />
-          <Dialog>
-            <DialogTrigger disableButtonEnhancement>
-              <Button>Reset progress</Button>
-            </DialogTrigger>
-            <DialogSurface>
-              <DialogBody>
-                <DialogTitle>Reset progress?</DialogTitle>
-                <DialogContent>
-                  This deletes your levels, mastery and scores. Your settings are kept. You can't undo this.
-                </DialogContent>
-                <DialogActions>
-                  <DialogTrigger disableButtonEnhancement>
-                    <Button>Cancel</Button>
-                  </DialogTrigger>
-                  <DialogTrigger disableButtonEnhancement>
-                    <Button
-                      appearance="primary"
-                      onClick={() => {
-                        resetProgress()
-                        markBackedUp()
-                        setMessage({ intent: 'success', text: 'Progress reset' })
-                      }}
-                    >
-                      Reset
-                    </Button>
-                  </DialogTrigger>
-                </DialogActions>
-              </DialogBody>
-            </DialogSurface>
-          </Dialog>
+          <Button onClick={() => setAsking(true)}>Reset progress</Button>
+          <Confirm
+            open={asking}
+            title="Reset progress?"
+            action="Reset"
+            onClose={() => setAsking(false)}
+            onConfirm={() => {
+              resetProgress()
+              markBackedUp()
+              setMessage({ tone: 'success', text: 'Progress reset' })
+            }}
+          >
+            This deletes your levels, mastery and scores. Your settings are kept. You can't undo this.
+          </Confirm>
         </div>
-        {message && (
-          <MessageBar intent={message.intent}>
-            <MessageBarBody>{message.text}</MessageBarBody>
-          </MessageBar>
-        )}
+        {message && <Message tone={message.tone}>{message.text}</Message>}
       </section>
 
       {install && (
         <section className={s.section}>
-          <Text as="h2" size={500} weight="bold" className={s.heading}>
+          <Text as="h2" type="title-large">
             App
           </Text>
           {install === 'ios' ? (
@@ -254,6 +253,6 @@ export function Options() {
           )}
         </section>
       )}
-    </>
+    </div>
   )
 }

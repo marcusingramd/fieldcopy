@@ -1,4 +1,4 @@
-import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
+import { Text, color, makeStyles, mergeClasses, shape } from '../ui'
 import {
   KINDS,
   STANDARD,
@@ -23,30 +23,30 @@ const useStyles = makeStyles({
     maxWidth: '480px',
     padding: '12px 16px',
     boxSizing: 'border-box',
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
+    borderRadius: shape.large,
+    backgroundColor: color.surfaceContainer,
     fontVariantNumeric: 'tabular-nums',
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: tokens.lineHeightBase200,
+    fontSize: '12px',
+    lineHeight: '16px',
     '@media (max-width: 599px)': { padding: '10px 12px' },
   },
   wide: { maxWidth: 'none' },
   speed: { display: 'flex', justifyContent: 'space-between', gap: '4px 12px', flexWrap: 'wrap' },
   strips: { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '4px 12px', alignItems: 'center' },
   strip: { position: 'relative', height: '10px' },
-  mark: { position: 'absolute', height: '100%', borderRadius: '2px', backgroundColor: tokens.colorNeutralForeground3 },
-  yours: { backgroundColor: tokens.colorCompoundBrandBackground },
+  mark: { position: 'absolute', height: '100%', borderRadius: '2px', backgroundColor: color.onSurfaceVariant },
+  yours: { backgroundColor: color.primary },
   table: {
     width: '100%',
     borderCollapse: 'collapse',
-    '& th': { fontWeight: tokens.fontWeightRegular, textAlign: 'right', padding: '1px 0 1px 8px' },
+    '& th': { fontWeight: 400, textAlign: 'right', padding: '1px 0 1px 8px' },
     '& td': { textAlign: 'right', padding: '1px 0 1px 8px', whiteSpace: 'nowrap' },
     '& th:first-child': { textAlign: 'left', paddingLeft: 0 },
   },
   verdict: { width: '72px' },
-  muted: { color: tokens.colorNeutralForeground3 },
-  good: { color: tokens.colorPaletteGreenForeground1 },
-  off: { color: tokens.colorPaletteRedForeground1 },
+  muted: { color: color.onSurfaceVariant },
+  good: { color: color.success },
+  off: { color: color.error },
 })
 
 const ms = (seconds: number) => `${Math.round(seconds * 1000)} ms`
@@ -98,10 +98,8 @@ export function TimingPanel({ timing, keying, kinds, summary, wide }: Props) {
   return (
     <div className={mergeClasses(s.root, wide && s.wide)}>
       <div className={s.speed}>
-        <Text size={200} weight="semibold">
-          Your speed: {wpm ? speed(wpm) : '–'}
-        </Text>
-        <Text size={200} className={s.muted}>
+        <Text type="label-medium">Your speed: {wpm ? speed(wpm) : '–'}</Text>
+        <Text className={s.muted} type="body-small">
           Set to {keying.wpm} WPM
         </Text>
       </div>

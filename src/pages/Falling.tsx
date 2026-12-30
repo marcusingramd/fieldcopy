@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { Button, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
-import { Dismiss24Regular, Pause24Regular, Speaker220Regular } from '@fluentui/react-icons'
+import { Button, Icon, IconButton, Text, color, makeStyles, mergeClasses } from '../ui'
 import { Code } from '../components/Code'
 import { Keypad } from '../components/Keypad'
 import { SpeedSettings } from '../components/SpeedSettings'
@@ -74,7 +73,7 @@ const useStyles = makeStyles({
     position: 'relative',
     flex: 1,
     overflow: 'hidden',
-    borderBottom: `2px solid ${tokens.colorNeutralStroke1}`,
+    borderBottom: `2px solid ${color.outline}`,
   },
   signal: {
     position: 'absolute',
@@ -86,10 +85,10 @@ const useStyles = makeStyles({
     touchAction: 'manipulation',
   },
   code: { fontSize: '12px' },
-  playing: { ...borderColor(tokens.colorBrandStroke1), color: tokens.colorBrandForeground1 },
-  cleared: { ...borderColor(tokens.colorPaletteGreenBorder2), color: tokens.colorPaletteGreenForeground1 },
-  landed: { ...borderColor(tokens.colorPaletteRedBorder2), color: tokens.colorPaletteRedForeground1 },
-  hurt: { color: tokens.colorPaletteRedForeground1 },
+  playing: { ...borderColor(color.primary), color: color.primary },
+  cleared: { ...borderColor(color.success), color: color.success },
+  landed: { ...borderColor(color.error), color: color.error },
+  hurt: { color: color.error },
   panel: {
     flex: 1,
     display: 'flex',
@@ -101,8 +100,8 @@ const useStyles = makeStyles({
     paddingBottom: '56px',
   },
   buttons: { display: 'flex', gap: '8px' },
-  big: { fontSize: '96px', lineHeight: '112px', fontWeight: tokens.fontWeightSemibold },
-  muted: { color: tokens.colorNeutralForeground3 },
+  big: { fontSize: '96px', lineHeight: '112px', fontWeight: 600 },
+  muted: { color: color.onSurfaceVariant },
 })
 
 function borderColor(color: string) {
@@ -271,7 +270,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
   return (
     <div className={mergeClasses(s.root, phase === 'ready' && s.start)}>
       <div className={s.bar}>
-        <Button data-toolbar appearance="subtle" icon={<Dismiss24Regular />} aria-label="Exit" onClick={onExit} />
+        <IconButton data-toolbar icon="close" label="Exit" onClick={onExit} />
         <div className={s.stats}>
           {active && (
             <>
@@ -280,9 +279,7 @@ export function Falling({ onExit }: { onExit: () => void }) {
             </>
           )}
         </div>
-        {phase === 'playing' && (
-          <Button data-toolbar appearance="subtle" icon={<Pause24Regular />} aria-label="Pause" onClick={pause} />
-        )}
+        {phase === 'playing' && <IconButton data-toolbar icon="pause_fill" label="Pause" onClick={pause} />}
         <SilentToggle />
       </div>
 
@@ -307,10 +304,8 @@ export function Falling({ onExit }: { onExit: () => void }) {
 
       {phase === 'paused' && (
         <div className={s.panel}>
-          <Text size={700} weight="semibold">
-            Paused
-          </Text>
-          <Button size="large" appearance="primary" autoFocus onClick={() => setPhase('playing')}>
+          <Text type="headline-medium">Paused</Text>
+          <Button variant="filled" medium autoFocus onClick={() => setPhase('playing')}>
             Resume
           </Button>
         </div>
@@ -321,13 +316,13 @@ export function Falling({ onExit }: { onExit: () => void }) {
           {g.points === 0 && silent ? (
             <>
               <Text className={s.big}>{g.cleared}</Text>
-              <Text size={500}>Caught</Text>
+              <Text type="title-large">Caught</Text>
               <Text className={s.muted}>No points in silent mode</Text>
             </>
           ) : (
             <>
               <Text className={s.big}>{Math.round(g.points)}</Text>
-              <Text size={500}>Points</Text>
+              <Text type="title-large">Points</Text>
               <Text className={s.muted}>
                 {g.cleared} caught, {pool.length} characters, {settings.effectiveWpm} WPM
               </Text>
@@ -336,10 +331,10 @@ export function Falling({ onExit }: { onExit: () => void }) {
           )}
           {g.missed.length > 0 && <Text className={s.muted}>Missed: {g.missed.join(' ')}</Text>}
           <div className={s.buttons}>
-            <Button size="large" onClick={() => setPhase('ready')}>
+            <Button medium onClick={() => setPhase('ready')}>
               Change
             </Button>
-            <Button size="large" appearance="primary" onClick={start}>
+            <Button variant="filled" medium onClick={start}>
               Play again
             </Button>
           </div>
@@ -367,12 +362,12 @@ export function Falling({ onExit }: { onExit: () => void }) {
                 aria-label={x.state === 'falling' ? 'Signal' : x.char}
                 onClick={() => x.state === 'falling' && hear(x)}
               >
-                {x.state !== 'falling' && (
-                  <Text size={500} weight="semibold">
-                    {x.char}
-                  </Text>
+                {x.state !== 'falling' && <Text type="title-large">{x.char}</Text>}
+                {silent || x.state !== 'falling' ? (
+                  <Code char={x.char} className={s.code} />
+                ) : (
+                  <Icon name="volume_up_fill" size={20} />
                 )}
-                {silent || x.state !== 'falling' ? <Code char={x.char} className={s.code} /> : <Speaker220Regular />}
               </Button>
             ))}
           </div>

@@ -1,20 +1,22 @@
 import type { ReactNode } from 'react'
-import { makeStyles, tokens } from '@fluentui/react-components'
+import { color, makeStyles, mergeClasses, shape } from '../ui'
 
 const useStyles = makeStyles({
   root: {
     flexShrink: 0,
     width: '96px',
     height: '64px',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorBrandBackground2,
-    color: tokens.colorBrandForeground1,
+    borderRadius: shape.medium,
   },
+  primary: { backgroundColor: color.primaryContainer, color: color.onPrimaryContainer },
+  secondary: { backgroundColor: color.secondaryContainer, color: color.onSecondaryContainer },
+  tertiary: { backgroundColor: color.tertiaryContainer, color: color.onTertiaryContainer },
 })
 
-function Thumb({ children }: { children: ReactNode }) {
+function Thumb({ tone, children }: { tone: 'primary' | 'secondary' | 'tertiary'; children: ReactNode }) {
+  const s = useStyles()
   return (
-    <svg className={useStyles().root} viewBox="0 0 96 64" fill="currentColor" aria-hidden="true">
+    <svg className={mergeClasses(s.root, s[tone])} viewBox="0 0 96 64" fill="currentColor" aria-hidden="true">
       {children}
     </svg>
   )
@@ -23,7 +25,7 @@ function Thumb({ children }: { children: ReactNode }) {
 const letter = { textAnchor: 'middle', fontWeight: 600, fontFamily: 'inherit' } as const
 
 export const LearnThumb = () => (
-  <Thumb>
+  <Thumb tone="secondary">
     <text x="48" y="37" fontSize="26" {...letter}>
       A
     </text>
@@ -33,7 +35,7 @@ export const LearnThumb = () => (
 )
 
 export const FallingThumb = () => (
-  <Thumb>
+  <Thumb tone="tertiary">
     <g fill="none" stroke="currentColor" strokeWidth="1.5">
       <rect x="54" y="8" width="28" height="13" rx="3" opacity="0.5" />
       <rect x="14" y="22" width="28" height="13" rx="3" opacity="0.75" />
@@ -49,7 +51,7 @@ export const FallingThumb = () => (
 )
 
 export const WordsThumb = () => (
-  <Thumb>
+  <Thumb tone="primary">
     {['C', 'O', 'P', ''].map((c, i) => (
       <g key={i}>
         <text x={18 + i * 20} y="38" fontSize="18" {...letter}>
@@ -62,7 +64,7 @@ export const WordsThumb = () => (
 )
 
 export const ReferenceThumb = () => (
-  <Thumb>
+  <Thumb tone="secondary">
     {['A', 'B', 'C', 'D', 'E', 'F'].map((c, i) => {
       const x = 12 + (i % 3) * 25
       const y = 9 + Math.floor(i / 3) * 24
@@ -79,7 +81,7 @@ export const ReferenceThumb = () => (
 )
 
 export const KeyingThumb = () => (
-  <Thumb>
+  <Thumb tone="tertiary">
     <path d="M12 52h72" stroke="currentColor" strokeWidth="2" />
     <rect x="42" y="36" width="8" height="15" opacity="0.6" />
     <path d="M20 26L78 36" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
@@ -89,7 +91,7 @@ export const KeyingThumb = () => (
 )
 
 export const SpeedThumb = () => (
-  <Thumb>
+  <Thumb tone="secondary">
     <g fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round">
       <path d="M26 46a22 22 0 0 1 44 0" opacity="0.4" />
       <path d="M48 46 60 30" />
@@ -99,7 +101,7 @@ export const SpeedThumb = () => (
 )
 
 export const KeyerThumb = () => (
-  <Thumb>
+  <Thumb tone="tertiary">
     <rect x="16" y="14" width="64" height="36" rx="4" fill="none" stroke="currentColor" strokeWidth="2.5" />
     {[24, 34, 44, 54, 64].map((x) => (
       <g key={x}>
@@ -112,7 +114,7 @@ export const KeyerThumb = () => (
 )
 
 export const DecoderThumb = () => (
-  <Thumb>
+  <Thumb tone="primary">
     <rect x="25" y="14" width="12" height="22" rx="6" />
     <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
       <path d="M20 30a11 11 0 0 0 22 0M31 41v8M25 49h12" />

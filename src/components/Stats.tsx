@@ -1,4 +1,4 @@
-import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
+import { color, makeStyles, mergeClasses, shape } from '../ui'
 
 const useStyles = makeStyles({
   root: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px', margin: 0, width: '100%' },
@@ -7,14 +7,14 @@ const useStyles = makeStyles({
     flexDirection: 'column-reverse',
     justifyContent: 'flex-end',
     padding: '12px 16px',
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
-    '& dt': { color: tokens.colorNeutralForeground3 },
+    borderRadius: shape.large,
+    backgroundColor: color.secondaryContainer,
+    color: color.onSecondaryContainer,
     '& dd': {
       margin: 0,
-      fontSize: tokens.fontSizeHero700,
-      lineHeight: tokens.lineHeightHero700,
-      fontWeight: tokens.fontWeightSemibold,
+      fontSize: '28px',
+      lineHeight: '36px',
+      fontWeight: 600,
       fontVariantNumeric: 'tabular-nums',
     },
   },
@@ -25,8 +25,8 @@ const useStyles = makeStyles({
     '@media (max-width: 599px)': {
       paddingTop: '10px',
       paddingBottom: '10px',
-      '& dt': { fontSize: tokens.fontSizeBase200, lineHeight: tokens.lineHeightBase200 },
-      '& dd': { fontSize: tokens.fontSizeBase600, lineHeight: tokens.lineHeightBase600 },
+      '& dt': { fontSize: '12px', lineHeight: '16px' },
+      '& dd': { fontSize: '24px', lineHeight: '32px' },
     },
   },
 })

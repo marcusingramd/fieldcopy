@@ -1,4 +1,4 @@
-import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
+import { Text, color, makeStyles, mergeClasses } from '../ui'
 import { ALL_CODES, findProsign } from '../lib/codes'
 import { decodeAny } from '../lib/morse'
 import { Code } from './Code'
@@ -23,9 +23,9 @@ export const keyedToText = (items: KeyedItem[]) =>
 
 const useStyles = makeStyles({
   item: { margin: '0 0.2em' },
-  prosign: { color: tokens.colorBrandForeground1 },
+  prosign: { color: color.primary },
   unknown: { fontSize: '16px', verticalAlign: 'middle' },
-  wrong: { color: tokens.colorPaletteRedForeground1 },
+  wrong: { color: color.error },
 })
 
 export function KeyedText({ items }: { items: KeyedItem[] }) {

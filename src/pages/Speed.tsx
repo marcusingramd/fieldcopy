@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, ProgressBar, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
-import { Backspace24Regular, Dismiss24Regular, Speaker248Regular } from '@fluentui/react-icons'
+import { Button, Icon, IconButton, Progress, Text, color, makeStyles, mergeClasses, mono } from '../ui'
 import { Code } from '../components/Code'
 import { Keypad } from '../components/Keypad'
 import { SilentToggle, setSilent } from '../components/SilentToggle'
@@ -59,7 +58,7 @@ const useStyles = makeStyles({
     justifyContent: 'center',
     gap: '16px 32px',
   },
-  listen: { fontSize: '48px', color: tokens.colorBrandForeground1 },
+  listen: { fontSize: '48px', color: color.primary },
   code: { fontSize: '18px' },
   answer: { display: 'grid', justifyItems: 'center', gap: '12px' },
   word: {
@@ -69,18 +68,18 @@ const useStyles = makeStyles({
     alignItems: 'center',
     justifyContent: 'center',
     fontSize: '40px',
-    fontFamily: tokens.fontFamilyMonospace,
-    fontWeight: tokens.fontWeightMedium,
+    fontFamily: mono,
+    fontWeight: 500,
     letterSpacing: '0.04em',
     paddingLeft: '0.04em',
-    borderBottom: `2px solid ${tokens.colorNeutralStroke1}`,
+    borderBottom: `2px solid ${color.outline}`,
   },
   note: { height: '20px' },
   slot: { minHeight: '40px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px' },
-  right: { color: tokens.colorPaletteGreenForeground1 },
-  wrong: { color: tokens.colorPaletteRedForeground1 },
-  muted: { color: tokens.colorNeutralForeground3 },
-  big: { fontSize: '96px', lineHeight: '112px', fontWeight: tokens.fontWeightSemibold },
+  right: { color: color.success },
+  wrong: { color: color.error },
+  muted: { color: color.onSurfaceVariant },
+  big: { fontSize: '96px', lineHeight: '112px', fontWeight: 600 },
   controls: { display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '12px' },
 })
 
@@ -190,10 +189,10 @@ export function Speed({ onExit }: { onExit: () => void }) {
 
   const bar = (
     <div className={s.bar}>
-      <Button data-toolbar appearance="subtle" icon={<Dismiss24Regular />} aria-label="Exit" onClick={onExit} />
+      <IconButton data-toolbar icon="close" label="Exit" onClick={onExit} />
       {word ? (
         <>
-          <ProgressBar value={answers.length / SPEED_ROUND} thickness="large" aria-label="Progress" />
+          <Progress value={answers.length / SPEED_ROUND} label="Progress" />
           <Text className={mergeClasses(s.count, s.muted)}>
             {answers.length}/{SPEED_ROUND}
           </Text>
@@ -247,23 +246,24 @@ export function Speed({ onExit }: { onExit: () => void }) {
         {bar}
         <div className={s.stage}>
           <Text className={s.big}>{reached}</Text>
-          <Text size={500}>WPM</Text>
+          <Text type="title-large">WPM</Text>
           <Text className={s.muted}>
             {answers.filter(Boolean).length} of {SPEED_ROUND} words, {characters} characters
           </Text>
           <Text className={s.muted}>Best {speedText(best)}</Text>
           <div className={s.slot}>
             <Button
-              size="large"
-              disabledFocusable={inUse}
+              medium
+
+              idle={inUse}
               onClick={() => updateSettings({ effectiveWpm: reached, wpm: Math.max(settings.wpm, reached) })}
             >
               {inUse ? `Everything now plays at ${reached} WPM` : `Use ${reached} WPM everywhere`}
             </Button>
-            <Button size="large" onClick={() => setWords(null)}>
+            <Button medium onClick={() => setWords(null)}>
               Change
             </Button>
-            <Button size="large" appearance="primary" onClick={start}>
+            <Button variant="filled" medium onClick={start}>
               Play again
             </Button>
           </div>
@@ -277,7 +277,7 @@ export function Speed({ onExit }: { onExit: () => void }) {
     <div className={s.root}>
       {bar}
       <div className={s.stage}>
-        <Text size={500} weight="semibold" className={s.speed}>
+        <Text className={s.speed} type="title-large">
           {speed} WPM
         </Text>
         <div className={s.signal}>
@@ -290,7 +290,7 @@ export function Speed({ onExit }: { onExit: () => void }) {
               />
             ))
           ) : (
-            <Speaker248Regular className={s.listen} />
+            <Icon name="volume_up_fill" className={s.listen} />
           )}
         </div>
         <div className={s.answer} aria-live="polite">
@@ -308,10 +308,10 @@ export function Speed({ onExit }: { onExit: () => void }) {
         <div className={s.slot}>
           {wrong && (
             <>
-              <Button size="large" onClick={hear}>
+              <Button medium onClick={hear}>
                 Replay
               </Button>
-              <Button size="large" appearance="primary" onClick={advance}>
+              <Button variant="filled" medium onClick={advance}>
                 Continue
               </Button>
             </>
@@ -320,14 +320,8 @@ export function Speed({ onExit }: { onExit: () => void }) {
       </div>
       <Keypad chars={pool} disabled={submitted} onPress={add} />
       <div className={s.controls}>
-        <Button
-          size="large"
-          icon={<Backspace24Regular />}
-          aria-label="Delete"
-          disabledFocusable={submitted || !typed}
-          onClick={remove}
-        />
-        <Button size="large" appearance="primary" disabledFocusable={submitted} onClick={submit}>
+        <IconButton icon="backspace" label="Delete" idle={submitted || !typed} onClick={remove} />
+        <Button variant="filled" medium idle={submitted} onClick={submit}>
           {typed || submitted ? 'Enter' : 'Skip'}
         </Button>
       </div>

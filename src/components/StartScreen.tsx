@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { Button, Text, makeStyles, tokens } from '@fluentui/react-components'
+import { Button, Text, color, makeStyles } from '../ui'
 import { Stats, type Stat } from './Stats'
 
 const useStyles = makeStyles({
@@ -25,7 +25,7 @@ const useStyles = makeStyles({
     justifyContent: 'center',
     gap: '8px',
     padding: '12px 0',
-    backgroundColor: tokens.colorNeutralBackground1,
+    backgroundColor: color.surface,
     zIndex: 1,
   },
 })
@@ -53,17 +53,17 @@ export function StartScreen({ title, text, options, stats, settings, extra, star
   return (
     <div className={s.root}>
       <div className={s.top}>
-        <Text as="h1" size={700} weight="bold" className={s.heading}>
+        <Text as="h1" className={s.heading} type="headline-medium">
           {title}
         </Text>
         {options}
-        <Text align="center">{text}</Text>
+        <Text>{text}</Text>
       </div>
       {stats && <Stats items={stats} compact />}
       {settings && <div className={s.settings}>{settings}</div>}
       <div className={s.actions}>
         {extra}
-        <Button ref={button} size="large" appearance="primary" onClick={onStart}>
+        <Button ref={button} variant="filled" medium onClick={onStart}>
           {startLabel}
         </Button>
       </div>

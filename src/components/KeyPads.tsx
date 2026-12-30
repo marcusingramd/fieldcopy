@@ -1,5 +1,5 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
+import { Text, color, makeStyles, mergeClasses, shape } from '../ui'
 import type { Contact } from '../lib/keyer'
 import { useData } from '../lib/store'
 
@@ -14,16 +14,17 @@ const useStyles = makeStyles({
     alignItems: 'center',
     justifyContent: 'center',
     gap: '4px',
-    borderRadius: tokens.borderRadiusXLarge,
-    border: `1px solid ${tokens.colorNeutralStroke1}`,
-    backgroundColor: tokens.colorNeutralBackground2,
+    borderRadius: shape.extraLarge,
+    backgroundColor: color.secondaryContainer,
+    color: color.onSecondaryContainer,
+    transition: 'border-radius 100ms',
     cursor: 'pointer',
     touchAction: 'none',
     userSelect: 'none',
     WebkitUserSelect: 'none',
     WebkitTouchCallout: 'none',
   },
-  pressed: { backgroundColor: tokens.colorBrandBackground, color: tokens.colorNeutralForegroundOnBrand },
+  pressed: { backgroundColor: color.primary, color: color.onPrimary, borderRadius: shape.medium },
 })
 
 interface Props {
@@ -61,10 +62,8 @@ export function KeyPads({ down, onPress, onRelease }: Props) {
       onBlur={() => down.includes(contact) && onRelease(contact)}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <Text size={500} weight="semibold">
-        {name}
-      </Text>
-      <Text size={200}>{keying[contact].label}</Text>
+      <Text type="title-large">{name}</Text>
+      <Text type="body-small">{keying[contact].label}</Text>
     </div>
   )
   return (

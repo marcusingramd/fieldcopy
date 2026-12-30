@@ -1,4 +1,4 @@
-import { Field, Switch } from '@fluentui/react-components'
+import { Switch } from '../ui'
 import { DEFAULT_SETTINGS, updateSettings, useData } from '../lib/store'
 import { ValueSlider } from './ValueSlider'
 
@@ -9,18 +9,16 @@ export function SpeedSettings() {
   const farnsworth = effectiveWpm < wpm
   return (
     <>
-      <Field hint="Plays characters at full speed with longer gaps between them.">
-        <Switch
-          label="Farnsworth spacing"
-          checked={farnsworth}
-          onChange={(_, d) =>
-            updateSettings({
-              effectiveWpm: d.checked ? Math.min(DEFAULT_SETTINGS.effectiveWpm, Math.round(wpm / 2)) : wpm,
-            })
-          }
-          style={{ marginLeft: -8 }}
-        />
-      </Field>
+      <Switch
+        label="Farnsworth spacing"
+        hint="Plays characters at full speed with longer gaps between them."
+        checked={farnsworth}
+        onChange={(checked) =>
+          updateSettings({
+            effectiveWpm: checked ? Math.min(DEFAULT_SETTINGS.effectiveWpm, Math.round(wpm / 2)) : wpm,
+          })
+        }
+      />
       <ValueSlider
         label={farnsworth ? 'Character speed' : 'Speed'}
         unit="WPM"

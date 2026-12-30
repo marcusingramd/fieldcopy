@@ -1,4 +1,4 @@
-import { makeStyles, mergeClasses } from '@fluentui/react-components'
+import { makeStyles, mergeClasses } from '../ui'
 import { MORSE } from '../lib/morse'
 
 const useStyles = makeStyles({

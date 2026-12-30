@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Field, Text, Textarea, makeStyles, tokens } from '@fluentui/react-components'
-import { Mic20Regular, Play20Regular, Stop20Regular } from '@fluentui/react-icons'
+import { Button, Text, TextArea, color, makeStyles, shape } from '../ui'
 import { Box, Boxes } from '../components/Box'
 import { Code } from '../components/Code'
 import { HowItWorks } from '../components/Guide'
@@ -11,16 +10,27 @@ import { DIGITS, LETTERS, PUNCTUATION, decode, encode } from '../lib/morse'
 import { useData } from '../lib/store'
 
 const useStyles = makeStyles({
-  section: { marginBottom: '32px' },
-  heading: { display: 'block', margin: '0 0 12px' },
+  section: { marginBottom: '40px' },
+  heading: { display: 'block', margin: '0 0 16px' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: '8px' },
-  tile: { minWidth: 0, paddingInline: '8px', height: '64px', display: 'flex', flexDirection: 'column', gap: '8px' },
+  tile: {
+    minWidth: 0,
+    paddingInline: '8px',
+    height: '72px',
+    borderRadius: shape.medium,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+  },
   // The longest signals are 9.5em wide.
-  code: { fontSize: '9px', color: tokens.colorNeutralForeground2 },
+  code: { fontSize: '9px', color: color.onSurfaceVariant },
   codes: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: '8px' },
   item: {
     minWidth: 0,
+    height: 'auto',
     minHeight: '64px',
+    borderRadius: shape.medium,
+    whiteSpace: 'normal',
     padding: '8px 16px',
     justifyContent: 'flex-start',
     gap: '16px',
@@ -56,40 +66,38 @@ export function Reference() {
   return (
     <>
       <section className={s.section}>
-        <Text as="h2" size={500} weight="bold" className={s.heading}>
+        <Text as="h2" className={s.heading} type="title-large">
           Translator
         </Text>
         <div className={s.translator}>
-          <Field label="Text">
-            <Textarea
-              value={text}
-              onChange={(_, d) => {
-                setText(d.value)
-                setMorse(encode(d.value))
-              }}
-            />
-          </Field>
-          <Field label="Morse">
-            <Textarea
-              value={morse}
-              spellCheck={false}
-              onChange={(_, d) => {
-                setMorse(d.value)
-                setText(decode(d.value))
-              }}
-            />
-          </Field>
+          <TextArea
+            label="Text"
+            value={text}
+            onChange={(value) => {
+              setText(value)
+              setMorse(encode(value))
+            }}
+          />
+          <TextArea
+            label="Morse"
+            value={morse}
+            spellCheck={false}
+            onChange={(value) => {
+              setMorse(value)
+              setText(decode(value))
+            }}
+          />
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {!settings.silent && (
               <Button
-                icon={playing ? <Stop20Regular /> : <Play20Regular />}
+                icon={playing ? 'stop_fill' : 'play_arrow_fill'}
                 disabled={!playing && !encode(text)}
                 onClick={toggle}
               >
                 {playing ? 'Stop' : 'Play'}
               </Button>
             )}
-            <Button as="a" href="#decoder" icon={<Mic20Regular />}>
+            <Button href="#decoder" icon="mic">
               Decode from sound
             </Button>
           </div>
@@ -104,22 +112,21 @@ export function Reference() {
       </div>
       {GROUPS.map((g) => (
         <section key={g.name} className={s.section}>
-          <Text as="h2" size={500} weight="bold" className={s.heading}>
+          <Text as="h2" className={s.heading} type="title-large">
             {g.name}
           </Text>
           <div className={s.grid}>
             {g.chars.map((c) => (
               <Button
                 key={c}
+                variant="surface"
                 className={s.tile}
                 onClick={() => {
                   setPlaying(false)
                   play(c, settings)
                 }}
               >
-                <Text size={500} weight="semibold">
-                  {c}
-                </Text>
+                <Text type="title-large">{c}</Text>
                 <Code char={c} className={s.code} />
               </Button>
             ))}
@@ -128,20 +135,21 @@ export function Reference() {
       ))}
       {Object.values(CODE_GROUPS).map((g) => (
         <section key={g.name} className={s.section}>
-          <Text as="h2" size={500} weight="bold" className={s.heading}>
+          <Text as="h2" className={s.heading} type="title-large">
             {g.name}
           </Text>
           <div className={s.codes}>
             {g.items.map((c) => (
               <Button
                 key={c.id}
+                variant="surface"
                 className={s.item}
                 onClick={() => {
                   setPlaying(false)
                   play(c.id, settings)
                 }}
               >
-                <Text size={500} weight="semibold" className={s.id}>
+                <Text className={s.id} type="title-large">
                   <CodeText id={c.id} />
                 </Text>
                 <span className={s.detail}>

@@ -1,35 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import {
-  Button,
-  FluentProvider,
-  Link,
-  Tab,
-  TabList,
-  Text,
-  makeStyles,
-  mergeClasses,
-  tokens,
-} from '@fluentui/react-components'
-import {
-  BookOpen24Filled,
-  BookOpen24Regular,
-  Apps24Filled,
-  Apps24Regular,
-  HeadphonesSoundWave24Filled,
-  HeadphonesSoundWave24Regular,
-  Home24Filled,
-  Home24Regular,
-  Keyboard24Filled,
-  Keyboard24Regular,
-  Settings24Filled,
-  Settings24Regular,
-} from '@fluentui/react-icons'
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { COMPACT, Icon, Link, Tabs, Text, color, makeStyles, mergeClasses, type IconName } from './ui'
+import { applyTheme } from './ui/theme'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { InstallBanner } from './components/InstallBanner'
 import { Notice } from './components/Notice'
 import { SilentBanner } from './components/SilentBanner'
-import { themeFor } from './lib/themes'
-import { SilentToggle } from './components/SilentToggle'
+import { SilentToggle, setSilent } from './components/SilentToggle'
 import { stop } from './lib/audio'
 import type { Mode } from './lib/levels'
 import { openedPractice, useDevice } from './lib/device'
@@ -49,12 +25,12 @@ import { Welcome } from './pages/Welcome'
 import { WordCopy } from './pages/WordCopy'
 import { Options } from './pages/Options'
 
-const PAGES = [
-  { id: 'home', name: 'Home', icon: <Home24Regular />, active: <Home24Filled /> },
-  { id: 'decoder', name: 'Decoder', icon: <HeadphonesSoundWave24Regular />, active: <HeadphonesSoundWave24Filled /> },
-  { id: 'keyer', name: 'Keyer', icon: <Keyboard24Regular />, active: <Keyboard24Filled /> },
-  { id: 'practice', name: 'Practice', icon: <Apps24Regular />, active: <Apps24Filled /> },
-  { id: 'reference', name: 'Reference', icon: <BookOpen24Regular />, active: <BookOpen24Filled /> },
+const PAGES: { id: string; name: string; icon: IconName; active: IconName }[] = [
+  { id: 'home', name: 'Home', icon: 'home', active: 'home_fill' },
+  { id: 'decoder', name: 'Decoder', icon: 'headphones', active: 'headphones_fill' },
+  { id: 'keyer', name: 'Keyer', icon: 'keyboard', active: 'keyboard_fill' },
+  { id: 'practice', name: 'Practice', icon: 'school', active: 'school_fill' },
+  { id: 'reference', name: 'Reference', icon: 'menu_book', active: 'menu_book_fill' },
 ]
 
 const TITLES: Record<string, string | undefined> = {
@@ -71,91 +47,122 @@ const TITLES: Record<string, string | undefined> = {
   words: 'Word copy',
 }
 
-const NARROW = '@media (max-width: 599px)'
-/** Where the tabs no longer fit beside the title. */
-const BOTTOM_NAV = '@media (max-width: 767px)'
-
 const useStyles = makeStyles({
   root: {
+    display: 'grid',
+    gridTemplateColumns: '96px minmax(0, 1fr)',
     minHeight: '100dvh',
+    [COMPACT]: { display: 'block', '--navHeight': 'calc(64px + env(safe-area-inset-bottom))' },
+  },
+  withBanner: { '--bannerHeight': '56px' },
+  banner: { gridColumn: '1 / -1' },
+  // At the side on larger screens.
+  rail: {
+    position: 'sticky',
+    top: 0,
+    alignSelf: 'start',
     display: 'flex',
     flexDirection: 'column',
-    backgroundColor: tokens.colorNeutralBackground1,
-    [BOTTOM_NAV]: { '--navHeight': 'calc(65px + env(safe-area-inset-bottom))' },
-  },
-  withBanner: { '--bannerHeight': '48px' },
-  header: {
-    display: 'flex',
     alignItems: 'center',
     gap: '4px',
-    height: '56px',
-    padding: '0 max(24px, env(safe-area-inset-left))',
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    [NARROW]: { height: '48px', padding: '0 8px 0 16px' },
+    height: 'calc(100dvh - var(--bannerHeight, 0px))',
+    padding: '20px 0 12px env(safe-area-inset-left)',
+    overflowY: 'auto',
+    scrollbarWidth: 'none',
+    backgroundColor: color.surfaceContainer,
+    [COMPACT]: { display: 'none' },
   },
-  current: { display: 'flex', color: tokens.colorBrandForeground1, '& svg': { width: '1em', height: '1em' } },
-  title: { margin: '0 auto 0 0', display: 'flex', alignItems: 'center', gap: '8px' },
-  page: {
-    minWidth: 'auto',
-    padding: '5px 10px',
-    '&[aria-current]': { color: tokens.colorBrandForeground1 },
+  logo: { display: 'flex', marginBottom: '20px', borderRadius: '12px' },
+  space: { flex: 1 },
+  item: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '4px',
+    flexShrink: 0,
+    width: '100%',
+    padding: '6px 0',
+    border: 0,
+    backgroundColor: 'transparent',
+    color: color.onSurfaceVariant,
+    fontSize: '12px',
+    lineHeight: '16px',
+    fontWeight: 600,
+    textDecorationLine: 'none',
+    cursor: 'pointer',
+    '@media (max-width: 359px)': { fontSize: '11px' },
+    '&:focus-visible': { outlineOffset: '-3px', borderRadius: '16px' },
+    '&[aria-current]': { color: color.secondary },
+    '&[aria-current] > span': { backgroundColor: color.secondaryContainer, color: color.onSecondaryContainer },
+    '&:active > span::after': { opacity: 0.1 },
+    '@media (hover: hover)': { '&:hover > span::after': { opacity: 0.08 } },
   },
-  topNav: { display: 'flex', gap: '4px', [BOTTOM_NAV]: { display: 'none' } },
+  icon: {
+    position: 'relative',
+    display: 'flex',
+    justifyContent: 'center',
+    width: '56px',
+    padding: '4px 0',
+    borderRadius: '16px',
+    transition: 'background-color 200ms',
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      inset: 0,
+      borderRadius: 'inherit',
+      backgroundColor: 'currentColor',
+      opacity: 0,
+    },
+  },
+  // Phones have a bar at the top and one at the bottom instead.
+  header: {
+    display: 'none',
+    [COMPACT]: {
+      display: 'flex',
+      alignItems: 'center',
+      height: '56px',
+      padding: '0 4px 0 16px',
+      '& > :first-child': { display: 'flex', alignItems: 'center', gap: '10px', marginRight: 'auto' },
+    },
+  },
   bottomNav: {
     display: 'none',
-    [BOTTOM_NAV]: {
+    [COMPACT]: {
       display: 'grid',
       gridTemplateColumns: `repeat(${PAGES.length}, minmax(0, 1fr))`,
       position: 'fixed',
       zIndex: 2,
       insetInline: 0,
       bottom: 0,
+      height: 'var(--navHeight)',
       paddingBottom: 'env(safe-area-inset-bottom)',
-      backgroundColor: tokens.colorNeutralBackground1,
-      borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
+      backgroundColor: color.surfaceContainer,
     },
   },
-  bottomTab: {
+  content: {
     display: 'flex',
     flexDirection: 'column',
-    alignItems: 'center',
-    gap: '2px',
-    padding: '8px 0 6px',
-    textDecorationLine: 'none',
-    fontSize: tokens.fontSizeBase200,
-    '@media (max-width: 359px)': { fontSize: tokens.fontSizeBase100 },
-    color: tokens.colorNeutralForeground2,
-    '&[aria-current]': {
-      color: tokens.colorBrandForeground1,
-      '& > span': { backgroundColor: tokens.colorBrandBackground2 },
-      fontWeight: tokens.fontWeightSemibold,
-    },
-  },
-  bottomIcon: {
-    display: 'flex',
-    padding: '2px 14px',
-    borderRadius: tokens.borderRadiusCircular,
-    '@media (max-width: 359px)': { padding: '2px 10px' },
+    minHeight: 'calc(100dvh - var(--bannerHeight, 0px))',
+    [COMPACT]: { minHeight: 'calc(100dvh - 56px - var(--bannerHeight, 0px))' },
   },
   main: {
     flex: 1,
     width: '100%',
-    maxWidth: '720px',
+    maxWidth: '808px',
     margin: '0 auto',
     padding: '32px 24px 48px',
-    [NARROW]: { padding: '20px 16px 32px' },
+    [COMPACT]: { padding: '8px 16px 32px' },
   },
   // The decoder sets its own widths.
-  full: { maxWidth: '1920px' },
-  parts: { marginBottom: '20px' },
+  full: { maxWidth: '1920px', paddingTop: '24px' },
+  parts: { marginBottom: '24px' },
   footer: {
-    padding: '16px 24px',
-    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
+    padding: '16px 24px 24px',
     textAlign: 'center',
-    fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground3,
-    '& a': { fontSize: 'inherit' },
-    [BOTTOM_NAV]: { padding: '16px 16px calc(76px + env(safe-area-inset-bottom))' },
+    fontSize: '12px',
+    lineHeight: '20px',
+    color: color.onSurfaceVariant,
+    [COMPACT]: { paddingBottom: 'calc(20px + var(--navHeight))' },
   },
 })
 
@@ -192,10 +199,9 @@ function pageFromHash(): string {
 export function App() {
   const s = useStyles()
   const { settings, progress } = useData()
-  const { theme, color } = settings
+  const { theme, color: seed } = settings
   const systemDark = useSystemDark()
   const dark = theme === 'dark' || (theme === 'system' && systemDark)
-  const activeTheme = themeFor(color, dark)
   const [page, setPage] = useState(pageFromHash)
   const [level, setLevel] = useState<{ mode: Mode | 'codes'; level: number } | null>(null)
   const { practice, showInstall } = useDevice()
@@ -227,17 +233,25 @@ export function App() {
     document.title = title ? `${title} - Fieldcopy` : 'Fieldcopy'
   }, [title])
 
-  useEffect(() => {
-    document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
-    const background = activeTheme.colorNeutralBackground1
-    document.documentElement.style.backgroundColor = background
-    document.body.style.backgroundColor = background
-    // The bars around the installed app.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', background)
-  }, [dark, activeTheme])
+  // Before anything is drawn, as the waterfall reads the colors from the page.
+  useLayoutEffect(() => applyTheme(seed, dark), [seed, dark])
+
+  const silentLabel = settings.silent ? 'Turn sound on' : 'Turn silent mode on'
+  const link = (id: string, name: string, icon: IconName, active: IconName) => {
+    const current = id === tab
+    return (
+      <a key={id} href={`#${address(id)}`} className={s.item} aria-current={current ? 'page' : undefined}>
+        <span className={s.icon}>
+          <Icon name={current ? active : icon} />
+        </span>
+        {name}
+      </a>
+    )
+  }
+  const pages = PAGES.map((p) => link(p.id, p.name, p.icon, p.active))
 
   return (
-    <FluentProvider theme={activeTheme}>
+    <>
       <SilentBanner />
       {level?.mode === 'codes' ? (
         <Prosigns
@@ -264,93 +278,93 @@ export function App() {
         <WordCopy onExit={() => (location.hash = 'practice')} />
       ) : (
         <div className={mergeClasses(s.root, showInstall && s.withBanner)}>
-          <InstallBanner />
+          <div className={s.banner}>
+            <InstallBanner />
+          </div>
+          <div className={s.rail}>
+            <a href="#home" className={s.logo} aria-label="Fieldcopy" tabIndex={-1}>
+              <img src="./icon.svg" alt="" width={40} height={40} />
+            </a>
+            <nav aria-label="Pages" style={{ width: '100%' }}>
+              {pages}
+            </nav>
+            <span className={s.space} />
+            <button
+              type="button"
+              className={s.item}
+              aria-label={silentLabel}
+              title={silentLabel}
+              onClick={() => setSilent(!settings.silent)}
+            >
+              <span className={s.icon}>
+                <Icon name={settings.silent ? 'volume_off_fill' : 'volume_up'} />
+              </span>
+              {settings.silent ? 'Silent' : 'Sound'}
+            </button>
+            {link('options', 'Settings', 'settings', 'settings_fill')}
+          </div>
           <header className={s.header}>
-            <Text as="h1" size={400} weight="bold" className={s.title}>
-              <img src="./icon.svg" alt="" width={24} height={24} />
+            <Text type="title-large">
+              <img src="./icon.svg" alt="" width={28} height={28} />
               Fieldcopy
             </Text>
-            <nav className={s.topNav} aria-label="Pages">
-              {PAGES.map((p) => (
-                <Button
-                  key={p.id}
-                  as="a"
-                  href={`#${address(p.id)}`}
-                  appearance="subtle"
-                  className={s.page}
-                  icon={p.id === tab ? <span className={s.current}>{p.active}</span> : p.icon}
-                  aria-current={p.id === tab ? 'page' : undefined}
-                >
-                  {p.name}
-                </Button>
-              ))}
-            </nav>
             <SilentToggle />
-            <Button
-              as="a"
+            <a
               href="#options"
-              appearance="subtle"
-              icon={page === 'options' ? <Settings24Filled className={s.current} /> : <Settings24Regular />}
+              className="icon-button state"
               aria-label="Settings"
-              title="Settings"
               aria-current={page === 'options' ? 'page' : undefined}
-            />
+            >
+              <Icon name={page === 'options' ? 'settings_fill' : 'settings'} />
+            </a>
           </header>
-          <main className={mergeClasses(s.main, page === 'decoder' && s.full)}>
-            <ErrorBoundary key={tab}>
-              {page === 'home' ? <Home /> : null}
-              {page === 'keyer' ? <KeyerPage /> : null}
-              {page === 'decoder' ? <Decoder /> : null}
-              {part && !asked ? (
-                // Someone who came for the levels stays there.
-                <Welcome
-                  onDone={(experience) => experience === 'new' && page === 'practice' && (location.hash = 'learn')}
-                />
-              ) : part ? (
-                <>
-                  <Notice />
-                  <TabList
-                    className={s.parts}
-                    appearance="filled-circular"
-                    selectedValue={part}
-                    onTabSelect={(_, d) => (location.hash = d.value as string)}
-                  >
-                    <Tab value="learn">Learn</Tab>
-                    <Tab value="practice">Practice</Tab>
-                  </TabList>
-                  {part === 'learn' ? (
-                    <Learn codes={page === 'prosigns'} onStart={(mode, l) => setLevel({ mode, level: l })} />
-                  ) : (
-                    <PracticePage />
-                  )}
-                </>
-              ) : null}
-              {page === 'reference' ? <Reference /> : null}
-              {page === 'options' ? <Options /> : null}
-            </ErrorBoundary>
-          </main>
-          <footer className={s.footer}>
-            <Link href="https://github.com/marcusingramd/morse-trainer" target="_blank" rel="noreferrer">
-              marcusingramd/morse-trainer
-            </Link>{' '}
-            on GitHub
-            <div>Version {import.meta.env.VITE_VERSION}</div>
-          </footer>
-          <nav className={s.bottomNav}>
-            {PAGES.map((p) => (
-              <a
-                key={p.id}
-                href={`#${address(p.id)}`}
-                className={s.bottomTab}
-                aria-current={p.id === tab ? 'page' : undefined}
-              >
-                <span className={s.bottomIcon}>{p.id === tab ? p.active : p.icon}</span>
-                {p.name}
-              </a>
-            ))}
+          <div className={s.content}>
+            <main className={mergeClasses(s.main, page === 'decoder' && s.full)}>
+              <ErrorBoundary key={tab}>
+                {page === 'home' ? <Home /> : null}
+                {page === 'keyer' ? <KeyerPage /> : null}
+                {page === 'decoder' ? <Decoder /> : null}
+                {part && !asked ? (
+                  // Someone who came for the levels stays there.
+                  <Welcome
+                    onDone={(experience) => experience === 'new' && page === 'practice' && (location.hash = 'learn')}
+                  />
+                ) : part ? (
+                  <>
+                    <Notice />
+                    <div className={s.parts}>
+                      <Tabs
+                        label="Practice"
+                        items={[
+                          { href: '#learn', name: 'Learn', current: part === 'learn' },
+                          { href: '#practice', name: 'Practice', current: part === 'practice' },
+                        ]}
+                      />
+                    </div>
+                    {part === 'learn' ? (
+                      <Learn codes={page === 'prosigns'} onStart={(mode, l) => setLevel({ mode, level: l })} />
+                    ) : (
+                      <PracticePage />
+                    )}
+                  </>
+                ) : null}
+                {page === 'reference' ? <Reference /> : null}
+                {page === 'options' ? <Options /> : null}
+              </ErrorBoundary>
+            </main>
+            <footer className={s.footer}>
+              <Link href="https://github.com/marcusingramd/morse-trainer" external>
+                marcusingramd/morse-trainer
+              </Link>{' '}
+              on GitHub
+              <div>Version {import.meta.env.VITE_VERSION}</div>
+            </footer>
+          </div>
+          <nav className={s.bottomNav} aria-label="Pages">
+            {pages}
           </nav>
         </div>
       )}
-    </FluentProvider>
+    </>
   )
 }

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, ProgressBar, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
-import { Dismiss24Regular, Speaker248Regular } from '@fluentui/react-icons'
+import { Button, IconButton, Progress, Text, color, makeStyles, mergeClasses } from '../ui'
 import { CodeText, Signal } from '../components/CodeText'
 import { SilentToggle } from '../components/SilentToggle'
 import { play, stop } from '../lib/audio'
@@ -44,15 +43,15 @@ const useStyles = makeStyles({
     minWidth: '112px',
     '& .fui-Button__icon': { width: '48px', height: '48px', fontSize: '48px' },
   },
-  code: { fontSize: '72px', lineHeight: '112px', fontWeight: tokens.fontWeightSemibold },
+  code: { fontSize: '72px', lineHeight: '112px', fontWeight: 600 },
   pattern: { fontSize: '16px', minHeight: '16px', justifyContent: 'center' },
   meaning: { minHeight: '28px', textAlign: 'center' },
   note: { minHeight: '20px', textAlign: 'center' },
   slot: { minHeight: '40px', display: 'flex', alignItems: 'center', gap: '8px' },
-  right: { color: tokens.colorPaletteGreenForeground1 },
-  wrong: { color: tokens.colorPaletteRedForeground1 },
-  muted: { color: tokens.colorNeutralForeground3 },
-  big: { fontSize: '96px', lineHeight: '112px', fontWeight: tokens.fontWeightSemibold },
+  right: { color: color.success },
+  wrong: { color: color.error },
+  muted: { color: color.onSurfaceVariant },
+  big: { fontSize: '96px', lineHeight: '112px', fontWeight: 600 },
   choices: {
     display: 'grid',
     gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
@@ -157,15 +156,10 @@ export function Prosigns({ level, onExit, onNext }: Props) {
 
   const bar = (
     <div className={s.bar}>
-      <Button data-toolbar appearance="subtle" icon={<Dismiss24Regular />} aria-label="Exit" onClick={onExit} />
+      <IconButton data-toolbar icon="close" label="Exit" onClick={onExit} />
       {step ? (
         <>
-          <ProgressBar
-            value={position / CODE_PROMPTS}
-            color={wrong ? 'error' : 'brand'}
-            thickness="large"
-            aria-label="Progress"
-          />
+          <Progress value={position / CODE_PROMPTS} error={wrong} label="Progress" />
           <Text className={mergeClasses(s.count, s.muted)}>
             {position}/{CODE_PROMPTS}
           </Text>
@@ -188,7 +182,7 @@ export function Prosigns({ level, onExit, onNext }: Props) {
           <Text as="h2" className={s.big} style={{ margin: 0 }}>
             {Math.round(score * 100)}%
           </Text>
-          <Text size={500}>
+          <Text type="title-large">
             {passed ? `${CODE_GROUPS[group].name} level ${number} passed` : `${PASS * 100}% to pass`}
           </Text>
           {missed.length > 0 && (
@@ -203,11 +197,11 @@ export function Prosigns({ level, onExit, onNext }: Props) {
             </Text>
           )}
           <div className={s.slot}>
-            <Button autoFocus={!hasNext} size="large" appearance={hasNext ? 'secondary' : 'primary'} onClick={restart}>
+            <Button medium autoFocus={!hasNext} variant={hasNext ? 'tonal' : 'filled'} onClick={restart}>
               {passed ? 'Repeat' : 'Try again'}
             </Button>
             {hasNext && (
-              <Button autoFocus size="large" appearance="primary" onClick={onNext}>
+              <Button autoFocus variant="filled" medium onClick={onNext}>
                 Next level
               </Button>
             )}
@@ -230,17 +224,11 @@ export function Prosigns({ level, onExit, onNext }: Props) {
           ) : silent ? (
             <Signal text={step.item.id} className={s.pattern} />
           ) : (
-            <Button
-              className={s.listen}
-              shape="circular"
-              icon={<Speaker248Regular />}
-              aria-label="Replay"
-              onClick={replay}
-            />
+            <IconButton className={s.listen} icon="volume_up_fill" label="Replay" onClick={replay} />
           )}
         </div>
         {reveal ? <Signal text={step.item.id} className={s.pattern} /> : <div className={s.pattern} />}
-        <Text size={500} className={s.meaning}>
+        <Text className={s.meaning} type="title-large">
           {reveal && step.item.meaning}
         </Text>
         <Text className={mergeClasses(s.note, s.wrong)}>{wrong && `You chose: ${answer}`}</Text>
@@ -248,11 +236,11 @@ export function Prosigns({ level, onExit, onNext }: Props) {
           {(step.kind === 'teach' || wrong) && (
             <>
               {!silent && (
-                <Button size="large" onClick={replay}>
+                <Button medium onClick={replay}>
                   Replay
                 </Button>
               )}
-              <Button size="large" appearance="primary" onClick={advance}>
+              <Button variant="filled" medium onClick={advance}>
                 {step.kind === 'teach' ? 'Next' : 'Continue'}
               </Button>
             </>
@@ -262,12 +250,7 @@ export function Prosigns({ level, onExit, onNext }: Props) {
       <div className={s.choices} style={{ visibility: step.kind === 'teach' ? 'hidden' : undefined, minHeight: 128 }}>
         {step.kind === 'prompt' &&
           step.choices.map((meaning) => (
-            <Button
-              key={meaning}
-              className={s.choice}
-              disabledFocusable={answer !== null}
-              onClick={() => respond(meaning)}
-            >
+            <Button key={meaning} className={s.choice} idle={answer !== null} onClick={() => respond(meaning)}>
               {meaning}
             </Button>
           ))}

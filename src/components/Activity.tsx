@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Text, makeStyles, tokens } from '@fluentui/react-components'
+import { Text, color, makeStyles, shape } from '../ui'
 
 /** Decibels, where 0 is the loudest possible. Below this nothing is coming in at all. */
 const SILENT = -75
@@ -14,8 +14,8 @@ const useStyles = makeStyles({
     display: 'grid',
     gap: '10px',
     padding: '12px 16px',
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
+    borderRadius: shape.large,
+    backgroundColor: color.surfaceContainer,
   },
   row: { display: 'flex', alignItems: 'center', gap: '10px', minHeight: '22px' },
   lamp: {
@@ -23,22 +23,22 @@ const useStyles = makeStyles({
     height: '14px',
     flexShrink: 0,
     borderRadius: '50%',
-    border: `2px solid ${tokens.colorNeutralStroke1}`,
+    border: `2px solid ${color.outline}`,
     boxSizing: 'border-box',
-    '&[data-on]': { backgroundColor: tokens.colorBrandForeground1, border: 'none' },
+    '&[data-on]': { backgroundColor: color.primary, border: 'none' },
   },
-  muted: { color: tokens.colorNeutralForeground3 },
+  muted: { color: color.onSurfaceVariant },
   track: {
     flex: 1,
     height: '6px',
     borderRadius: '3px',
     overflow: 'hidden',
-    backgroundColor: tokens.colorNeutralStroke2,
+    backgroundColor: color.outlineVariant,
   },
   level: {
     height: '100%',
     borderRadius: '3px',
-    backgroundColor: tokens.colorBrandForeground1,
+    backgroundColor: color.primary,
     transformOrigin: 'left',
     transform: 'scaleX(0)',
   },
@@ -106,7 +106,7 @@ export function Activity({ analyser, hz, wpm, shared }: Props) {
     <div className={s.root}>
       <div className={s.row}>
         <span ref={lamp} className={s.lamp} aria-hidden="true" />
-        <Text weight="semibold" role="status">
+        <Text role="status" type="title-small">
           {silent && hz === null ? 'No sound coming in' : hz === null ? 'Listening for Morse' : 'Decoding'}
         </Text>
         <Text className={s.muted}>
@@ -118,7 +118,7 @@ export function Activity({ analyser, hz, wpm, shared }: Props) {
         </Text>
       </div>
       <div className={s.row} style={{ minHeight: 0 }}>
-        <Text size={200} className={s.muted}>
+        <Text className={s.muted} type="body-small">
           Sound level
         </Text>
         <div className={s.track} aria-hidden="true">

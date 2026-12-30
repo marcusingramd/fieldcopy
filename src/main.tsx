@@ -5,6 +5,7 @@ import { keepUpdated } from './lib/update'
 import '@fontsource-variable/national-park'
 import '@fontsource/ibm-plex-mono/500.css'
 import './index.css'
+import './ui/ui.css'
 
 keepUpdated()
 
