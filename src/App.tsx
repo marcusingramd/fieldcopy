@@ -19,6 +19,7 @@ import { PracticePage } from './pages/PracticePage'
 import { Prosigns } from './pages/Prosigns'
 import { Learn } from './pages/Learn'
 import { Reference } from './pages/Reference'
+import { Shack } from './pages/Shack'
 import { Session } from './pages/Session'
 import { Speed } from './pages/Speed'
 import { Welcome } from './pages/Welcome'
@@ -29,6 +30,7 @@ const PAGES: { id: string; name: string; icon: IconName; active: IconName }[] = 
   { id: 'home', name: 'Home', icon: 'home', active: 'home_fill' },
   { id: 'decoder', name: 'Decoder', icon: 'headphones', active: 'headphones_fill' },
   { id: 'keyer', name: 'Keyer', icon: 'keyboard', active: 'keyboard_fill' },
+  { id: 'shack', name: 'Shack', icon: 'public', active: 'public_fill' },
   { id: 'practice', name: 'Practice', icon: 'school', active: 'school_fill' },
   { id: 'reference', name: 'Reference', icon: 'menu_book', active: 'menu_book_fill' },
 ]
@@ -36,6 +38,7 @@ const PAGES: { id: string; name: string; icon: IconName; active: IconName }[] = 
 const TITLES: Record<string, string | undefined> = {
   decoder: 'Decoder',
   keyer: 'Keyer',
+  shack: 'Shack',
   practice: 'Practice',
   learn: 'Learn',
   prosigns: 'Prosigns',
@@ -153,7 +156,7 @@ const useStyles = makeStyles({
     padding: '32px 24px 48px',
     [COMPACT]: { padding: '8px 16px 32px' },
   },
-  // The decoder sets its own widths.
+  // The decoder and the shack set their own widths.
   full: { maxWidth: '1920px', paddingTop: '24px' },
   parts: { marginBottom: '24px' },
   footer: {
@@ -319,11 +322,12 @@ export function App() {
             </a>
           </header>
           <div className={s.content}>
-            <main className={mergeClasses(s.main, page === 'decoder' && s.full)}>
+            <main className={mergeClasses(s.main, (page === 'decoder' || page === 'shack') && s.full)}>
               <ErrorBoundary key={tab}>
                 {page === 'home' ? <Home /> : null}
                 {page === 'keyer' ? <KeyerPage /> : null}
                 {page === 'decoder' ? <Decoder /> : null}
+                {page === 'shack' ? <Shack /> : null}
                 {part && !asked ? (
                   // Someone who came for the levels stays there.
                   <Welcome

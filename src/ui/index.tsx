@@ -57,6 +57,8 @@ interface ButtonProps extends NativeButton {
   icon?: IconName
   /** Can't be used now, but keeps the focus if it has it. */
   idle?: boolean
+  /** Sends the form it is in. */
+  submit?: boolean
   /** Makes it a link. */
   href?: string
   download?: string
@@ -67,6 +69,7 @@ export function Button({
   medium,
   icon,
   idle,
+  submit,
   href,
   download,
   className,
@@ -89,7 +92,7 @@ export function Button({
     )
   return (
     <button
-      type="button"
+      type={submit ? 'submit' : 'button'}
       className={classes}
       aria-disabled={idle || undefined}
       onClick={idle ? undefined : onClick}
@@ -301,6 +304,42 @@ export function TextArea({ label, value, spellCheck, onChange }: TextAreaProps) 
     <div className="box">
       <label htmlFor={id}>{label}</label>
       <textarea id={id} value={value} spellCheck={spellCheck} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  )
+}
+
+interface TextFieldProps {
+  label: string
+  value: string
+  hint?: string
+  error?: boolean
+  onChange: (value: string) => void
+}
+
+/** For a callsign or another code, so nothing is corrected. */
+export function TextField({ label, value, hint, error, onChange }: TextFieldProps) {
+  const id = useId()
+  return (
+    <div className="field">
+      <div className="box">
+        <label htmlFor={id}>{label}</label>
+        <input
+          id={id}
+          value={value}
+          autoCapitalize="characters"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          aria-invalid={error}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </div>
+      {hint && (
+        <div id={`${id}-hint`} className="hint" role={error ? 'alert' : undefined}>
+          {hint}
+        </div>
+      )}
     </div>
   )
 }

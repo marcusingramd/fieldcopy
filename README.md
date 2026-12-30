@@ -2,7 +2,7 @@
 
 https://fieldcopy.net/
 
-Decode, send and practice Morse code. It has a decoder for the microphone or another browser tab, a keyer, a reference, practice activities and levels for learning. Static site, no account; progress stays in the browser.
+Decode, send and practice Morse code. It has a decoder for the microphone or another browser tab, a keyer, a page with spots, space weather and a day and night map, a reference, practice activities and levels for learning. Static site, no account; progress stays in the browser.
 
 ```
 npm install

@@ -100,6 +100,15 @@ export const SpeedThumb = () => (
   </Thumb>
 )
 
+export const ShackThumb = () => (
+  <Thumb tone="secondary">
+    <circle cx="48" cy="32" r="21" fill="none" stroke="currentColor" strokeWidth="2.5" />
+    <path d="M48 11a21 21 0 0 1 0 42a30 30 0 0 0 0-42" opacity="0.6" />
+    <path d="M27 32h42M31 21h34M31 43h34" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.6" />
+    <circle cx="38" cy="26" r="3.5" />
+  </Thumb>
+)
+
 export const KeyerThumb = () => (
   <Thumb tone="tertiary">
     <rect x="16" y="14" width="64" height="36" rx="4" fill="none" stroke="currentColor" strokeWidth="2.5" />

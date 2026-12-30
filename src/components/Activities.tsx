@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Icon, Text, color, makeStyles, mergeClasses } from '../ui'
-import { DecoderThumb, FallingThumb, KeyerThumb, KeyingThumb, SpeedThumb, WordsThumb } from './Thumbs'
+import { DecoderThumb, FallingThumb, KeyerThumb, KeyingThumb, ShackThumb, SpeedThumb, WordsThumb } from './Thumbs'
 
 export interface Activity {
   href: string
@@ -43,6 +43,13 @@ export const KEYER: Activity = {
   name: 'Keyer',
   text: 'Send Morse with a key and see it as text, or type text and hear it sent in Morse.',
   thumb: <KeyerThumb />,
+}
+
+export const SHACK: Activity = {
+  href: '#shack',
+  name: 'Shack',
+  text: 'See who is on the air, where it is day and night, and how the sun is affecting radio.',
+  thumb: <ShackThumb />,
 }
 
 export const KEYING: Activity = {

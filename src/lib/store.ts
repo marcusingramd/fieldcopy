@@ -43,8 +43,20 @@ export interface DecoderSettings {
   plain: boolean
 }
 
+export interface ShackSettings {
+  /** A locator or callsign, or empty until it is entered. */
+  station: string
+  units: 'km' | 'miles'
+  source: 'dx' | 'pota' | 'sota'
+  /** Such as 40 m, or empty for all of them. */
+  band: string
+  /** Leaves out spots in other modes. */
+  morse: boolean
+}
+
 export interface Settings extends AudioSettings {
   decoder: DecoderSettings
+  shack: ShackSettings
   keying: KeyingSettings
   theme: 'system' | 'light' | 'dark'
   color: Color
@@ -115,6 +127,13 @@ export const DEFAULT_SETTINGS: Settings = {
     within: 300,
     plain: true,
   },
+  shack: {
+    station: '',
+    units: /^en-(US|GB)|^my/.test(globalThis.navigator?.language ?? '') ? 'miles' : 'km',
+    source: 'dx',
+    band: '',
+    morse: true,
+  },
   theme: 'system',
   color: 'spruce',
 }
@@ -169,6 +188,18 @@ function parseDecoder(raw: unknown): DecoderSettings {
     hz: typeof raw.hz === 'number' ? clamp(raw.hz, 200, 2800, 600) : null,
     within: clamp(raw.within, 50, 1500, 300),
     plain: raw.plain !== false,
+  }
+}
+
+function parseShack(raw: unknown): ShackSettings {
+  const base = DEFAULT_SETTINGS.shack
+  if (!isObject(raw)) return base
+  return {
+    station: typeof raw.station === 'string' ? raw.station.slice(0, 20) : '',
+    units: raw.units === 'km' || raw.units === 'miles' ? raw.units : base.units,
+    source: raw.source === 'pota' || raw.source === 'sota' ? raw.source : 'dx',
+    band: typeof raw.band === 'string' ? raw.band.slice(0, 8) : '',
+    morse: raw.morse !== false,
   }
 }
 
@@ -231,6 +262,7 @@ function parse(raw: unknown): Data {
       silent: s.silent === true,
       keying: parseKeying(s.keying),
       decoder: parseDecoder(s.decoder),
+      shack: parseShack(s.shack),
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
       color: typeof s.color === 'string' && Object.hasOwn(COLORS, s.color) ? (s.color as Color) : 'spruce',
     },

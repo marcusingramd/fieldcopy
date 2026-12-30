@@ -1,5 +1,5 @@
 import { Icon, Link, Text, color, makeStyles } from '../ui'
-import { Activities, DECODER, KEYER, type Activity } from '../components/Activities'
+import { Activities, DECODER, KEYER, SHACK, type Activity } from '../components/Activities'
 import { Hero } from '../components/Hero'
 import { FallingThumb, LearnThumb, ReferenceThumb } from '../components/Thumbs'
 
@@ -40,7 +40,7 @@ export function Home() {
         <Text as="h2" className={s.heading} type="title-large">
           Tools
         </Text>
-        <Activities items={[DECODER, KEYER, REFERENCE]} />
+        <Activities items={[DECODER, KEYER, SHACK, REFERENCE]} />
       </section>
       <section className={s.section}>
         <Text as="h2" className={s.heading} type="title-large">
@@ -51,9 +51,8 @@ export function Home() {
       <div className={s.local}>
         <Icon name="lock" size={20} />
         <Text className={s.notice}>
-          Your progress and settings are only saved in this browser, on this device. Nothing is uploaded. If you clear
-          your browser data they will be deleted, so it's a good idea to export a backup in{' '}
-          <Link href="#options">Settings</Link>.
+          Your progress and settings are only saved in this browser, on this device. If you clear your browser data they
+          will be deleted, so it's a good idea to export a backup in <Link href="#options">Settings</Link>.
         </Text>
       </div>
     </>
