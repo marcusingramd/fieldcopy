@@ -130,9 +130,33 @@ jobs:
           path: out/*.apk
           if-no-files-found: error
 
+  # Phones of this kind also run apps for ARM.
+  android-try:
+    needs: android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: android
+          path: files
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: bash tools/app/try-android.sh files/*.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-screens
+          path: '*.png'
+
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [version, desktop, android]
+    needs: [version, desktop, android, android-try]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -140,7 +164,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: files
+          pattern: '{windows-x64,windows-arm64,raspberry-pi,android}'
           merge-multiple: true
+      - run: find files -name '*.png' -delete
       - run: gh release create "$GITHUB_REF_NAME" files/* --title "Fieldcopy ${GITHUB_REF_NAME#app-v}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
