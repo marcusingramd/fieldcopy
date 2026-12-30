@@ -52,7 +52,7 @@ export function ModeMenu({ mode, onChange }: Pick<Props, 'mode' | 'onChange'>) {
             <Text type="title-small">{MODELS[id].name}</Text>
             <Text type="body-small">
               {MODELS[id].text}
-              {!!sizes?.[id] && ` ${sizes[id]} MB to download.`}
+              {!!sizes?.[id] && ` ${sizes[id]}\u00a0MB to download.`}
             </Text>
           </span>
         ),
@@ -86,7 +86,7 @@ export function DecoderModes({ mode, problem, onChange, onStart }: Props) {
                   <Text>{MODELS[id].text}</Text>
                   <Text type="body-small">
                     {MODELS[id].model} model
-                    {sizes && (sizes[id] ? `, ${sizes[id]} MB to download` : ', downloaded')}
+                    {sizes && (sizes[id] ? `, ${sizes[id]}\u00a0MB to download` : ', downloaded')}
                   </Text>
                 </span>
               </Radio>
