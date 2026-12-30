@@ -3,3 +3,6 @@ dist
 *.local
 .DS_Store
 __pycache__
+src-tauri/target
+src-tauri/gen/schemas
+dist-app

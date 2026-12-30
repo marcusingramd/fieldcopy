@@ -446,12 +446,16 @@ interface ConfirmProps {
   title: string
   children: ReactNode
   action: string
+  /** What closing it is called. */
+  cancel?: string
+  /** Whether it can be undone after all. */
+  safe?: boolean
   onConfirm: () => void
   onClose: () => void
 }
 
-/** Asks before something that can't be undone. */
-export function Confirm({ open, title, children, action, onConfirm, onClose }: ConfirmProps) {
+/** Asks before something that can't be undone, unless it is said to be safe. */
+export function Confirm({ open, title, children, action, cancel = 'Cancel', safe, onConfirm, onClose }: ConfirmProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useEffect(() => {
@@ -478,10 +482,10 @@ export function Confirm({ open, title, children, action, onConfirm, onClose }: C
       {children}
       <div>
         <Button variant="text" onClick={onClose}>
-          Cancel
+          {cancel}
         </Button>
         <Button
-          variant="error"
+          variant={safe ? 'filled' : 'error'}
           onClick={() => {
             onConfirm()
             onClose()

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { platform } from '#platform'
+import type { SoundView } from '../platform/types'
 import { Text, color, makeStyles, shape } from '../ui'
 
 /** Decibels, where 0 is the loudest possible. Below this nothing is coming in at all. */
@@ -45,11 +47,11 @@ const useStyles = makeStyles({
 })
 
 interface Props {
-  analyser: AnalyserNode | null
+  analyser: SoundView | null
   /** Pitch being decoded, or null if there is no signal. */
   hz: number | null
   wpm: number | null
-  /** Whether the sound comes from another tab. */
+  /** Whether the sound comes from elsewhere on this device. */
   shared: boolean
 }
 
@@ -111,8 +113,8 @@ export function Activity({ analyser, hz, wpm, shared }: Props) {
         </Text>
         <Text className={s.muted}>
           {silent && hz === null
-            ? shared
-              ? 'Check that the tab is playing and not muted.'
+            ? shared && platform.shared
+              ? platform.shared.silent
               : 'Check the input in Settings.'
             : hz !== null && `${Math.round(hz)} Hz${wpm ? `, ${wpm} WPM` : ''}`}
         </Text>

@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
-import { COMPACT, Icon, Link, Tabs, color, makeStyles, mergeClasses, type IconName } from './ui'
-import { applyTheme } from './ui/theme'
+import { useEffect, useState } from 'react'
+import { Icon, Link, Tabs } from './ui'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { Frame, useTheme, type Page } from './components/Frame'
 import { InstallBanner } from './components/InstallBanner'
 import { Notice } from './components/Notice'
 import { SilentBanner } from './components/SilentBanner'
@@ -29,7 +29,7 @@ import { Welcome } from './pages/Welcome'
 import { WordCopy } from './pages/WordCopy'
 import { Options } from './pages/Options'
 
-const PAGES: { id: string; name: string; icon: IconName; active: IconName }[] = [
+const PAGES: Page[] = [
   { id: 'home', name: 'Home', icon: 'home', active: 'home_fill' },
   { id: 'decoder', name: 'Decoder', icon: 'headphones', active: 'headphones_fill' },
   { id: 'keyer', name: 'Keyer', icon: 'keyboard', active: 'keyboard_fill' },
@@ -57,138 +57,6 @@ const TITLES: Record<string, string | undefined> = {
   contacts: 'Contacts',
 }
 
-const useStyles = makeStyles({
-  root: {
-    display: 'grid',
-    gridTemplateColumns: '96px minmax(0, 1fr)',
-    minHeight: '100dvh',
-    [COMPACT]: { display: 'block', '--navHeight': 'calc(64px + env(safe-area-inset-bottom))' },
-  },
-  withBanner: { '--bannerHeight': '56px' },
-  banner: { gridColumn: '1 / -1' },
-  // At the side on larger screens.
-  rail: {
-    position: 'sticky',
-    top: 0,
-    alignSelf: 'start',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '4px',
-    height: 'calc(100dvh - var(--bannerHeight, 0px))',
-    padding: '20px 0 12px env(safe-area-inset-left)',
-    overflowY: 'auto',
-    scrollbarWidth: 'none',
-    backgroundColor: color.surfaceContainer,
-    [COMPACT]: { display: 'none' },
-  },
-  logo: { display: 'flex', marginBottom: '20px', borderRadius: '12px' },
-  space: { flex: 1 },
-  item: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '4px',
-    flexShrink: 0,
-    width: '100%',
-    padding: '6px 0',
-    border: 0,
-    backgroundColor: 'transparent',
-    color: color.onSurfaceVariant,
-    fontSize: '12px',
-    lineHeight: '16px',
-    fontWeight: 600,
-    textDecorationLine: 'none',
-    cursor: 'pointer',
-    '@media (max-width: 359px)': { fontSize: '11px' },
-    '&:focus-visible': { outlineOffset: '-3px', borderRadius: '16px' },
-    '&[aria-current]': { color: color.secondary },
-    '&[aria-current] > span': { backgroundColor: color.secondaryContainer, color: color.onSecondaryContainer },
-    '&:active > span::after': { opacity: 0.1 },
-    '@media (hover: hover)': { '&:hover > span::after': { opacity: 0.08 } },
-  },
-  icon: {
-    position: 'relative',
-    display: 'flex',
-    justifyContent: 'center',
-    width: '56px',
-    padding: '4px 0',
-    borderRadius: '16px',
-    transition: 'background-color 200ms',
-    '&::after': {
-      content: '""',
-      position: 'absolute',
-      inset: 0,
-      borderRadius: 'inherit',
-      backgroundColor: 'currentColor',
-      opacity: 0,
-    },
-  },
-  brand: { color: 'inherit', textDecorationLine: 'none' },
-  // Phones have a bar at the top and one at the bottom instead.
-  header: {
-    display: 'none',
-    [COMPACT]: {
-      display: 'flex',
-      alignItems: 'center',
-      height: '56px',
-      padding: '0 4px 0 16px',
-      '& > :first-child': { display: 'flex', alignItems: 'center', gap: '10px', marginRight: 'auto' },
-    },
-  },
-  bottomNav: {
-    display: 'none',
-    [COMPACT]: {
-      display: 'grid',
-      gridTemplateColumns: `repeat(${PAGES.length - 1}, minmax(0, 1fr))`,
-      position: 'fixed',
-      zIndex: 2,
-      insetInline: 0,
-      bottom: 0,
-      height: 'var(--navHeight)',
-      paddingBottom: 'env(safe-area-inset-bottom)',
-      backgroundColor: color.surfaceContainer,
-    },
-  },
-  content: {
-    display: 'flex',
-    flexDirection: 'column',
-    minHeight: 'calc(100dvh - var(--bannerHeight, 0px))',
-    [COMPACT]: { minHeight: 'calc(100dvh - 56px - var(--bannerHeight, 0px))' },
-  },
-  main: {
-    flex: 1,
-    width: '100%',
-    maxWidth: '808px',
-    margin: '0 auto',
-    padding: '32px 24px 48px',
-    [COMPACT]: { padding: '8px 16px 32px' },
-  },
-  // The decoder, the shack and the logbook set their own widths.
-  full: { maxWidth: '1920px', paddingTop: '24px' },
-  parts: { marginBottom: '24px' },
-  footer: {
-    padding: '16px 24px 24px',
-    textAlign: 'center',
-    fontSize: '12px',
-    lineHeight: '20px',
-    color: color.onSurfaceVariant,
-    [COMPACT]: { paddingBottom: 'calc(20px + var(--navHeight))' },
-  },
-})
-
-const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
-
-function useSystemDark() {
-  return useSyncExternalStore(
-    (l) => {
-      darkQuery.addEventListener('change', l)
-      return () => darkQuery.removeEventListener('change', l)
-    },
-    () => darkQuery.matches,
-  )
-}
-
 function pageFromHash(): string {
   const id = location.hash.slice(1)
   // Old names, for saved links.
@@ -210,14 +78,11 @@ function pageFromHash(): string {
 }
 
 export function App() {
-  const s = useStyles()
+  useTheme()
   const { settings, progress } = useData()
-  const { theme, color: seed } = settings
-  const systemDark = useSystemDark()
-  const dark = theme === 'dark' || (theme === 'system' && systemDark)
   const [page, setPage] = useState(pageFromHash)
   const [level, setLevel] = useState<{ mode: Mode | 'codes'; level: number } | null>(null)
-  const { practice, showInstall } = useDevice()
+  const { practice } = useDevice()
   // Practice has two parts, and prosigns are a tab of the first. Each has its own address.
   const part = page === 'learn' || page === 'prosigns' ? 'learn' : page === 'practice' ? 'practice' : null
   const tab = part ? 'practice' : page
@@ -246,23 +111,7 @@ export function App() {
     document.title = title ? `${title} - Fieldcopy` : 'Fieldcopy'
   }, [title])
 
-  // Before anything is drawn, as the waterfall reads the colors from the page.
-  useLayoutEffect(() => applyTheme(seed, dark), [seed, dark])
-
   const silentLabel = settings.silent ? 'Turn sound on' : 'Turn silent mode on'
-  const link = (id: string, name: string, icon: IconName, active: IconName) => {
-    const current = id === tab
-    return (
-      <a key={id} href={`#${address(id)}`} className={s.item} aria-current={current ? 'page' : undefined}>
-        <span className={s.icon}>
-          <Icon name={current ? active : icon} />
-        </span>
-        {name}
-      </a>
-    )
-  }
-  const pages = PAGES.map((p) => link(p.id, p.name, p.icon, p.active))
-
   return (
     <>
       <SilentBanner />
@@ -292,87 +141,31 @@ export function App() {
       ) : page === 'words' ? (
         <WordCopy onExit={() => (location.hash = 'practice')} />
       ) : (
-        <div className={mergeClasses(s.root, showInstall && s.withBanner)}>
-          <div className={s.banner}>
-            <InstallBanner />
-          </div>
-          <div className={s.rail}>
-            <a href="#home" className={s.logo} aria-label="Fieldcopy" tabIndex={-1}>
-              <img src="./icon.svg" alt="" width={40} height={40} />
-            </a>
-            <nav aria-label="Pages" style={{ width: '100%' }}>
-              {pages}
-            </nav>
-            <span className={s.space} />
-            <button
-              type="button"
-              className={s.item}
-              aria-label={silentLabel}
-              title={silentLabel}
-              onClick={() => setSilent(!settings.silent)}
-            >
-              <span className={s.icon}>
-                <Icon name={settings.silent ? 'volume_off_fill' : 'volume_up'} />
-              </span>
-              {settings.silent ? 'Silent' : 'Sound'}
-            </button>
-            {link('options', 'Settings', 'settings', 'settings_fill')}
-          </div>
-          <header className={s.header}>
-            <a href="#home" className={mergeClasses('text title-large', s.brand)} aria-label="Fieldcopy, home">
-              <img src="./icon.svg" alt="" width={28} height={28} />
-              Fieldcopy
-            </a>
-            <SilentToggle />
-            <a
-              href="#options"
-              className="icon-button state"
-              aria-label="Settings"
-              aria-current={page === 'options' ? 'page' : undefined}
-            >
-              <Icon name={page === 'options' ? 'settings_fill' : 'settings'} />
-            </a>
-          </header>
-          <div className={s.content}>
-            <main
-              className={mergeClasses(s.main, (page === 'decoder' || page === 'shack' || page === 'logbook') && s.full)}
-            >
-              <ErrorBoundary key={tab}>
-                {page === 'home' ? <Home /> : null}
-                {page === 'keyer' ? <KeyerPage /> : null}
-                {page === 'decoder' ? <Decoder /> : null}
-                {page === 'shack' ? <Shack /> : null}
-                {page === 'logbook' ? <Logbook /> : null}
-                {part && !asked ? (
-                  // Someone who came for the levels stays there.
-                  <Welcome
-                    onDone={(experience) => experience === 'new' && page === 'practice' && (location.hash = 'learn')}
-                  />
-                ) : part ? (
-                  <>
-                    <Notice />
-                    <div className={s.parts}>
-                      <Tabs
-                        label="Practice"
-                        items={[
-                          { href: '#learn', name: 'Learn', current: part === 'learn' },
-                          { href: '#practice', name: 'Practice', current: part === 'practice' },
-                        ]}
-                      />
-                    </div>
-                    {part === 'learn' ? (
-                      <Learn codes={page === 'prosigns'} onStart={(mode, l) => setLevel({ mode, level: l })} />
-                    ) : (
-                      <PracticePage />
-                    )}
-                  </>
-                ) : null}
-                {page === 'reference' ? <Reference /> : null}
-                {page === 'options' ? <Options /> : null}
-                {page === 'about' ? <About /> : null}
-              </ErrorBoundary>
-            </main>
-            <footer className={s.footer}>
+        <Frame
+          pages={PAGES}
+          current={tab}
+          address={address}
+          full={page === 'decoder' || page === 'shack' || page === 'logbook'}
+          banner={<InstallBanner />}
+          sound={{
+            side: (item, icon) => (
+              <button
+                type="button"
+                className={item}
+                aria-label={silentLabel}
+                title={silentLabel}
+                onClick={() => setSilent(!settings.silent)}
+              >
+                <span className={icon}>
+                  <Icon name={settings.silent ? 'volume_off_fill' : 'volume_up'} />
+                </span>
+                {settings.silent ? 'Silent' : 'Sound'}
+              </button>
+            ),
+            top: <SilentToggle />,
+          }}
+          footer={
+            <>
               <div>
                 <Link href="#about">About and privacy</Link>
               </div>
@@ -381,13 +174,44 @@ export function App() {
               </Link>{' '}
               on GitHub
               <div>Version {import.meta.env.VITE_VERSION}</div>
-            </footer>
-          </div>
-          <nav className={s.bottomNav} aria-label="Pages">
-            {/* Home is the name at the top. */}
-            {pages.slice(1)}
-          </nav>
-        </div>
+            </>
+          }
+        >
+          <ErrorBoundary key={tab}>
+            {page === 'home' ? <Home /> : null}
+            {page === 'keyer' ? <KeyerPage /> : null}
+            {page === 'decoder' ? <Decoder /> : null}
+            {page === 'shack' ? <Shack /> : null}
+            {page === 'logbook' ? <Logbook /> : null}
+            {part && !asked ? (
+              // Someone who came for the levels stays there.
+              <Welcome
+                onDone={(experience) => experience === 'new' && page === 'practice' && (location.hash = 'learn')}
+              />
+            ) : part ? (
+              <>
+                <Notice />
+                <div style={{ marginBottom: 24 }}>
+                  <Tabs
+                    label="Practice"
+                    items={[
+                      { href: '#learn', name: 'Learn', current: part === 'learn' },
+                      { href: '#practice', name: 'Practice', current: part === 'practice' },
+                    ]}
+                  />
+                </div>
+                {part === 'learn' ? (
+                  <Learn codes={page === 'prosigns'} onStart={(mode, l) => setLevel({ mode, level: l })} />
+                ) : (
+                  <PracticePage />
+                )}
+              </>
+            ) : null}
+            {page === 'reference' ? <Reference /> : null}
+            {page === 'options' ? <Options /> : null}
+            {page === 'about' ? <About /> : null}
+          </ErrorBoundary>
+        </Frame>
       )}
     </>
   )

@@ -1,18 +1,19 @@
 /// <reference lib="webworker" />
 import * as ort from 'onnxruntime-web/wasm'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
-import { MODELS, type ModelFile } from './models'
+import { FILES, type ModelFile } from './files'
 import { NO_COPY, digit, type Copy } from './copy'
 import type { Conversation } from './conversation'
 import { sortLetters, type Memory } from './memory'
-import { LENGTH, SIGNAL_DIMS } from './reader'
+import { LEAST_GAP, append } from './letters'
+import { LENGTH, SIGNAL_DIMS, type Letter } from './reader'
 import { LETTER_ENDS, findPace, lastLetter } from './speed'
 import { BIN_HZ, RATE, STEP, findTone, spectrogram, noiseOverTime, toneBins, type Noise, type Tone } from './signal'
 import { binAt, findBreak, findTones, followTone, measureLetter, type Measured, type Tones, type Track } from './track'
 
 export interface Engine {
-  /** ONNX Runtime version. */
-  version: string
+  /** What runs the model. */
+  runtime: string
   threads: number
   /** Seconds to prepare the model, after downloading. */
   started: number
@@ -141,7 +142,7 @@ async function download({ url }: ModelFile, onBytes: (count: number) => void): P
 }
 
 async function load() {
-  const { files } = MODELS[mode]
+  const files = FILES[mode]
   const total = files.reduce((sum, f) => sum + f.bytes, 0)
   let loaded = 0
   let reported = 0
@@ -173,7 +174,7 @@ async function load() {
   session = created
   const { dims } = spectrogram(audio, 600, 0, mode === 'accurate')
   const engine: Engine = {
-    version: ort.env.versions.web ?? ort.env.versions.common,
+    runtime: `ONNX Runtime Web ${ort.env.versions.web ?? ort.env.versions.common}, WebAssembly`,
     threads: ort.env.wasm.numThreads ?? 1,
     started: (performance.now() - starting) / 1000,
     window: MODES[mode].window,
@@ -243,19 +244,14 @@ let breakEnd = -1
 
 /** Adds final letters to the conversation, with what can be measured of each. */
 function hear(final: Character[], start: number, tones: Tones, noise: Noise, epoch: number) {
-  const { letters } = memory
-  const space = (time: number) => {
-    const last = letters.at(-1)
-    if (last && last.char !== ' ')
-      letters.push({ char: ' ', utc: epoch + time * 1000, gap: 0.2, hz: null, level: null, dit: null })
-  }
+  const letters: Letter[] = []
+  const space = (time: number) =>
+    letters.push({ char: ' ', utc: epoch + time * 1000, gap: 0.2, hz: null, level: null, dit: null })
   const add = (char: string, time: number, gap: number, found: Measured | null, sure: number) => {
-    const last = letters.at(-1)
-    if (last?.char === ' ') last.gap = Math.max(0.02, gap)
     letters.push({
       char,
       utc: Math.round(epoch + time * 1000),
-      gap: Math.max(0.02, gap),
+      gap: Math.max(LEAST_GAP, gap),
       hz: found?.hz ?? null,
       level: found && found.level - noise((found.start + found.end) / 2),
       dit: found?.dit ?? null,
@@ -290,6 +286,7 @@ function hear(final: Character[], start: number, tones: Tones, noise: Noise, epo
     lastEnd = found ? start + found.end : time
     add(char, time, gap, found, sure)
   }
+  append(memory.letters, letters)
 }
 
 /** Milliseconds between copies of the conversation, which a new decoder can go on from. */

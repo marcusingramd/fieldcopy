@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Fieldcopy",
+  "version": "0.1.0",
+  "identifier": "net.fieldcopy.app",
+  "build": {
+    "frontendDist": "../dist-app",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev:app",
+    "beforeBuildCommand": "npm run build:app"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Fieldcopy",
+        "url": "app.html",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 360,
+        "minHeight": 440
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost https://api.github.com"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Utility",
+    "shortDescription": "Decodes Morse code",
+    "longDescription": "Decodes Morse code from a radio, a microphone or the sound of this computer, and keeps a logbook.",
+    "homepage": "https://fieldcopy.net/",
+    "publisher": "Fieldcopy",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": { "installMode": "currentUser" }
+    },
+    "linux": { "deb": { "depends": [], "section": "hamradio" } },
+    "android": { "minSdkVersion": 26 }
+  }
+}

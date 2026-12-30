@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ChoiceMenu, Message, Radio, Text, color, makeStyles, mergeClasses, shape } from '../ui'
-import { MODELS, toDownload } from '../decoder/models'
-import { canShare } from '../decoder/listen'
+import { platform } from '#platform'
+import { MODELS } from '../decoder/models'
 import type { DecoderMode } from '../lib/store'
 import { StartScreen } from './StartScreen'
 
@@ -26,7 +26,7 @@ function useSizes() {
   const [sizes, setSizes] = useState<Record<DecoderMode, number> | null>(null)
   useEffect(() => {
     let active = true
-    void Promise.all(MODES.map(toDownload)).then(
+    void Promise.all(MODES.map(platform.toDownload)).then(
       ([fast, accurate, conversation]) => active && setSizes({ fast, accurate, conversation }),
     )
     return () => {
@@ -52,6 +52,7 @@ export function ModeMenu({ mode, onChange }: Pick<Props, 'mode' | 'onChange'>) {
             <Text type="title-small">{MODELS[id].name}</Text>
             <Text type="body-small">
               {MODELS[id].text}
+              {platform.slowModes?.().includes(id) && ' Too slow on this device.'}
               {!!sizes?.[id] && ` ${sizes[id]}\u00a0MB to download.`}
             </Text>
           </span>
@@ -68,7 +69,7 @@ export function DecoderModes({ mode, problem, onChange, onStart }: Props) {
   return (
     <StartScreen
       title="Decoder"
-      text={`Turns Morse code from your microphone${canShare ? ' or another tab' : ''} into text.`}
+      text={`Turns Morse code from your microphone${platform.shared ? ' or another tab' : ''} into text.`}
       settings={
         <>
           {problem && <Message tone="error">{problem}</Message>}

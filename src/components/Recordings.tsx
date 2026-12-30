@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { platform } from '#platform'
 import { Button, IconButton, Message, Text, color, makeStyles, shape } from '../ui'
 import { correctedFile, keepPassages, loadPassages, readPassages, type Recording } from '../decoder/recording'
 import type { Passage } from '../decoder/passages'
@@ -107,9 +108,15 @@ function Item({ recording, onDelete }: { recording: Recording; onDelete: () => v
             Share
           </Button>
         )}
-        <Button href={saved} download={file.name} icon="download">
-          Save
-        </Button>
+        {platform.links ? (
+          <Button href={saved} download={file.name} icon="download">
+            Save
+          </Button>
+        ) : (
+          <Button icon="download" onClick={() => void platform.saveFile(result, file.name, file.type)}>
+            Save
+          </Button>
+        )}
         <IconButton icon="delete" label="Delete" onClick={onDelete} />
       </div>
       <audio ref={player} className={s.player} controls src={url} />

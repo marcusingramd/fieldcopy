@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { platform } from '#platform'
 import {
   Button,
   ButtonGroup,
@@ -27,7 +28,7 @@ import { Recordings, clock } from '../components/Recordings'
 import { Waterfall } from '../components/Waterfall'
 import { ValueSlider } from '../components/ValueSlider'
 import { latest } from '../decoder/copy'
-import { MODELS, toDownload } from '../decoder/models'
+import { MODELS } from '../decoder/models'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 import { MORSE } from '../lib/morse'
 import { choseDecoder, useDevice } from '../lib/device'
@@ -39,12 +40,12 @@ import {
   type DecoderMode,
   type DecoderSettings,
 } from '../lib/store'
-import { canShare, useDecoder, type Problem } from '../decoder/listen'
+import { useDecoder, type Problem } from '../decoder/listen'
 
 const PROBLEMS: Record<Problem, string> = {
-  denied: "The microphone is blocked. Allow it for this site in your browser's settings.",
+  denied: `The microphone is blocked. ${platform.allow}`,
   missing: 'No microphone found.',
-  unsupported: "The microphone couldn't be used in this browser.",
+  unsupported: `The microphone couldn't be used${platform.app ? '' : ' in this browser'}.`,
   noSound:
     'No sound was shared. Choose a tab and turn on the option to share its audio. This needs Chrome or Edge on a computer.',
   load: "The decoder couldn't load. Check your connection and try again.",
@@ -217,7 +218,8 @@ export function Decoder() {
     deleteRecording,
     unsaved,
   } = useDecoder(decoder)
-  const shared = decoder.source === 'shared' && canShare
+  const { shared: other } = platform
+  const shared = other && decoder.source === 'shared' ? other : null
   const talking = decoder.mode === 'conversation'
   const change = (patch: Partial<DecoderSettings>) => updateSettings({ decoder: { ...decoder, ...patch } })
   const output = useRef<HTMLDivElement>(null)
@@ -257,7 +259,7 @@ export function Decoder() {
   }, [])
   const open = async (mode: DecoderMode) => {
     setDownloads(null)
-    const megabytes = await toDownload(mode)
+    const megabytes = await platform.toDownload(mode)
     if (!shown.current) return
     setDownloads(megabytes > 0)
     load(mode)
@@ -267,7 +269,7 @@ export function Decoder() {
   useEffect(() => {
     let active = true
     const { mode, chosen } = first.current
-    void toDownload(mode).then((megabytes) => {
+    void platform.toDownload(mode).then((megabytes) => {
       if (!active) return
       setDownloads(megabytes > 0)
       if (!chosen && megabytes > 0) return
@@ -332,7 +334,7 @@ export function Decoder() {
       </div>
       <div className={talking ? s.columns : s.column}>
         <div className={mergeClasses(s.column, s.left)}>
-          {canShare && (
+          {other && (
             <ButtonGroup
               label="Listen to"
               value={shared ? 'shared' : 'microphone'}
@@ -342,16 +344,11 @@ export function Decoder() {
               }}
               options={[
                 { value: 'microphone', label: 'Microphone' },
-                { value: 'shared', label: 'Browser tab' },
+                { value: 'shared', label: other.name },
               ]}
             />
           )}
-          {shared && (
-            <Text>
-              Decode sound from another tab, such as an online radio. Choose the tab when asked and make sure its audio
-              is shared.
-            </Text>
-          )}
+          {shared?.text && <Text>{shared.text}</Text>}
           <div className={s.row}>
             {status !== 'listening' ? (
               <Button
@@ -362,7 +359,7 @@ export function Decoder() {
                 disabled={status === 'loading'}
                 onClick={() => void start()}
               >
-                {shared ? 'Choose a tab' : 'Start listening'}
+                {shared ? shared.start : 'Start listening'}
               </Button>
             ) : (
               <Button medium icon="stop_fill" onClick={stop}>
@@ -372,7 +369,6 @@ export function Decoder() {
             {status === 'listening' && (
               <Button
                 medium
-
                 icon={recorded === null ? 'fiber_manual_record' : 'fiber_manual_record_fill'}
                 aria-pressed={recorded !== null}
                 onClick={recorded === null ? record : stopRecording}
@@ -397,7 +393,7 @@ export function Decoder() {
             </Message>
           )}
           {problem && <Message tone="error">{PROBLEMS[problem]}</Message>}
-          <Activity analyser={analyser} hz={hz} wpm={wpm} shared={shared} />
+          <Activity analyser={analyser} hz={hz} wpm={wpm} shared={!!shared} />
         </div>
         {talking && (
           <div className={mergeClasses(s.column, s.conversation)}>
@@ -435,15 +431,12 @@ export function Decoder() {
                 {!shared && inputs.length > 1 && (
                   <Select
                     label="Input"
-                    value={inputs.some((d) => d.deviceId === decoder.input) ? decoder.input : ''}
+                    value={inputs.some((d) => d.id === decoder.input) ? decoder.input : ''}
                     onChange={(input) => {
                       stop()
                       change({ input })
                     }}
-                    options={[
-                      { value: '', label: 'Default' },
-                      ...inputs.map((d) => ({ value: d.deviceId, label: d.label })),
-                    ]}
+                    options={[{ value: '', label: 'Default' }, ...inputs.map((d) => ({ value: d.id, label: d.name }))]}
                   />
                 )}
                 <ValueSlider
@@ -560,7 +553,7 @@ export function Decoder() {
           DeepCW
         </Link>{' '}
         (
-        <Link href="./licenses.txt" external>
+        <Link href={platform.app ? '#licenses' : './licenses.txt'} external={!platform.app}>
           licenses
         </Link>
         ).

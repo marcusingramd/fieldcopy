@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, color, makeStyles, shape } from '../ui'
+import type { SoundView } from '../platform/types'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 import { ALL, around } from '../decoder/zoom'
 
@@ -39,7 +40,7 @@ const useStyles = makeStyles({
 })
 
 interface Props {
-  analyser: AnalyserNode | null
+  analyser: SoundView | null
   /** Pitch being decoded. */
   hz: number | null
   /** How far either side of it is listened to. */

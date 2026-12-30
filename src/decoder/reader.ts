@@ -1,5 +1,3 @@
-import type { Tensor } from 'onnxruntime-web/wasm'
-
 /** Must match tools/conversation/samples.py, which the model was trained with. */
 export const LENGTH = 320
 const FEATURES = 9
@@ -80,7 +78,12 @@ export function features(letters: Letter[]): { ids: BigInt64Array; signal: Float
 
 export const SIGNAL_DIMS = [1, LENGTH, FEATURES]
 
-export type Run = (ids: BigInt64Array, signal: Float32Array) => Promise<{ start: Tensor; label: Tensor; voice: Tensor }>
+/** The part of a tensor that is used. */
+interface Output {
+  data: unknown
+}
+
+export type Run = (ids: BigInt64Array, signal: Float32Array) => Promise<{ start: Output; label: Output; voice: Output }>
 
 /** Reads the latest letters and updates what is known of them. Returns the first letter that was read again. */
 export async function read(letters: Letter[], readings: Reading[], run: Run): Promise<number> {

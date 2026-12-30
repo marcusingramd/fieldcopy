@@ -52,7 +52,7 @@ interface Props {
 /** The signal, the decoding and the model in numbers. */
 export function DecoderDetails({ mode, engine, stats, inputRate, count }: Props) {
   const s = useStyles()
-  const { model, parameters, files } = MODELS[mode]
+  const { model, parameters, bytes } = MODELS[mode]
   const letters = stats?.letters ?? []
   const sure = letters.reduce((sum, l) => sum + l.sure, 0) / letters.length
   const group = (title: string, rows: [string, string | 0 | false | null | undefined][], extra?: ReactNode) => (
@@ -114,13 +114,13 @@ export function DecoderDetails({ mode, engine, stats, inputRate, count }: Props)
         ['Name', model],
         ['Type', 'Neural network, convolution and attention'],
         ['Parameters', parameters],
-        ['File size', `${(files.slice(0, -1).reduce((sum, f) => sum + f.bytes, 0) / 1e6).toFixed(1)} MB`],
+        ['File size', `${(bytes / 1e6).toFixed(1)} MB`],
         ['Sound read at a time', engine && `${engine.window} s`],
         ['Input', engine && `${engine.input[0]} time steps × ${engine.input[1]} pitches`],
         ['Output step', `${Math.round(STEP * 1000)} ms`],
         ['Can read', 'A–Z, 0–9 and , . / ?'],
-        ['Engine', engine && `ONNX Runtime Web ${engine.version}`],
-        ['Runs on', engine && `Processor (WebAssembly), ${engine.threads} thread${engine.threads === 1 ? '' : 's'}`],
+        ['Engine', engine?.runtime],
+        ['Runs on', engine && `Processor, ${engine.threads} thread${engine.threads === 1 ? '' : 's'}`],
         ['Start time', engine && `${engine.started.toFixed(1)} s`],
       ])}
     </div>

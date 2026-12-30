@@ -16,7 +16,8 @@ import {
   shape,
 } from '../ui'
 import { ContactDialog, ContactForm } from '../components/ContactForm'
-import { saveFile, today } from '../lib/device'
+import { today } from '../lib/device'
+import { platform } from '#platform'
 import { getData, updateSettings, useData } from '../lib/store'
 import { activationToAdif, fileName, toAdif } from '../log/adif'
 import {
@@ -234,7 +235,7 @@ function ActivationForm({ activation, onDone }: { activation?: Activation; onDon
 }
 
 const saveLog = (activation: Activation, contacts: Contact[]) => (reference: string) =>
-  void saveFile(activationToAdif(activation, reference, contacts), fileName(activation, reference), ADIF)
+  void platform.saveFile(activationToAdif(activation, reference, contacts), fileName(activation, reference), ADIF)
 
 /** A file for each park, as they are uploaded one by one. */
 function ExportButtons({ activation, contacts }: { activation: Activation; contacts: Contact[] }) {
@@ -518,7 +519,7 @@ export function Logbook() {
           <Button
             icon="download"
             disabled={!contacts.length}
-            onClick={() => void saveFile(toAdif(contacts, activations), `fieldcopy-${today()}.adi`, ADIF)}
+            onClick={() => void platform.saveFile(toAdif(contacts, activations), `fieldcopy-${today()}.adi`, ADIF)}
           >
             Export
           </Button>
@@ -536,7 +537,7 @@ export function Logbook() {
       </div>
       {failed && (
         <Message tone="error">
-          The log couldn't be saved in this browser. Export it now so that nothing is lost.
+          The log couldn't be saved in {platform.place}. Export it now so that nothing is lost.
         </Message>
       )}
       {message && <Message tone={message.tone}>{message.text}</Message>}
@@ -611,7 +612,7 @@ export function Logbook() {
         />
       )}
       <Text type="body-small" className={s.muted}>
-        The log is only kept in this browser, and is part of the backup in Settings. Times are in UTC.
+        The log is only kept in {platform.place}, and is part of the backup in Settings. Times are in UTC.
       </Text>
     </div>
   )
