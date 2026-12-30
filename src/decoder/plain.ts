@@ -1,3 +1,4 @@
+import type { Copy } from './copy'
 import type { Word } from './conversation'
 
 /** Several words that mean something together, longest first. */
@@ -112,10 +113,16 @@ function ended(written: string, sent: string): string {
   return written.endsWith(mark) ? written : written + mark
 }
 
-export interface Piece {
-  text: string
+export interface Piece extends Copy {
   label: Word['label']
 }
+
+/** Written out, a word is as sure as its least sure letter. */
+const spread = (text: string, sure: string) => ([...sure].toSorted()[0] ?? '9').repeat(text.length)
+
+/** Sent twice alike, so the surer reading of each letter counts. */
+const surest = (a: string, b: string) =>
+  a.length === b.length ? [...a].map((x, i) => (x > b[i] ? x : b[i])).join('') : a
 
 /** Writes abbreviations out in full. Callsigns, reports and anything with a digit stay as sent. */
 export function plain(words: Word[]): Piece[] {
@@ -124,7 +131,7 @@ export function plain(words: Word[]): Piece[] {
   // Without a number before them, these are not units.
   const isUnit = (at: number) => /\d$/.test(words[at - 1]?.text ?? '')
   while (i < words.length) {
-    const { text, label } = words[i]
+    const { text, sure, label } = words[i]
     // Said twice to be sure it is heard.
     const sent = label === 'report' && /^\d/.test(text) ? text.replaceAll('N', '9') : text
     if (
@@ -132,12 +139,16 @@ export function plain(words: Word[]): Piece[] {
       out.at(-1)?.label === label &&
       (words[i - 1]?.text === text || out.at(-1)?.text === sent)
     ) {
+      const last = out[out.length - 1]
+      last.sure = surest(last.sure, sure)
       i++
       continue
     }
-    if (label === 'name' || label === 'place') out.push({ text: PLACE_WORDS[text] ?? title(text), label })
-    else if (label === 'report') out.push({ text: sent, label })
-    else if (label !== 'other') out.push({ text, label })
+    if (label === 'name' || label === 'place') {
+      const place = PLACE_WORDS[text]
+      out.push(place ? { text: place, sure: spread(place, sure), label } : { text: title(text), sure, label })
+    } else if (label === 'report') out.push({ text: sent, sure, label })
+    else if (label !== 'other') out.push({ text, sure, label })
     else {
       const phrase = PHRASES.find(([sent]) =>
         sent.split(' ').every((w, k) => {
@@ -149,7 +160,9 @@ export function plain(words: Word[]): Piece[] {
       )
       if (phrase) {
         const count = phrase[0].split(' ').length
-        out.push({ text: ended(phrase[1], words[i + count - 1].text), label })
+        const written = ended(phrase[1], words[i + count - 1].text)
+        const sent = words.slice(i, i + count).map((w) => w.sure)
+        out.push({ text: written, sure: spread(written, sent.join('')), label })
         i += count
         continue
       }
@@ -167,8 +180,13 @@ export function plain(words: Word[]): Piece[] {
               ? base
               : base.toLowerCase()
       // Calling CQ several times is still one call.
-      if (!(out.at(-1)?.text === written && Object.hasOwn(WORDS, base)))
-        out.push({ text: base === text ? written : ended(written, text), label })
+      const last = out.at(-1)
+      if (last?.text === written && Object.hasOwn(WORDS, base)) last.sure = surest(last.sure, spread(written, sure))
+      else {
+        const all = base === text ? written : ended(written, text)
+        const same = all.toLowerCase() === text.toLowerCase()
+        out.push({ text: all, sure: same ? sure : spread(all, sure), label })
+      }
     }
     i++
   }

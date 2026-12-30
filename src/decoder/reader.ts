@@ -20,6 +20,8 @@ export interface Letter {
   level: number | null
   /** Length of a dit in seconds. */
   dit: number | null
+  /** How sure the decoder is of it, 0–1. Missing in conversations kept by earlier versions. */
+  sure?: number
 }
 
 /** What the model makes of a letter. */

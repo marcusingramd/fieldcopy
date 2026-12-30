@@ -249,7 +249,7 @@ function hear(final: Character[], start: number, tones: Tones, noise: Noise, epo
     if (last && last.char !== ' ')
       letters.push({ char: ' ', utc: epoch + time * 1000, gap: 0.2, hz: null, level: null, dit: null })
   }
-  const add = (char: string, time: number, gap: number, found: Measured | null) => {
+  const add = (char: string, time: number, gap: number, found: Measured | null, sure: number) => {
     const last = letters.at(-1)
     if (last?.char === ' ') last.gap = Math.max(0.02, gap)
     letters.push({
@@ -259,9 +259,10 @@ function hear(final: Character[], start: number, tones: Tones, noise: Noise, epo
       hz: found?.hz ?? null,
       level: found && found.level - noise((found.start + found.end) / 2),
       dit: found?.dit ?? null,
+      sure,
     })
   }
-  for (const { char, time } of final) {
+  for (const { char, time, sure } of final) {
     if (char === ' ') {
       space(time)
       continue
@@ -273,8 +274,8 @@ function hear(final: Character[], start: number, tones: Tones, noise: Noise, epo
       if (Math.abs(end - breakEnd) < pause.dit * 4) continue
       const gap = lastEnd === null ? 10 : start + pause.start - lastEnd
       space(time)
-      add('B', time, gap, pause)
-      add('T', time, pause.dit, pause)
+      add('B', time, gap, pause, 1)
+      add('T', time, pause.dit, pause, 1)
       space(time)
       breakEnd = lastEnd = end
       continue
@@ -287,7 +288,7 @@ function hear(final: Character[], start: number, tones: Tones, noise: Noise, epo
         : start + found.start - lastEnd
       : Math.min(10, (time - (lastEnd ?? -10)) * 0.5)
     lastEnd = found ? start + found.end : time
-    add(char, time, gap, found)
+    add(char, time, gap, found, sure)
   }
 }
 

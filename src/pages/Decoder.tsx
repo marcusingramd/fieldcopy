@@ -18,10 +18,11 @@ import { Box, Boxes } from '../components/Box'
 import { Conversation, conversationText } from '../components/Conversation'
 import { DecoderDetails } from '../components/DecoderDetails'
 import { DecoderModes, ModeMenu } from '../components/DecoderModes'
+import { Marked } from '../components/Marked'
 import { Recordings, clock } from '../components/Recordings'
 import { Waterfall } from '../components/Waterfall'
 import { ValueSlider } from '../components/ValueSlider'
-import { latest, parts, type Copy } from '../decoder/copy'
+import { latest } from '../decoder/copy'
 import { MODELS, toDownload } from '../decoder/models'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 import { MORSE } from '../lib/morse'
@@ -109,8 +110,6 @@ const useStyles = makeStyles({
     lineHeight: '28px',
     color: color.primary,
   },
-  unsure: { color: color.tertiary },
-  guess: { color: color.onTertiaryContainer, backgroundColor: color.tertiaryContainer, borderRadius: '4px' },
   short: { height: '136px', fontSize: '20px', lineHeight: '28px' },
   loading: {
     display: 'grid',
@@ -157,20 +156,6 @@ const inMorse = (text: string) =>
 
 /** The page shows the latest of a long text. Copy has all of it. */
 const SHOWN = 5000
-
-/** Decoded text, with the characters the model is unsure of marked. */
-const Marked = memo(({ copy }: { copy: Copy }) => {
-  const s = useStyles()
-  return parts(copy).map(({ text, doubt }, i) =>
-    doubt === 'none' ? (
-      text
-    ) : (
-      <span key={i} className={doubt === 'some' ? s.unsure : s.guess}>
-        {text}
-      </span>
-    ),
-  )
-})
 
 const Morse = memo(({ text }: { text: string }) => inMorse(text))
 

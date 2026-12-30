@@ -22,6 +22,12 @@ export const access = openDatabase('fieldcopy-decoder', {
   parts: { autoIncrement: true },
 })
 
+/** Earlier versions kept the text alone. */
+const whole = ({ text, sure = '' }: Partial<Copy> & { text: string }): Copy => ({
+  text,
+  sure: sure.padEnd(text.length, '9'),
+})
+
 export const NOTHING: Conversation = { stations: [], messages: [] }
 let kept: Kept = { copy: NO_COPY, conversation: NOTHING, memory: null }
 let changed = false
@@ -34,9 +40,9 @@ const loaded: Promise<unknown> = access<(Omit<Kept, 'copy'> & Copy & { at: numbe
 ).then(
   (stored) => {
     if (!changed && stored && Date.now() - stored.at < KEPT_FOR) {
-      const { text, sure = '', conversation, memory } = stored
-      // Earlier versions kept the text alone.
-      kept = { copy: { text, sure: sure.padEnd(text.length, '9') }, conversation, memory }
+      const { text, sure, conversation, memory } = stored
+      for (const m of conversation.messages) m.words = m.words.map((w) => ({ ...w, ...whole(w) }))
+      kept = { copy: whole({ text, sure }), conversation, memory }
     }
   },
   () => {},

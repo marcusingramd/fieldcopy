@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef } from 'react'
 import { Avatar, Switch, Text, color, makeStyles, mergeClasses, mono, shape } from '../ui'
+import { Marked } from './Marked'
 import { plain } from '../decoder/plain'
 import type { Conversation as Talk, Message, Station } from '../decoder/conversation'
 
@@ -115,9 +116,11 @@ const Bubble = memo(function Bubble({ message, station, full }: BubbleProps) {
             <span key={i}>
               {i > 0 && !/^[.,?]$/.test(w.text) && ' '}
               {w.label === 'other' ? (
-                w.text
+                <Marked copy={w} />
               ) : (
-                <strong className={mergeClasses((w.label === 'from' || w.label === 'to') && s.call)}>{w.text}</strong>
+                <strong className={mergeClasses((w.label === 'from' || w.label === 'to') && s.call)}>
+                  <Marked copy={w} />
+                </strong>
               )}
             </span>
           ))}

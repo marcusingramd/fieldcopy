@@ -31,7 +31,7 @@ test('rounds are full even with two known characters', () => {
 
 test('abbreviations of a long chat are written out', () => {
   const words = 'VY GUD CPY. IM RUNNING 400 W FRM HR ES WXHR IS 27 C . W TAMAR ? HWCPY?'.split(' ')
-  const text = plain(words.map((w) => ({ text: w, label: 'other' })))
+  const text = plain(words.map((w) => ({ text: w, sure: '9'.repeat(w.length), label: 'other' })))
   expect(text.map((p) => p.text).join(' ')).toBe(
     "Very good copy. I'm running 400 watts from here and weather here is 27 °C . W tamar ? How do you copy?",
   )

@@ -1,10 +1,10 @@
 import { MORSE } from '../lib/morse'
+import { digit, type Copy } from './copy'
 import type { Label, Letter, Reading } from './reader'
 import { ABBREVIATIONS } from './plain'
 import type { Spaced } from './spacing'
 
-export interface Word {
-  text: string
+export interface Word extends Copy {
   label: Label
 }
 
@@ -181,17 +181,19 @@ function checkLabels(letters: Letter[], readings: Reading[]): Reading[] {
 function toWords(letters: Letter[], readings: Reading[]): Word[] {
   const words: Word[] = []
   let text = ''
+  let sure = ''
   let votes = new Map<Label, number>()
   const finish = () => {
     if (!text) return
     const [label] = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a))
-    words.push({ text, label: label !== 'report' && PLAIN.has(text) ? 'other' : label })
-    text = ''
+    words.push({ text, sure, label: label !== 'report' && PLAIN.has(text) ? 'other' : label })
+    text = sure = ''
     votes = new Map()
   }
   letters.forEach((l, i) => {
     if (l.char === ' ') return finish()
     text += l.char
+    sure += digit(l.sure ?? 1)
     votes.set(readings[i].label, (votes.get(readings[i].label) ?? 0) + 1)
   })
   finish()
