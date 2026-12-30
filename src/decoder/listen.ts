@@ -237,7 +237,7 @@ export function useDecoder(settings: DecoderSettings) {
         else if (!session.current) return
         else if (data.type === 'stats') setStats(data.stats)
         else {
-          recorder.current?.note(data.copy.text, data.pending.text, data.hz, data.wpm)
+          recorder.current?.note(data.copy.text, data.pending.text, data.hz, data.wpm, data.ago)
           if (data.copy.text) setCopy((c) => join(c, data.copy, MAX_TEXT))
           setPending(data.pending)
           setHz(data.hz)

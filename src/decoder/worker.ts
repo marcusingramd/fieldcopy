@@ -47,8 +47,8 @@ export type FromWorker =
   | { type: 'ready'; slow: boolean; engine: Engine }
   | { type: 'stats'; stats: DecoderStats }
   | { type: 'failed' }
-  /** `copy` is final. `pending` may still change as more is heard. */
-  | { type: 'result'; copy: Copy; pending: Copy; hz: number | null; wpm: number | null }
+  /** `copy` is final, and `ago` is how many seconds of sound came after it. `pending` may still change. */
+  | { type: 'result'; copy: Copy; pending: Copy; hz: number | null; wpm: number | null; ago: number }
   /** Everything so far, sorted into who said what. */
   | { type: 'conversation'; conversation: Conversation }
   /** What a new decoder needs to go on with the conversation. */
@@ -428,6 +428,7 @@ async function run() {
   if (hz === null) {
     // The signal has ended, so nothing more will change what was left.
     const rest = waiting
+    const ago = now - (earlier.at(-1)?.time ?? now)
     waiting = NO_COPY
     speeds = []
     if (rest.text) {
@@ -444,7 +445,7 @@ async function run() {
       finals = [...finals, ...earlier.filter((c) => c.time > settled)].slice(-LETTERS_SHOWN * 2)
       settled = now
     }
-    return post({ type: 'result', copy: rest, pending: NO_COPY, hz: null, wpm: null })
+    return post({ type: 'result', copy: rest, pending: NO_COPY, hz: null, wpm: null, ago })
   }
   const epoch = Date.now() - (heard / RATE) * 1000
   const steps = track
@@ -512,7 +513,7 @@ async function run() {
   }
   waiting = pending
   earlier = readings
-  post({ type: 'result', copy, pending, hz, wpm })
+  post({ type: 'result', copy, pending, hz, wpm, ago: now - settled })
   if (tones && settling.length) {
     hear(settling, start, tones, noise!, epoch)
     await follow(turn)
@@ -527,7 +528,7 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
       speeds = []
       waiting = NO_COPY
       final = null
-      if (heard) post({ type: 'result', copy: { text: ' ', sure: '9' }, pending: NO_COPY, hz: null, wpm: null })
+      if (heard) post({ type: 'result', copy: { text: ' ', sure: '9' }, pending: NO_COPY, hz: null, wpm: null, ago: 0 })
     }
     settings = data.settings
     return
