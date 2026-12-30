@@ -14,6 +14,8 @@ from samples import sample
 
 out, minutes = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 60
 BATCH = 32
+# Half precision is only faster on processors made for it, and much slower on others.
+FAST_HALVES = torch.cpu._is_avx512_bf16_supported()
 
 
 class Endless(IterableDataset):
@@ -25,7 +27,7 @@ class Endless(IterableDataset):
 
 
 def losses(model, ids, x, y):
-    with torch.autocast("cpu", torch.bfloat16):
+    with torch.autocast("cpu", torch.bfloat16, enabled=FAST_HALVES):
         start, label, voice = (v.float() for v in model(ids, x))
     used = ids > 0
     # Being one letter out hardly matters, but a missing start does.
