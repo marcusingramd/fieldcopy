@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -41,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,16 +53,20 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.drop
 import net.fieldcopy.app.R
 import net.fieldcopy.app.data.DecoderSettings
 import net.fieldcopy.app.data.Mode
 import net.fieldcopy.app.data.Noise
 import net.fieldcopy.app.data.Settings
-import net.fieldcopy.app.decoder.Copy
+import net.fieldcopy.app.decoder.Conversation
 import net.fieldcopy.app.decoder.Decoding
 import net.fieldcopy.app.decoder.Input
+import net.fieldcopy.app.decoder.Station
 import net.fieldcopy.app.decoder.Status
+import net.fieldcopy.app.decoder.conversationText
 import net.fieldcopy.app.text.Task
 import net.fieldcopy.app.text.Written
 import net.fieldcopy.app.text.changes
@@ -81,12 +85,14 @@ interface DecoderActions {
     fun change(patch: (Settings) -> Settings)
     fun write(task: Task)
     fun closeWritten()
+    fun log(station: Station)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DecoderScreen(
     decoding: Decoding,
+    talk: Conversation,
     settings: Settings,
     sound: Sound,
     inputs: List<Input>,
@@ -96,6 +102,7 @@ fun DecoderScreen(
     actions: DecoderActions,
 ) {
     var tuning by remember { mutableStateOf(false) }
+    val talking = settings.mode == Mode.Conversation
     val listening = decoding.status == Status.Listening
     val hz = settings.decoder.hz ?: decoding.hz?.roundToInt()
     val change = { patch: (DecoderSettings) -> DecoderSettings ->
@@ -110,6 +117,7 @@ fun DecoderScreen(
             },
         )
         BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp, 0.dp, 16.dp, 16.dp)) {
+            val wide = maxWidth >= 720.dp
             val waterfall = @Composable { modifier: Modifier ->
                 Waterfall(sound, listening, actions::picture, hz, { pitch -> change { it.copy(hz = pitch) } }, modifier)
             }
@@ -119,23 +127,41 @@ fun DecoderScreen(
                     Notice("${settings.mode.label} mode is slow on this phone, so the text may fall behind.", false)
                 }
             }
+            val conversation = @Composable { modifier: Modifier ->
+                if (talk.messages.isNotEmpty()) Stations(talk, settings.log.call, wide, actions::log)
+                Chat(talk, settings.plain, { on -> actions.change { it.copy(plain = on) } }, modifier)
+            }
             val gap = Arrangement.spacedBy(12.dp)
-            if (maxWidth >= 720.dp) {
+            if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1f).fillMaxHeight(), gap) {
                         notices()
+                        if (talking) {
+                            Output(decoding, Modifier.weight(1f))
+                            Tools(decoding, talking, talk, nano, actions)
+                        }
                         Signal(decoding, listening, sound)
                         waterfall(Modifier.weight(1f).fillMaxWidth())
                         Controls(decoding, actions)
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight(), gap) { Output(decoding, nano, actions) }
+                    Column(Modifier.weight(1f).fillMaxHeight(), gap) {
+                        if (talking) conversation(Modifier.weight(1f).fillMaxWidth())
+                        else {
+                            Output(decoding, Modifier.weight(1f))
+                            Tools(decoding, talking, talk, nano, actions)
+                        }
+                    }
                 }
             } else {
                 Column(Modifier.fillMaxSize(), gap) {
                     notices()
-                    Output(decoding, nano, actions)
+                    if (talking) {
+                        conversation(Modifier.weight(1f).fillMaxWidth())
+                        Output(decoding, Modifier.height(72.dp), small = true)
+                    } else Output(decoding, Modifier.weight(1f))
+                    Tools(decoding, talking, talk, nano, actions)
                     Signal(decoding, listening, sound)
-                    waterfall(Modifier.fillMaxWidth().height(120.dp))
+                    waterfall(Modifier.fillMaxWidth().height(if (talking) 96.dp else 120.dp))
                     Controls(decoding, actions)
                 }
             }
@@ -181,29 +207,40 @@ private fun ModeMenu(mode: Mode, onChange: (Mode) -> Unit) = Box {
 
 /** The decoded text, following the latest unless it was scrolled back. */
 @Composable
-private fun ColumnScope.Output(decoding: Decoding, nano: Boolean, actions: DecoderActions) {
+private fun Output(decoding: Decoding, modifier: Modifier, small: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val copy = remember(decoding.copy) { decoding.copy.latest(SHOWN) }
     val scroll = rememberScrollState()
     var follow by remember { mutableStateOf(true) }
-    LaunchedEffect(scroll.isScrollInProgress) {
-        if (!scroll.isScrollInProgress) follow = scroll.value >= scroll.maxValue - 40
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.isScrollInProgress }.drop(1).collect { moving ->
+            if (!moving) follow = scroll.value >= scroll.maxValue - 40
+        }
     }
     LaunchedEffect(scroll.maxValue) { if (follow) scroll.scrollTo(scroll.maxValue) }
-    Surface(Modifier.weight(1f).fillMaxWidth(), MaterialTheme.shapes.large, colors.surfaceContainer) {
+    Surface(modifier.fillMaxWidth(), MaterialTheme.shapes.large, colors.surfaceContainer) {
         SelectionContainer(Modifier.verticalScroll(scroll)) {
             Text(
                 buildAnnotatedString {
-                    doubted(copy, colors.tertiary, colors.error)
+                    doubted(copy.text, copy.sure, colors.tertiary, colors.error)
                     withStyle(SpanStyle(color = colors.onSurfaceVariant)) { append(decoding.pending.text) }
                 },
-                Modifier.fillMaxWidth().padding(16.dp).semantics { contentDescription = "Decoded text" },
-                style = copyStyle,
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp, if (small) 12.dp else 16.dp)
+                    .semantics { contentDescription = "Decoded text" },
+                style = if (small) copyStyle.copy(fontSize = 16.sp, lineHeight = 24.sp) else copyStyle,
             )
         }
     }
-    val all = (decoding.copy.text + decoding.pending.text).trim()
-    if (all.isEmpty()) return
+}
+
+/** What can be done with the text. */
+@Composable
+private fun Tools(decoding: Decoding, talking: Boolean, talk: Conversation, nano: Boolean, actions: DecoderActions) {
+    val text = (decoding.copy.text + decoding.pending.text).trim()
+    val hasTalk = talking && talk.messages.isNotEmpty()
+    if (text.isEmpty() && !hasTalk) return
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (nano) {
             for ((task, icon, label) in listOf(
@@ -218,18 +255,21 @@ private fun ColumnScope.Output(decoding: Decoding, nano: Boolean, actions: Decod
             }
         }
         Spacer(Modifier.weight(1f))
-        IconButton({ actions.copy(all) }) { Symbol(R.drawable.ic_content_copy, "Copy") }
+        IconButton({
+            actions.copy(if (hasTalk) "${conversationText(talk)}\n\nDecoded text: $text" else text)
+        }) { Symbol(R.drawable.ic_content_copy, "Copy") }
         IconButton(actions::clear) { Symbol(R.drawable.ic_delete, "Clear") }
     }
 }
 
 /** Marks letters that the decoder was unsure of, as src/decoder/copy.ts. */
-private fun AnnotatedString.Builder.doubted(
-    copy: Copy,
+internal fun AnnotatedString.Builder.doubted(
+    text: String,
+    sureness: String,
     some: Color,
     much: Color,
-) = copy.text.forEachIndexed { i, char ->
-    val sure = copy.sure[i].digitToInt()
+) = text.forEachIndexed { i, char ->
+    val sure = sureness.getOrElse(i) { '9' }.digitToInt()
     when {
         char == ' ' || sure >= 9 -> append(char)
         sure >= 6 -> withStyle(SpanStyle(some)) { append(char) }
@@ -314,6 +354,9 @@ internal fun Tuning(
         }
         if (decoder.hz != null) {
             NumberSlider("Fixed pitch", "Hz", decoder.hz, 200..2800, 10) { x -> change { it.copy(hz = x) } }
+            if (settings.mode == Mode.Conversation) {
+                NumberSlider("Listen within", "Hz", decoder.within, 50..1500, 50) { x -> change { it.copy(within = x) } }
+            }
         }
         Hint(
             if (decoder.hz == null) "Follows the strongest signal. Tap a signal in the picture to stay on it."

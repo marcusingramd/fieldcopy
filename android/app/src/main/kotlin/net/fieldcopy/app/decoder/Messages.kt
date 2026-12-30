@@ -3,6 +3,7 @@ package net.fieldcopy.app.decoder
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 
 /** Decoded text, with a digit from 0 to 9 for how sure each character is. */
 @Serializable
@@ -52,8 +53,9 @@ sealed interface Message {
     data class Result(val copy: Copy, val pending: Copy, val hz: Double? = null, val wpm: Double? = null) : Message
 
     @Serializable
+    /** For the conversation. Only native code reads them. */
     @SerialName("letters")
-    data object Letters : Message
+    data class Letters(val letters: JsonArray) : Message
 
     @Serializable
     @SerialName("stats")

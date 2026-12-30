@@ -1,8 +1,9 @@
-//! What the Android app calls: the decoder, and a picture of the sound.
+//! What the Android app calls: the decoder, a picture of the sound, and who said what.
 //!
 //! Sound arrives on one thread and is decoded on another, so that a slow reading never holds up the microphone.
 
 mod picture;
+mod talk;
 
 use std::sync::{Mutex, MutexGuard};
 

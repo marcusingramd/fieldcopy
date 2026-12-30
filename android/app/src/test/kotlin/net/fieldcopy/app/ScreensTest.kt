@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlin.math.PI
@@ -23,28 +24,45 @@ import kotlin.math.abs
 import kotlin.math.sin
 import net.fieldcopy.app.data.DecoderSettings
 import net.fieldcopy.app.data.Entry
+import net.fieldcopy.app.data.LogSettings
+import net.fieldcopy.app.data.Mode
 import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.data.Theme
+import net.fieldcopy.app.decoder.Conversation
 import net.fieldcopy.app.decoder.Copy
 import net.fieldcopy.app.decoder.Decoding
 import net.fieldcopy.app.decoder.Input
+import net.fieldcopy.app.decoder.NativeTalk
+import net.fieldcopy.app.decoder.Station
 import net.fieldcopy.app.decoder.Status
+import net.fieldcopy.app.decoder.json
+import net.fieldcopy.app.log.Activation
+import net.fieldcopy.app.log.Contact
+import net.fieldcopy.app.log.Logbook
+import net.fieldcopy.app.log.Programme
+import net.fieldcopy.app.log.bandFor
 import net.fieldcopy.app.text.Availability
 import net.fieldcopy.app.text.Task
 import net.fieldcopy.app.text.Written
+import net.fieldcopy.app.ui.ActivationForm
 import net.fieldcopy.app.ui.AskHistory
+import net.fieldcopy.app.ui.ContactSheet
 import net.fieldcopy.app.ui.DecoderActions
 import net.fieldcopy.app.ui.DecoderScreen
 import net.fieldcopy.app.ui.Frame
 import net.fieldcopy.app.ui.HistoryScreen
+import net.fieldcopy.app.ui.LogActions
+import net.fieldcopy.app.ui.LogbookScreen
 import net.fieldcopy.app.ui.Page
 import net.fieldcopy.app.ui.SettingsScreen
 import net.fieldcopy.app.ui.Sound
 import net.fieldcopy.app.ui.Tuning
 import net.fieldcopy.app.ui.VALUES
 import net.fieldcopy.app.ui.WrittenText
+import net.fieldcopy.app.ui.heardFrom
 import net.fieldcopy.app.ui.theme.FieldcopyTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +90,39 @@ class ScreensTest {
         override fun change(patch: (Settings) -> Settings) { called += patch(Settings()).toString() }
         override fun write(task: Task) { called += task.name }
         override fun closeWritten() {}
+        override fun log(station: Station) { called += "log ${station.call}" }
+    }
+    private val logging = object : LogActions {
+        override fun change(patch: (Settings) -> Settings) { called += "change" }
+        override fun save(contact: Contact) { called += "save ${contact.call} ${contact.band}" }
+        override fun delete(contact: Contact) { called += "delete ${contact.call}" }
+        override fun save(activation: Activation) { called += "save ${activation.references} ${activation.to != null}" }
+        override fun delete(activation: Activation) { called += "delete" }
+        override fun importLog() { called += "import" }
+        override fun export(name: String, text: String) { called += name }
+        override fun countryOf(call: String) = "United States"
+    }
+
+    /** What the core makes of made-up letters, so that this shows what the app would. */
+    private val talk by lazy {
+        val said = listOf(
+            0 to "CQ CQ DE K1ABC K1ABC K",
+            1 to "K1ABC DE W2XYZ W2XYZ KN",
+            0 to "W2XYZ DE K1ABC GM TNX FER CALL UR RST 579 579 NAME IS BOB BOB QTH BOSTON BOSTON MA HW CPY? W2XYZ DE K1ABC KN",
+            1 to "K1ABC DE W2XYZ R R FB BOB UR RST 599 599 NAME IS ANN ANN QTH ALBANY NY WX CLEAR ES COLD RIG KX3 5 W K1ABC DE W2XYZ KN",
+        )
+        var utc = 1_798_632_840_000.0
+        val letters = said.flatMap { (who, text) ->
+            text.mapIndexed { i, char ->
+                val gap = if (i == 0) 2.5 else if (char == ' ' || text[i - 1] == ' ') 0.45 else 0.18
+                utc += gap * 1000 + 180
+                val space = char == ' '
+                val sure = if (i % 37 == 20) 0.7 else 0.99
+                """{"char":"$char","utc":$utc,"gap":$gap,"hz":${if (space) null else 612 + who * 24},"level":${
+                    if (space) null else 22 - who * 6},"dit":${if (space) null else if (who == 0) 0.057 else 0.065},"sure":$sure}"""
+            }
+        }
+        json.decodeFromString<Conversation>(NativeTalk.hear(NativeTalk.open(""), "[${letters.joinToString()}]")!!)
     }
     private val text = "CQ CQ DE K1ABC K1ABC K  K1ABC DE W2XYZ W2XYZ KN  W2XYZ DE K1ABC GM TNX FE R CALL UR RST 579 579 " +
         "NAME IS BOB BOB QTH BOSTPN BOSTON MA HW CPY? W2XYZ DE K1ABC KN "
@@ -117,8 +168,8 @@ class ScreensTest {
     }
 
     @Composable
-    private fun Decoder(decoding: Decoding, written: Written? = null, sound: Sound = sound()) =
-        DecoderScreen(decoding, Settings(nano = true), sound, listOf(Input("a", "Microphone"), Input("b", "USB")), true, written, actions)
+    private fun Decoder(decoding: Decoding, written: Written? = null, sound: Sound = sound(), mode: Mode = Mode.Fast) =
+        DecoderScreen(decoding, talk, Settings(nano = true, mode = mode), sound, listOf(Input("a", "Microphone"), Input("b", "USB")), true, written, actions)
 
     @Test
     fun decoder() {
@@ -150,6 +201,103 @@ class ScreensTest {
         show(Page.Decoder) { Decoder(listening, sound = sound) }
         rule.mainClock.advanceTimeBy(500)
         save("decoder-tablet")
+    }
+
+    private fun conversation(name: String, theme: Theme = Theme.Light) {
+        val sound = sound()
+        assertEquals(listOf("K1ABC", "W2XYZ"), talk.stations.map { it.call })
+        rule.mainClock.autoAdvance = false
+        show(Page.Decoder, theme) { Decoder(listening, sound = sound, mode = Mode.Conversation) }
+        rule.mainClock.advanceTimeBy(500)
+        save(name)
+    }
+
+    @Test
+    fun conversation() {
+        conversation("conversation")
+        rule.onNodeWithContentDescription("Log W2XYZ").performClick()
+        assertEquals("log W2XYZ", called.last())
+        val draft = heardFrom(talk.stations[1], talk, "K1ABC")
+        assertEquals(listOf("W2XYZ", "Ann", "579", "599"), listOf(draft.call, draft.name, draft.sent, draft.received))
+    }
+
+    @Test
+    fun conversationDark() = conversation("conversation-dark", Theme.Dark)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun conversationTablet() = conversation("conversation-tablet")
+
+    private val log: Logbook
+        get() {
+            val now = System.currentTimeMillis().let { it - it % 86_400_000 + 53_000_000 }
+            fun contact(i: Int, call: String, name: String, place: String, khz: Double, reference: String = "", on: String? = "a") =
+                Contact("$i", now - i * 420_000L - (if (on == null) 86_400_000 * 3 else 0), call, khz, bandFor(khz), "CW", "599", "579", name, place, reference, "", "K1XYZ", on)
+            return Logbook(
+                ready = true,
+                contacts = listOf(
+                    contact(0, "W2XYZ", "Ann", "Albany", 14060.0),
+                    contact(1, "VK7WW", "", "", 14060.0),
+                    contact(2, "K4ABC", "Jim", "Atlanta", 14061.5, "US-2150"),
+                    contact(3, "DL1ABC", "Hans", "Berlin", 14060.0),
+                    contact(4, "G4XYZ", "", "", 7030.0, on = null),
+                    contact(5, "N7ABC", "Sue", "Boise", 10116.0, on = null),
+                ).sortedByDescending(Contact::time),
+                activations = listOf(
+                    Activation("a", Programme.Pota, listOf("US-0001"), "K1XYZ", now - 3_600_000),
+                    Activation("b", Programme.Sota, listOf("W1/HA-001"), "K1XYZ/P", now - 86_400_000L * 40, now - 86_400_000L * 40 + 3_600_000),
+                ),
+            )
+        }
+    private val own = LogSettings("K1XYZ", "14.060")
+
+    @Test
+    fun logbook() {
+        show(Page.Logbook) { LogbookScreen(log, own, null, {}, logging) }
+        save("logbook")
+        rule.onNodeWithText("Parks and summits").performClick()
+        rule.onNodeWithText("W1/HA-001").performClick()
+        save("logbook-places")
+        rule.onNodeWithText("Export").performClick()
+        rule.onNodeWithText("Finish").performClick()
+        assertEquals("save [US-0001] true", called.last())
+        assertTrue(called[0].startsWith("K1XYZ-P@W1-HA-001-"))
+    }
+
+    @Test
+    fun logbookEmpty() {
+        show(Page.Logbook) { LogbookScreen(Logbook(ready = true), LogSettings(), null, {}, logging) }
+        save("logbook-empty")
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun logbookTablet() {
+        show(Page.Logbook) { LogbookScreen(log, own, null, {}, logging) }
+        save("logbook-tablet")
+        rule.onNodeWithText("Callsign").performTextInput("k9zz")
+        rule.onNodeWithText("Log contact").performClick()
+        assertEquals(listOf("save K9ZZ 20 m", "change"), called)
+    }
+
+    @Test
+    fun contact() {
+        val draft = heardFrom(talk.stations[1], talk, "K1ABC").copy(khz = 14060.0)
+        sheet { ContactSheet(draft, log, own, logging, {}, {}) { c, _ -> called += c.call } }
+        save("contact")
+        rule.onNodeWithText("Log contact").performClick()
+        assertEquals(listOf("W2XYZ"), called)
+    }
+
+    @Test
+    fun activation() {
+        sheet { ActivationForm(null, "K1XYZ") { called += "${it.references}" } }
+        rule.onNodeWithText("Start").performClick()
+        rule.onNodeWithText("Enter a reference such as US-0001").assertExists()
+        rule.onNodeWithText("Park reference").performTextInput("us-0001, us-0002")
+        save("activation")
+        rule.onNodeWithText("Start").performClick()
+        assertEquals(listOf("[US-0001, US-0002]"), called)
     }
 
     @Test

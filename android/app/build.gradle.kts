@@ -57,7 +57,20 @@ val buildCoreForTests = tasks.register<Exec>("buildCoreForTests") {
 }
 tasks.withType<Test>().configureEach {
     dependsOn(buildCoreForTests)
+    // Only one class loader can have the library, and Robolectric has its own.
+    setForkEvery(1)
     systemProperty("java.library.path", "$target/quick")
+}
+
+/** Copies the table of countries that the site uses. */
+abstract class TableTask : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val table: RegularFileProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        table.get().asFile.copyTo(output.get().asFile.resolve("entities.ts"), overwrite = true)
+    }
 }
 
 /** Builds the decoder in ../core for phones. */
@@ -93,11 +106,15 @@ androidComponents {
             sources.from(
                 fileTree("../core") { exclude("target") },
                 fileTree("../../src-tauri/decoder"),
-                fileTree("../../src/decoder") { include("*.onnx") },
+                fileTree("../../src/decoder") { include("*.onnx", "words/*.txt") },
             )
             ndk = androidComponents.sdkComponents.ndkDirectory
             profile = providers.gradleProperty("coreProfile").orElse("release")
         }
+        val copy = tasks.register<TableTask>("copyTableFor${variant.name.replaceFirstChar(Char::uppercase)}") {
+            table = rootProject.file("../src/shack/entities.ts")
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(copy, TableTask::output)
         variant.sources.jniLibs?.addGeneratedSourceDirectory(task, CoreTask::output)
     }
 }

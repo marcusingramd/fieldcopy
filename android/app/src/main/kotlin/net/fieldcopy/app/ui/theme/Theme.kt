@@ -24,7 +24,7 @@ private val sans = FontFamily(
         )
     },
 )
-private val mono = FontFamily(Font(R.font.plex_mono, FontWeight.Medium))
+val mono = FontFamily(Font(R.font.plex_mono, FontWeight.Medium))
 
 /** Decoded text. */
 val copyStyle = TextStyle(fontFamily = mono, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 32.sp)

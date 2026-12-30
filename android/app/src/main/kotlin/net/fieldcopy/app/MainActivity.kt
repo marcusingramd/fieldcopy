@@ -5,12 +5,16 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -24,39 +28,82 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import net.fieldcopy.app.data.History
+import net.fieldcopy.app.data.Mode
 import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.data.Store
 import net.fieldcopy.app.decoder.Input
 import net.fieldcopy.app.decoder.Inputs
 import net.fieldcopy.app.decoder.Listener
+import net.fieldcopy.app.decoder.Station
+import net.fieldcopy.app.decoder.Talker
+import net.fieldcopy.app.decoder.conversationText
+import net.fieldcopy.app.log.Activation
+import net.fieldcopy.app.log.Contact
+import net.fieldcopy.app.log.Countries
+import net.fieldcopy.app.log.Log
 import net.fieldcopy.app.text.Availability
 import net.fieldcopy.app.text.Nano
 import net.fieldcopy.app.text.Task
 import net.fieldcopy.app.ui.AskHistory
+import net.fieldcopy.app.ui.ContactSheet
 import net.fieldcopy.app.ui.DecoderActions
 import net.fieldcopy.app.ui.DecoderScreen
+import net.fieldcopy.app.ui.Draft
 import net.fieldcopy.app.ui.Frame
 import net.fieldcopy.app.ui.HistoryScreen
+import net.fieldcopy.app.ui.LogActions
+import net.fieldcopy.app.ui.LogbookScreen
 import net.fieldcopy.app.ui.Page
 import net.fieldcopy.app.ui.SettingsScreen
 import net.fieldcopy.app.ui.Sound
+import net.fieldcopy.app.ui.contactsIn
+import net.fieldcopy.app.ui.heardFrom
 import net.fieldcopy.app.ui.theme.FieldcopyTheme
 import net.fieldcopy.app.ui.theme.isDark
 
-class MainActivity : ComponentActivity(), DecoderActions {
+class MainActivity : ComponentActivity(), DecoderActions, LogActions {
     private val inputs = mutableStateOf(emptyList<Input>())
     private var writing: Job? = null
+
+    /** What is about to be saved to a file. */
+    private var exported = ""
+    private val message = mutableStateOf<String?>(null)
+    private val draft = mutableStateOf<Draft?>(null)
+    private val countries by lazy { Countries.load(this) }
+
+    // Phones don't know the type of ADIF files, and would not let one be chosen by it.
+    private val chooseFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) lifecycleScope.launch(Dispatchers.IO) {
+            val text = runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }
+            val added = text.getOrNull()?.let(Log::import)
+            message.value = if (added == null) "No contacts found. Choose an ADIF file (.adi)." else listOfNotNull(
+                "${contactsIn(added.added)} added.",
+                if (added.known > 0) "${added.known} already in the log." else null,
+                if (added.skipped > 0) "${added.skipped} left out, with no callsign or time." else null,
+            ).joinToString(" ")
+        }
+    }
+    private val createFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val text = exported
+        if (uri != null) lifecycleScope.launch(Dispatchers.IO) {
+            val saved = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.encodeToByteArray()) } }
+            message.value = if (saved.isSuccess) "File saved." else "The file couldn't be saved."
+        }
+    }
 
     /** The notification has a button to stop. Listening also works if it isn't allowed. */
     private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
         if (answers[Manifest.permission.RECORD_AUDIO] == true) Listener.start(this) else Listener.denied()
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.open(this)
         History.open(this)
+        Log.open(this)
         Listener.load(Store.settings.value.mode)
+        followConversation()
         lifecycleScope.launch(Dispatchers.IO) { History.load() }
         setContent {
             val settings by Store.settings.collectAsStateWithLifecycle()
@@ -78,7 +125,12 @@ class MainActivity : ComponentActivity(), DecoderActions {
                             val decoding by Listener.decoding.collectAsStateWithLifecycle()
                             val written by Nano.written.collectAsStateWithLifecycle()
                             val able = settings.nano && nano is Availability.Ready
-                            DecoderScreen(decoding, settings, sound, inputs.value, able, written, this)
+                            val talk by Talker.conversation.collectAsStateWithLifecycle()
+                            DecoderScreen(decoding, talk, settings, sound, inputs.value, able, written, this)
+                        }
+                        Page.Logbook -> {
+                            val log by Log.log.collectAsStateWithLifecycle()
+                            LogbookScreen(log, settings.log, message.value, { message.value = null }, this)
                         }
                         Page.History -> {
                             val entries by History.entries.collectAsStateWithLifecycle()
@@ -92,8 +144,22 @@ class MainActivity : ComponentActivity(), DecoderActions {
                             BuildConfig.VERSION_NAME,
                             ::change,
                             onDownload = { lifecycleScope.launch { Nano.download() } },
-                            onDeleteHistory = { lifecycleScope.launch(Dispatchers.IO) { History.deleteAll() } },
+                            onDeleteHistory = {
+                                Talker.deleteKept()
+                                lifecycleScope.launch(Dispatchers.IO) { History.deleteAll() }
+                            },
                         )
+                    }
+                }
+                draft.value?.let { heard ->
+                    val log by Log.log.collectAsStateWithLifecycle()
+                    val close = { draft.value = null }
+                    ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(true)) {
+                        ContactSheet(heard, log, settings.log, this@MainActivity, {}, close) { contact, _ ->
+                            save(contact)
+                            close()
+                            Toast.makeText(this@MainActivity, "${contact.call} logged", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
                 if (settings.history == null) AskHistory { keep -> change { it.copy(history = keep) } }
@@ -137,14 +203,46 @@ class MainActivity : ComponentActivity(), DecoderActions {
         if (now.mode != before.mode) {
             Listener.stop(this)
             Listener.load(now.mode)
+            followConversation()
         }
+        if (now.history != before.history) Talker.keep(now.history == true)
     }
 
     override fun write(task: Task) {
         val decoding = Listener.decoding.value
+        val talk = Talker.conversation.value
+        // Who said what helps with a summary.
+        val sorted = task == Task.Summarize && Store.settings.value.mode == Mode.Conversation && talk.messages.isNotEmpty()
+        val text = if (sorted) conversationText(talk) else decoding.copy.text + decoding.pending.text
         writing?.cancel()
-        writing = lifecycleScope.launch { Nano.write(task, decoding.copy.text + decoding.pending.text) }
+        writing = lifecycleScope.launch { Nano.write(task, text) }
     }
+
+    private fun followConversation() {
+        val settings = Store.settings.value
+        if (settings.mode == Mode.Conversation) Talker.open(this, settings.history == true)
+    }
+
+    override fun log(station: Station) {
+        draft.value = heardFrom(station, Talker.conversation.value, Store.settings.value.log.call)
+    }
+
+    override fun save(contact: Contact) = Log.put(contacts = listOf(contact))
+
+    override fun delete(contact: Contact) = Log.deleteContact(contact.id)
+
+    override fun save(activation: Activation) = Log.put(activations = listOf(activation))
+
+    override fun delete(activation: Activation) = Log.deleteActivation(activation.id)
+
+    override fun importLog() = chooseFile.launch(arrayOf("*/*"))
+
+    override fun export(name: String, text: String) {
+        exported = text
+        createFile.launch(name)
+    }
+
+    override fun countryOf(call: String) = countries.of(call)
 
     override fun closeWritten() {
         writing?.cancel()

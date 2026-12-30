@@ -4,6 +4,8 @@ set -u
 app=net.fieldcopy.app
 adb install -r "$1" || exit 1
 for p in RECORD_AUDIO POST_NOTIFICATIONS; do adb shell pm grant $app android.permission.$p; done
+# Messages about other apps on the emulator would cover this one.
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 adb shell am start -W -n $app/.MainActivity
 
@@ -26,7 +28,7 @@ press() {
     fi
     sleep 3
   done
-  echo "Nothing says $1"
+  echo "Nothing says $1. In front: $(adb shell dumpsys window | grep -m1 mCurrentFocus)"
   return 1
 }
 
@@ -53,5 +55,18 @@ adb exec-out screencap -p > back.png
 press "Stop" || works=1
 sleep 2
 adb shell dumpsys activity services $app | grep -q 'isForeground=true' && { echo "It did not stop"; works=1; }
+
+# Conversation mode loads its own model, and the log its database.
+press "Fast" && press "Conversation" && press "Start listening" && sleep 8 || works=1
+adb exec-out screencap -p > conversation.png
+press "Stop" && press "Logbook" && press "New contact" && press "Callsign" && sleep 1 || works=1
+adb shell input text W1ABC
+press "Log contact" || works=1
+sleep 2
+adb shell am force-stop $app
+adb shell am start -W -n $app/.MainActivity > /dev/null
+press "Logbook" && press "W1ABC" || works=1
+sleep 2
+adb exec-out screencap -p > logbook.png
 adb logcat -d | grep -E "AndroidRuntime|FATAL|UnsatisfiedLink|RustStdoutStderr|DEBUG  *:|Tauri|chromium.*(ERROR|CONSOLE)" | tail -60
 exit $works

@@ -112,6 +112,7 @@ object Listener {
     }
 
     fun clear() = worker.execute {
+        if (mode == Mode.Conversation) Talker.clear()
         state.update { it.copy(copy = Copy(), pending = Copy(), stats = null) }
     }
 
@@ -146,6 +147,7 @@ object Listener {
         }
         session?.end()
         session = null
+        Talker.ended()
     }
 
     private fun tick() {
@@ -175,7 +177,7 @@ object Listener {
                     }
                 }
                 is Message.Measured -> state.update { it.copy(stats = message.stats) }
-                Message.Letters -> {}
+                is Message.Letters -> Talker.hear(message.letters)
             }
         }
     }

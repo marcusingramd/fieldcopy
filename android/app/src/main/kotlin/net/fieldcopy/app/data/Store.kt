@@ -17,6 +17,14 @@ enum class Mode(val id: String, val label: String, val text: String) {
     @SerialName("fast")
     Fast("fast", "Fast", "Shows each letter as soon as it ends."),
 
+    @SerialName("conversation")
+    Conversation(
+        "conversation",
+        "Conversation",
+        "Works out which station is sending and shows the contact as a chat, with times in UTC, callsigns, names and " +
+            "reports.",
+    ),
+
     @SerialName("accurate")
     Accurate(
         "accurate",
@@ -46,10 +54,17 @@ data class DecoderSettings(
 @Serializable
 enum class Theme(val label: String) { System("System"), Light("Light"), Dark("Dark") }
 
+/** What a new contact starts with. */
+@Serializable
+data class LogSettings(val call: String = "", val frequency: String = "", val mode: String = "CW")
+
 @Serializable
 data class Settings(
     val mode: Mode = Mode.Fast,
     val decoder: DecoderSettings = DecoderSettings(),
+    /** Whether to write out abbreviations in conversations. */
+    val plain: Boolean = true,
+    val log: LogSettings = LogSettings(),
     val input: String = "",
     /** Whether to keep decoded text, or null until that was asked. */
     val history: Boolean? = null,

@@ -4,12 +4,16 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import net.fieldcopy.app.data.DecoderSettings
 import net.fieldcopy.app.data.Mode
+import net.fieldcopy.app.decoder.Conversation
 import net.fieldcopy.app.decoder.Copy
 import net.fieldcopy.app.decoder.Details
 import net.fieldcopy.app.decoder.Message
 import net.fieldcopy.app.decoder.Native
+import net.fieldcopy.app.decoder.NativeTalk
 import net.fieldcopy.app.decoder.json
 import net.fieldcopy.app.ui.VALUES
 import org.junit.Assert.assertEquals
@@ -31,6 +35,9 @@ class DecodeTest {
         }
     }
 
+    /** What was sorted by the end of the last decoding. */
+    private var talk = Conversation()
+
     private fun decode(mode: Mode): String {
         val handle = Native.open("\"${mode.id}\"")
         assertTrue(handle != 0L)
@@ -38,8 +45,10 @@ class DecodeTest {
         assertEquals("[]", Native.set(handle, json.encodeToString(DecoderSettings())))
         var copy = Copy()
         var pending = Copy()
+        val letters = mutableListOf<JsonElement>()
         fun take(messages: String?) {
             for (message in json.decodeFromString(ListSerializer(Message.serializer()), messages!!)) {
+                if (message is Message.Letters) letters.addAll(message.letters)
                 if (message !is Message.Result) continue
                 copy += message.copy
                 pending = message.pending
@@ -55,11 +64,27 @@ class DecodeTest {
         assertTrue(Native.picture(handle, FloatArray(60 * VALUES)) > 0)
         take(Native.end(handle, sound.size * 1000.0 / RATE))
         Native.close(handle)
+        if (letters.isNotEmpty()) {
+            val sorter = NativeTalk.open("")
+            talk = json.decodeFromString(NativeTalk.hear(sorter, JsonArray(letters).toString())!!)
+            // Goes on from what was kept.
+            val again = NativeTalk.open(NativeTalk.memory(sorter)!!)
+            assertEquals(talk, json.decodeFromString<Conversation>(NativeTalk.hear(again, "[]")!!))
+            NativeTalk.forget(again)
+            assertEquals(Conversation(), json.decodeFromString<Conversation>(NativeTalk.hear(again, "[]")!!))
+        }
         return (copy + pending).text.trim()
     }
 
     @Test
     fun fast() = assertEquals("CQ DE K1ABC K", decode(Mode.Fast))
+
+    @Test
+    fun conversation() {
+        assertEquals("CQ DE K1ABC K", decode(Mode.Conversation))
+        assertEquals("K1ABC", talk.stations.single().call)
+        assertEquals("Calling any station this is K1ABC over", talk.plain.single().joinToString(" ") { it.text })
+    }
 
     @Test
     fun accurate() = assertEquals("CQ DE K1ABC K", decode(Mode.Accurate))
