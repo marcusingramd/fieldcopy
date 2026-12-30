@@ -1,9 +1,23 @@
+import { execSync } from 'node:child_process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+/** The date of the last change and its commit, such as 2026.12.30 (a1b2c3d). */
+function version() {
+  try {
+    const [date, commit] = execSync('TZ=UTC git log -1 --date=format-local:%Y.%m.%d --format="%cd %H"')
+      .toString()
+      .split(' ')
+    return `${date} (${commit.slice(0, 7)})`
+  } catch {
+    return 'unknown'
+  }
+}
+
 export default defineConfig({
   base: './',
+  define: { 'import.meta.env.VITE_VERSION': JSON.stringify(version()) },
   plugins: [
     react(),
     VitePWA({

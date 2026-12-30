@@ -334,6 +334,7 @@ export function App() {
               marcusingramd/morse-trainer
             </Link>{' '}
             on GitHub
+            <div>Version {import.meta.env.VITE_VERSION}</div>
           </footer>
           <nav className={s.bottomNav}>
             {PAGES.map((p) => (
