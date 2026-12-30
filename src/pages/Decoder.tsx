@@ -413,7 +413,7 @@ export function Decoder() {
         <div className={mergeClasses(s.column, talking ? s.left : s.right)}>
           <Recordings recordings={recordings} unsaved={unsaved} onDelete={deleteRecording} />
           <Boxes>
-            <Box title="Settings" open>
+            <Box title="Settings">
               <div className={s.controls}>
                 {!shared && inputs.length > 1 && (
                   <Select
