@@ -19,7 +19,7 @@ texts() {
 press() {
   for _ in $(seq 20); do
     adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-    at=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -E "text=\"$1\"" | grep -oE 'bounds="[^"]+"' | tail -1 | grep -oE '[0-9]+' | tr '\n' ' ')
+    at=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -E "(text|content-desc|hint)=\"$1\"" | grep -oE 'bounds="[^"]+"' | tail -1 | grep -oE '[0-9]+' | tr '\n' ' ')
     if [ -n "$at" ]; then
       set -- "$1" $at
       adb shell input tap $((($2 + $4) / 2)) $((($3 + $5) / 2))
@@ -29,6 +29,7 @@ press() {
     sleep 3
   done
   echo "Nothing says $1. In front: $(adb shell dumpsys window | grep -m1 mCurrentFocus)"
+  texts
   return 1
 }
 
@@ -60,8 +61,11 @@ adb shell dumpsys activity services $app | grep -q 'isForeground=true' && { echo
 # Conversation mode loads its own model, and the log its database.
 press "Fast" && press "Conversation" && press "Start listening" && sleep 8 || works=1
 adb exec-out screencap -p > conversation.png
-press "Stop" && press "Logbook" && press "New contact" && press "Callsign" && sleep 1 || works=1
+press "Stop" && press "Logbook" && press "New contact" && sleep 2 && press "Callsign" && sleep 1 || works=1
 adb shell input text W1ABC
+sleep 1
+adb exec-out screencap -p > contact.png
+adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent KEYCODE_BACK && sleep 1
 press "Log contact" || works=1
 sleep 2
 adb shell am force-stop $app

@@ -147,7 +147,8 @@ fun LogbookScreen(log: Logbook, settings: LogSettings, message: String?, onMessa
             floatingActionButton = {
                 if (!wide && log.ready) ExtendedFloatingActionButton(
                     { Text("New contact") },
-                    { Symbol(R.drawable.ic_add) },
+                    // Screen readers only read the icon of this button.
+                    { Symbol(R.drawable.ic_add, "New contact") },
                     { sheet = Sheet.Edit(Draft()) },
                 )
             },

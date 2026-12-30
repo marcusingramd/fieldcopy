@@ -275,6 +275,7 @@ class ScreensTest {
     fun logbookEmpty() {
         show(Page.Logbook) { LogbookScreen(Logbook(ready = true), LogSettings(), null, {}, logging) }
         save("logbook-empty")
+        rule.onNodeWithContentDescription("New contact").assertExists()
     }
 
     @Test
