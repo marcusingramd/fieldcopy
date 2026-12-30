@@ -498,6 +498,11 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
   /** Names that a station gave as its own. */
   const own = stations.map(() => new Set<string>())
   const introduces = (turn: Turn, at: number) => INTRODUCES.has(turn.words[at - 1]?.text)
+  /** The same for a name sent several times. */
+  const introducesAny = (turn: Turn, at: number) => {
+    while (turn.words[at - 1]?.label === 'name') at--
+    return introduces(turn, at)
+  }
   /** Whether a station's callsign was heard more than once, from itself or from others. */
   const certain = ({ id, call }: Station) => {
     const heard = turns.flatMap((t) => (t.station === id ? t.own : t.other))
@@ -521,22 +526,29 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
           .some(
             (t) =>
               t.station === partner &&
-              groups(t.words, 'name', ' ').some((g) => g.text === text && !introduces(t, g.at)),
+              groups(t.words, 'name', ' ').some((g) => g.text === text && !introducesAny(t, g.at)),
           )
       if (!introduced && !said.has(text) && repeated()) introduced = true
       said.add(text)
-      const name = text.replace(/ ?[/.,?].*$/, '')
+      const name = once(text.replace(/ ?[/.,?].*$/, ''))
       if (!name) continue
       const whose = introduced ? turn.station : partner
       if (whose === undefined) continue
       // Sent again but read another way, as in MAI MAT, is not a second name.
       const parts = name.split(' ')
-      const again = parts.some((p, k) => k > 0 && p.slice(0, 2) === parts[k - 1].slice(0, 2))
+      const again =
+        new Set(parts).size < parts.length || parts.some((p, k) => k > 0 && p.slice(0, 2) === parts[k - 1].slice(0, 2))
       const found = again ? parts : [name]
       names[whose].push(...found)
       if (introduced) found.forEach((n) => own[whose].add(n))
     }
-    places[turn.station].push(...groups(turn.words, 'place', ' ').map((g) => once(g.text.replace(FROM, ''))))
+    places[turn.station].push(
+      ...groups(turn.words, 'place', ' ').map((g) => {
+        const place = once(g.text.replace(FROM, ''))
+        // Sent slowly, as in C T.
+        return /^[A-Z]( [A-Z]){1,2}$/.test(place) ? place.replaceAll(' ', '') : place
+      }),
+    )
     const report = agreed(reports(turn.words))
     if (report && partner !== undefined) stations[partner].report = report
     if (!addressed || !isCall(addressed) || partner === undefined) return

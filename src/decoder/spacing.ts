@@ -23,6 +23,10 @@ const CALL = /^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9]{1,2}[A-Z]{1,3}$/
 const CALLING = /^(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9]{1,2}[A-Z]/
 /** For cutting a run such as K1ABCDEW2XYZ anywhere but around the DE. */
 const RUN_ON = 6
+/** What a DE before a known callsign makes up for, so that it is found after garbled letters too. */
+const SIGNS = 10
+/** For adding a space inside a known callsign. */
+const BROKEN = 4
 const REPORT = /^[1-5][1-9N][9N]$/
 const NUMBER = /^[0-9]+[A-Z]?$/
 /** Often sent as a word of their own. */
@@ -46,6 +50,21 @@ function runOn(piece: string, rest: string, spaced: boolean): boolean {
       : ['', '']
   return CALL.test(call) && CALLING.test(next) && !next.startsWith(call)
 }
+
+const isCall = (text: string) => text.length > 3 && CALL.test(text)
+const CLOSING = 'TU'
+
+/** Whether a callsign that is heard on its own elsewhere has run together with the TU after it. */
+const closes = (piece: string, heard: Map<string, number>) =>
+  piece.endsWith(CLOSING) && !heard.has(piece) && isCall(piece.slice(0, -2)) && heard.has(piece.slice(0, -2))
+
+/** The callsign heard on its own elsewhere that some letters start with, if any. */
+const known = (rest: string, heard: Map<string, number>) =>
+  [6, 5, 4].map((n) => rest.slice(0, n)).find((call) => isCall(call) && heard.has(call))
+
+/** Whether the text ends with such a callsign, so that its last letters aren't a DE. */
+const endsKnown = (text: string, heard: Map<string, number>) =>
+  [6, 5, 4].some((n) => isCall(text.slice(-n)) && heard.has(text.slice(-n)))
 
 /** How unlikely a word is, with those heard on their own elsewhere in the conversation more likely. */
 function costOf(
@@ -113,15 +132,27 @@ export function respace(letters: Letter[], readings: Reading[]): Spaced {
           (!start || spaced[start]) && (end === at.length || spaced[end]),
           dropped > 0,
         )
-        const cut = runOn(piece, text.slice(end), end < at.length && spaced[end]) ? RUN_ON : 0
+        const cut = runOn(piece, text.slice(end), end < at.length && spaced[end]) || closes(piece, heard) ? RUN_ON : 0
         const added = (k: number) => k > 0 && k < at.length && !spaced[k]
+        const signs =
+          piece === 'DE' && added(start) && known(text.slice(end), heard) && !endsKnown(text.slice(0, end), heard)
+            ? SIGNS
+            : 0
+        const broken =
+          added(end) &&
+          !(isCall(piece) && heard.has(piece)) &&
+          (known(text.slice(start), heard)?.length ?? 0) > piece.length
+            ? BROKEN
+            : 0
         const dear = text.slice(back[start], start) === DEAR && piece.length > 3
         const odd = strange && ((added(start) && !dear) || added(end)) ? STRANGE : 0
         const total =
           best[start] +
           (dear && strange ? cost / 2 : cost) +
           odd +
-          cut +
+          cut -
+          signs +
+          broken +
           dropped +
           (strange ? glued : 0) +
           (added(start) ? ADD - longer[start] : 0)

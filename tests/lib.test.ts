@@ -49,6 +49,7 @@ test('spaces go where they make words', () => {
   }
   expect(space('RZ6ODER8TS GM')).toBe('RZ6O DE R8TS GM')
   expect(space('ON6FTDEN1TO')).toBe('ON6FT DE N1TO')
+  expect(space('KA1W UR 599 OVMDEKA1WTUEE')).toBe('KA1W UR 599 OVM DE KA1W TU EE')
   expect(space('CQ DE K1ADE K1ADE')).toBe('CQ DE K1ADE K1ADE')
   expect(space('TNXFER THE QSO')).toBe('TNX FER THE QSO')
   expect(space('ES NOTE UR PWR FROM A SMALL PLACE')).toBe('ES NOTE UR PWR FROM A SMALL PLACE')
