@@ -1,11 +1,14 @@
 import { MORSE } from '../lib/morse'
-import { digit, type Copy } from './copy'
+import { NO_COPY, digit, type Copy } from './copy'
 import type { Label, Letter, Reading } from './reader'
 import { ABBREVIATIONS } from './plain'
+import { copiesOf, distance, likeliest, similar } from './repeats'
 import type { Spaced } from './spacing'
 
 export interface Word extends Copy {
   label: Label
+  /** What it most likely was, going by the other times it was sent. */
+  meant?: Copy
 }
 
 export interface Station {
@@ -58,21 +61,14 @@ const UNSIGNED = 0.4
 /** Turns with little to go by only become a new station if they fit none at all. */
 const UNCLEAR = -4
 const PASSES = 3
+/** What it is worth that a callsign, name or report is likely in itself, in the scores of `likeliest`. */
+const VALID = 6
+/** The confidence of a letter that comes from another time it was sent. */
+const UNSURE = '6'
 
 const middle = (values: number[]) =>
   values.length ? values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] : null
 const known = (values: (number | null)[]) => values.filter((v) => v !== null)
-
-export function distance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i]
-    for (let j = 1; j <= b.length; j++)
-      next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)))
-    row = next
-  }
-  return row[b.length]
-}
 
 /** A prefix, a digit and a suffix, perhaps with something after a slash. */
 const CALL = /^(?:[A-Z0-9]{1,3}\/)?(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9]{1,2}[A-Z]{1,4}(?:\/[A-Z0-9]{1,3})?$/
@@ -204,42 +200,48 @@ function toWords(letters: Letter[], readings: Reading[]): Word[] {
   return words
 }
 
+interface Group extends Copy {
+  at: number
+  words: Word[]
+}
+
 /** Words of one kind that belong together, such as the parts of a place or of a callsign sent with a gap. */
-function groups(words: Word[], label: Label, joiner: string): { text: string; at: number }[] {
-  const out: { text: string; at: number }[] = []
+function groups(words: Word[], label: Label, joiner: string): Group[] {
+  const out: Group[] = []
   words.forEach((w, i) => {
     if (w.label !== label) return
     const last = out.at(-1)
     const joins =
       last && words[i - 1]?.label === label && (joiner || (!isCall(last.text) && isCall(last.text + w.text)))
     // The same thing is often sent twice.
-    if (joins && w.text !== words[i - 1].text) last.text += joiner + w.text
-    else out.push({ text: w.text, at: i })
+    if (joins && w.text !== words[i - 1].text) {
+      last.text += joiner + w.text
+      last.sure += (joiner && '9') + w.sure
+      last.words.push(w)
+    } else out.push({ text: w.text, sure: w.sure, at: i, words: [w] })
   })
   return out
-}
-
-/** Something of several words that was sent twice, once. */
-function once(text: string): string {
-  const words = text.split(' ')
-  const half = words.length / 2
-  return words.slice(0, half).join(' ') === words.slice(half).join(' ') ? words.slice(0, half).join(' ') : text
 }
 
 /** Words that come before someone's own name. */
 const INTRODUCES = new Set(['NAME', 'OP', 'NM', 'HANDLE', 'IS', 'HR', 'AM'])
 
 /** The signal reports in some words. One can be sent with a gap in it, and is often sent twice. */
-function reports(words: Word[]): string[] {
-  const out: string[] = []
-  let part = ''
-  for (const { text, label } of words) {
+function reports(words: Word[]): Copy[] {
+  const out: Copy[] = []
+  let part: Copy = NO_COPY
+  for (const { text, sure, label } of words) {
     const digits = text.replaceAll('N', '9')
-    part = label !== 'report' ? '' : digits.length < 3 && part.length < 3 ? part + digits : digits
-    if (/^[1-5][1-9]9$/.test(part)) out.push(part)
+    const goesOn = digits.length < 3 && part.text.length < 3
+    part =
+      label !== 'report'
+        ? NO_COPY
+        : { text: (goesOn ? part.text : '') + digits, sure: (goesOn ? part.sure : '') + sure }
+    if (part.text.length === 3) out.push(part)
   }
   return out
 }
+const isReport = (text: string) => /^[1-5][1-9]9$/.test(text)
 
 interface Turn {
   first: number
@@ -258,6 +260,8 @@ interface Turn {
   /** The callsigns it gives as its own and as the other's. */
   own: string[]
   other: string[]
+  /** Every callsign in it, with how sure each letter is. */
+  calls: Copy[]
   station: number
 }
 
@@ -310,18 +314,21 @@ function starts(letters: Letter[], readings: Reading[]): number[] {
 const SIGNS = new Set(['DE', 'CQ', 'TEST'])
 
 /** A callsign after DE is the sender's own. With one of those, any other callsign is someone else's. */
-function callsigns(words: Word[]): { own: string[]; other: string[]; signed: boolean } {
+function callsigns(words: Word[]): Pick<Turn, 'own' | 'other' | 'calls' | 'signed'> {
   const own = groups(words, 'from', '')
-  const other = groups(words, 'to', '').map((g) => g.text)
+  const to = groups(words, 'to', '')
+  const other = to.map((g) => g.text)
+  const calls = [...own, ...to]
   const signed = own.filter(({ text, at }) => {
     while (at && words[at - 1].text === text) at--
     return SIGNS.has(words[at - 1]?.text) && isCall(text)
   })
-  if (!signed.length) return { own: own.map((g) => g.text), other, signed: false }
+  if (!signed.length) return { own: own.map((g) => g.text), other, calls, signed: false }
   const mine = (text: string) => !isCall(text) || signed.some((s) => sameCall(s.text, text))
   return {
     own: own.map((g) => g.text).filter(mine),
     other: [...other, ...own.map((g) => g.text).filter((text) => !mine(text))],
+    calls,
     signed: true,
   }
 }
@@ -492,8 +499,8 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
   })
 
   // Names, places and reports say something about the sender or about whoever they are talking to.
-  const names = stations.map((): string[] => [])
-  const places = stations.map((): string[] => [])
+  const names = stations.map((): Copy[] => [])
+  const places = stations.map((): Copy[] => [])
   const said = new Set<string>()
   /** Names that a station gave as its own. */
   const own = stations.map(() => new Set<string>())
@@ -517,7 +524,7 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
       turns.slice(0, i).findLast((t) => t.station !== turn.station)?.station ??
       turns.slice(i + 1).find((t) => t.station !== turn.station)?.station
     let introduced = false
-    for (const { text, at } of groups(turn.words, 'name', ' ')) {
+    for (const { text, at, words } of groups(turn.words, 'name', ' ')) {
       introduced = introduces(turn, at) || (introduced && turn.words[at - 1]?.label === 'name')
       // Someone who only sends their name, as in UR 599 PAUL 73, has it repeated back by the other station.
       const repeated = () =>
@@ -530,49 +537,79 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
           )
       if (!introduced && !said.has(text) && repeated()) introduced = true
       said.add(text)
-      const name = once(text.replace(/ ?[/.,?].*$/, ''))
-      if (!name) continue
+      const end = words.findIndex((w) => /[/.,?]/.test(w.text))
+      const parts = words.slice(0, end < 0 ? undefined : end + 1).flatMap((w) => {
+        const name = w.text.replace(/[/.,?].*$/, '')
+        return name ? [{ text: name, sure: w.sure.slice(0, name.length) }] : []
+      })
+      if (!parts.length) continue
       const whose = introduced ? turn.station : partner
       if (whose === undefined) continue
       // Sent again but read another way, as in MAI MAT, is not a second name.
-      const parts = name.split(' ')
-      const again =
-        new Set(parts).size < parts.length || parts.some((p, k) => k > 0 && p.slice(0, 2) === parts[k - 1].slice(0, 2))
-      const found = again ? parts : [name]
+      const again = parts.some((p, k) =>
+        parts.some((q, l) => l < k && (similar(p.text, q.text) || p.text.slice(0, 2) === q.text.slice(0, 2))),
+      )
+      const found = again ? parts : copiesOf(parts)
       names[whose].push(...found)
-      if (introduced) found.forEach((n) => own[whose].add(n))
+      if (introduced) found.forEach((n) => own[whose].add(n.text))
     }
     places[turn.station].push(
-      ...groups(turn.words, 'place', ' ').map((g) => {
-        const place = once(g.text.replace(FROM, ''))
-        // Sent slowly, as in C T.
-        return /^[A-Z]( [A-Z]){1,2}$/.test(place) ? place.replaceAll(' ', '') : place
+      ...groups(turn.words, 'place', ' ').flatMap(({ text, words }) => {
+        const far = FROM.exec(text)?.[0].trim().split(' ').length ?? 0
+        return copiesOf(words.slice(far)).map((p) =>
+          // Sent slowly, as in C T.
+          /^[A-Z]( [A-Z]){1,2}$/.test(p.text)
+            ? { text: p.text.replaceAll(' ', ''), sure: p.sure.replace(/(.)./g, '$1') }
+            : p,
+        )
       }),
     )
-    const report = agreed(reports(turn.words))
-    if (report && partner !== undefined) stations[partner].report = report
+    const report = likeliest(reports(turn.words), (r) => (isReport(r) ? VALID : 0))?.text
+    if (report && isReport(report) && partner !== undefined) stations[partner].report = report
     if (!addressed || !isCall(addressed) || partner === undefined) return
     if (!certain(stations[partner])) stations[partner].call = addressed
   })
   // What others call a station counts as much as what it calls itself, as either can be misread.
   for (const s of stations) {
-    const calls = turns.flatMap((t) => (t.station === s.id ? t.own : []))
-    const called = turns.flatMap((t) => (t.station === s.id ? [] : t.other))
+    const copies = (t: Turn, some: string[]) => t.calls.filter((c) => some.includes(c.text))
+    const calls = turns.flatMap((t) => (t.station === s.id ? copies(t, t.own) : []))
+    const called = turns.flatMap((t) => (t.station === s.id ? [] : copies(t, t.other)))
     // Its own come last, which decides between two heard equally often.
-    const all = [...called.filter((c) => [...calls, s.call ?? ''].some((o) => sameCall(o, c))), ...calls]
-    if (calls.length && certain(s)) s.call = agreed(all, isCall)
+    const all = [
+      ...called.filter((c) => [...calls.map((o) => o.text), s.call ?? ''].some((o) => sameCall(o, c.text))),
+      ...calls,
+    ]
+    if (calls.length && certain(s)) s.call = likeliest(all, (call) => (isCall(call) ? VALID : 0))?.text ?? s.call
     // Noise read as letters is no callsign.
     if (s.call && (s.call.length > 10 || !/[0-9]/.test(s.call))) s.call = null
   }
   for (const s of stations) {
     const used = (name: string) =>
       own[s.id].has(name) && turns.some((t) => t.station !== s.id && t.words.some((w) => w.text === name))
-    s.name = agreed(names[s.id], used)
+    s.name = likeliest(names[s.id], (name) => (used(name) ? VALID : 0))?.text ?? null
     // Someone's name is no place.
-    s.place = agreed(places[s.id].filter((place) => !names.some((list) => list.includes(place))))
+    s.place =
+      likeliest(places[s.id].filter((p) => !names.some((list) => list.some((n) => n.text === p.text))))?.text ?? null
   }
 
   const named = new Set(stations.flatMap(({ name }) => (name && name.length > 2 && !ORDINARY.has(name) ? [name] : [])))
+  const calls = stations.flatMap(({ call }) => (call && isCall(call) ? [call] : []))
+  /** Adds what a misread callsign or name was, if it was one that is known by now. */
+  const corrected = (word: Word): Word => {
+    const { text, label } = word
+    const options =
+      label === 'from' || label === 'to'
+        ? calls.filter((c) => sameCall(c, text))
+        : label === 'name'
+          ? [...named].filter((n) => similar(n, text))
+          : []
+    if (!options.length || options.includes(text)) return word
+    const [nearest] = options.toSorted((a, b) => distance(a, text) - distance(b, text))
+    return {
+      ...word,
+      meant: { text: nearest, sure: nearest.replace(/./g, (c, i) => (text[i] === c ? word.sure[i] : UNSURE)) },
+    }
+  }
   const messages: Message[] = []
   // A start that turned out to be the same station again is not a new message.
   const joined = turns.filter((t, i) => {
@@ -596,7 +633,7 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
         from: spoken[0].utc,
         to: spoken[spoken.length - 1].utc,
         words: toWords(own, readings.slice(first, end)).map((w) =>
-          w.label === 'other' && named.has(w.text) ? { ...w, label: 'name' } : w,
+          corrected(w.label === 'other' && named.has(w.text) ? { ...w, label: 'name' } : w),
         ),
         hz: middle(known(own.map((l) => l.hz))),
         wpm: dit && Math.round(1.2 / dit),

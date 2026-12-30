@@ -125,7 +125,8 @@ const surest = (a: string, b: string) =>
   a.length === b.length ? [...a].map((x, i) => (x > b[i] ? x : b[i])).join('') : a
 
 /** Writes abbreviations out in full. Callsigns, reports and anything with a digit stay as sent. */
-export function plain(words: Word[]): Piece[] {
+export function plain(sent: Word[]): Piece[] {
+  const words = sent.map((w) => (w.meant ? { ...w, ...w.meant } : w))
   const out: Piece[] = []
   let i = 0
   // Without a number before them, these are not units.
