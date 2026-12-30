@@ -31,12 +31,12 @@ press() {
 }
 
 works=0
-press "Keep history" && sleep 2 && press "Start listening" || works=1
+press "Keep" && sleep 2 && press "Start listening" || works=1
 sleep 10
 texts
 adb exec-out screencap -p > listening.png
 sleep 20
-echo "Later: $(texts | grep -oE '"(Decoding|Listening|No sound coming in|[0-9]+ Hz[^"]*)"' | tr '\n' ' ')"
+echo "Later: $(texts | grep -oE '"(Waiting for a signal|No sound coming in|[0-9]+ Hz[^"]*)"' | tr '\n' ' ')"
 echo "Service: $(adb shell dumpsys activity services $app | grep -cE 'isForeground=true')"
 adb shell dumpsys audio | grep -iE "recording|src:VOICE_RECOGNITION" | grep "$app" | tail -2
 adb shell input keyevent KEYCODE_HOME
@@ -48,7 +48,7 @@ adb shell am start -W -n $app/.MainActivity > /dev/null
 sleep 5
 texts
 sleep 20
-echo "Later: $(texts | grep -oE '"(Decoding|Listening|No sound coming in|[0-9]+ Hz[^"]*)"' | tr '\n' ' ')"
+echo "Later: $(texts | grep -oE '"(Waiting for a signal|No sound coming in|[0-9]+ Hz[^"]*)"' | tr '\n' ' ')"
 adb exec-out screencap -p > back.png
 press "Stop" || works=1
 sleep 2

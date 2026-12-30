@@ -1,0 +1,153 @@
+package net.fieldcopy.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import net.fieldcopy.app.R
+import net.fieldcopy.app.data.Settings
+import net.fieldcopy.app.data.Theme
+import net.fieldcopy.app.text.Availability
+import net.fieldcopy.app.ui.theme.Seed
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    settings: Settings,
+    nano: Availability,
+    version: String,
+    change: ((Settings) -> Settings) -> Unit,
+    onDownload: () -> Unit,
+    onDeleteHistory: () -> Unit,
+) = Column(Modifier.fillMaxSize()) {
+    TopAppBar(title = { Text("Settings") })
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).widthIn(max = 640.dp).padding(16.dp, 8.dp, 16.dp, 32.dp),
+        Arrangement.spacedBy(32.dp),
+    ) {
+        Section("History") {
+            var asking by remember { mutableStateOf(false) }
+            SwitchRow("Keep decoded text", null, settings.history == true) { on -> change { it.copy(history = on) } }
+            OutlinedButton({ asking = true }) { Text("Delete history") }
+            if (asking) {
+                AlertDialog(
+                    onDismissRequest = { asking = false },
+                    title = { Text("Delete history?") },
+                    text = { Text("This deletes the text of everything you decoded. You can't undo this.") },
+                    confirmButton = {
+                        TextButton({
+                            asking = false
+                            onDeleteHistory()
+                        }) { Text("Delete") }
+                    },
+                    dismissButton = { TextButton({ asking = false }) { Text("Cancel") } },
+                )
+            }
+        }
+        Section("Gemini Nano") { NanoSettings(settings, nano, change, onDownload) }
+        Section("Theme") {
+            Choice("Mode", Theme.entries.map { it to it.label }, settings.theme) { x -> change { it.copy(theme = x) } }
+            Text("Color: ${settings.seed.label}", style = MaterialTheme.typography.bodyLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (seed in Seed.entries) Swatch(seed, seed == settings.seed) { change { it.copy(seed = seed) } }
+            }
+        }
+        Section("Privacy") {
+            Text(
+                "Sound is decoded on this phone and never uploaded. Decoded text and settings stay here. There is no " +
+                    "account.",
+            )
+            Text(
+                "Gemini Nano is part of Android and also runs on this phone. Your text is not sent to Google, but " +
+                    "Google receives figures about how it is used and how fast it is.",
+            )
+        }
+        Hint("Version $version")
+    }
+}
+
+@Composable
+private fun NanoSettings(
+    settings: Settings,
+    nano: Availability,
+    change: ((Settings) -> Settings) -> Unit,
+    onDownload: () -> Unit,
+) {
+    when (nano) {
+        Availability.Unknown -> Hint("Checking this phone.")
+        Availability.Unsupported ->
+            Hint("Not available on this phone. It works on the Pixel 9 and later, and on some phones from others.")
+        else -> {
+            SwitchRow(
+                "Correct and summarize text",
+                "Runs on this phone, also offline. It can make mistakes.",
+                settings.nano,
+            ) { on -> change { it.copy(nano = on) } }
+            if (settings.nano) when (nano) {
+                Availability.NotDownloaded -> FilledTonalButton(onDownload) { Text("Download") }
+                is Availability.Downloading -> {
+                    Hint("Downloading. This can take a few minutes.")
+                    if (nano.share == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else LinearProgressIndicator({ nano.share }, Modifier.fillMaxWidth())
+                }
+                is Availability.Ready -> Hint("Model: ${nano.name}")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        content()
+    }
+
+@Composable
+private fun Swatch(seed: Seed, selected: Boolean, onSelect: () -> Unit) = Box(
+    Modifier
+        .size(48.dp)
+        .clip(RoundedCornerShape(if (selected) 16.dp else 24.dp))
+        .background(seed.color)
+        .selectable(selected, role = Role.RadioButton, onClick = onSelect)
+        .semantics { contentDescription = seed.label },
+    Alignment.Center,
+) {
+    CompositionLocalProvider(LocalContentColor provides Color.White) { if (selected) Symbol(R.drawable.ic_check) }
+}

@@ -88,10 +88,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -101,10 +97,8 @@ jobs:
           targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
-      # Gradle gets the rest of the Android tools itself.
-      - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" | tee -a "$GITHUB_ENV"
-      - run: npm ci
+          workspaces: android/core
+      - uses: gradle/actions/setup-gradle@v5
       - name: Get the signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
@@ -118,17 +112,24 @@ jobs:
             echo "storeFile=$RUNNER_TEMP/fieldcopy.jks"
             echo "keyAlias=$alias"
             echo "password=$PASSWORD"
-          } > src-tauri/gen/android/keystore.properties
-      - run: npx tauri android build --apk --target aarch64
+          } > android/keystore.properties
+      # Gradle gets the Android tools that are missing itself.
+      - run: ./gradlew testDebugUnitTest assembleRelease
+        working-directory: android
       - run: |
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          version=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts)
           mkdir out
-          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk "out/Fieldcopy_${version}_android.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/Fieldcopy_${version}_android.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: android
           path: out/*.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-drawn
+          path: android/app/build/screens
 
   # Phones of this kind also run apps for ARM.
   android-try:

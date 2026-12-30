@@ -1,0 +1,23 @@
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+
+[libraries]
+activity = "androidx.activity:activity-compose:1.13.1"
+compose-bom = "androidx.compose:compose-bom:2026.12.00"
+compose-ui = { module = "androidx.compose.ui:ui" }
+compose-test = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+core = "androidx.core:core-ktx:1.20.0"
+junit = "junit:junit:4.13.2"
+lifecycle = "androidx.lifecycle:lifecycle-runtime-compose:2.11.1"
+material3 = { module = "androidx.compose.material3:material3" }
+nano = "com.google.mlkit:genai-prompt:1.0.0"
+navigation-suite = { module = "androidx.compose.material3:material3-adaptive-navigation-suite" }
+robolectric = "org.robolectric:robolectric:4.18.1"
+serialization = "org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0"
+
+[plugins]
+android = { id = "com.android.application", version.ref = "agp" }
+compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
