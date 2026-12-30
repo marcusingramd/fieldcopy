@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef } from 'react'
 import { Avatar, IconButton, Switch, Text, color, makeStyles, mergeClasses, mono, shape } from '../ui'
+import { useData } from '../lib/store'
 import { Marked } from './Marked'
 import { plain } from '../decoder/plain'
 import type { Conversation as Talk, Message, Station } from '../decoder/conversation'
@@ -150,6 +151,7 @@ export const Conversation = memo(function Conversation({
   onLog,
 }: Props) {
   const s = useStyles()
+  const own = useData().settings.log.call
   const log = useRef<HTMLDivElement>(null)
   /** Follows new messages, unless the user has scrolled back to read. */
   const following = useRef(true)
@@ -186,7 +188,7 @@ export const Conversation = memo(function Conversation({
                     .join(', ')}
                 </Text>
               </div>
-              {x.call !== null && (
+              {x.call !== null && x.call !== own && (
                 <IconButton className={s.add} icon="add" label={`Log ${x.call}`} onClick={() => onLog(x)} />
               )}
             </div>
