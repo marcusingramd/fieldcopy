@@ -59,9 +59,10 @@ sleep 2
 adb shell dumpsys activity services $app | grep -q 'isForeground=true' && { echo "It did not stop"; works=1; }
 
 # Conversation mode loads its own model, and the log its database.
-press "Fast" && press "Conversation" && press "Start listening" && sleep 8 || works=1
+press "Fast" && press "Conversation" && sleep 15 && press "Start listening" && sleep 8 || works=1
 adb exec-out screencap -p > conversation.png
-press "Stop" && press "Logbook" && press "New contact" && sleep 2 && press "Callsign" && sleep 1 || works=1
+press "Stop" || works=1
+press "Logbook" && press "New contact" && sleep 2 && press "Callsign" && sleep 1 || works=1
 adb shell input text W1ABC
 sleep 1
 adb exec-out screencap -p > contact.png
