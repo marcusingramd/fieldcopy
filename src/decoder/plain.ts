@@ -37,6 +37,7 @@ const PHRASES: [string, string][] = [
   ['QTH HR IS', 'my location is'],
   ['QTH HR', 'my location is'],
   ['OP IS', 'operator is'],
+  ['INV VEE', 'inverted vee'],
   ['HI HI', 'haha'],
   ['R R', 'received'],
   ['E E', 'bye'],
@@ -64,13 +65,34 @@ FRM from|PLSNT pleasant|PROPGN propagation|PROP propagation|BRK break|ATM at the
 HIHI haha|HWCPY how do you copy?|WXHR weather here|WXRPT weather report|WXRPRT weather report|RU are you|IM I'm|IVE I've|ITS it's|THATS that's|DONT don't|DIDNT didn't|CANT can't|ISNT isn't|PLS please|SKED schedule
 HVE have|HV have|KNW know|TDA today|YDA yesterday|TMRW tomorrow|XMAS Christmas|FREQ frequency|DEG degrees|XCVR transceiver|TRX transceiver
 XMTR transmitter|RCVR receiver|VERT vertical|NITE night|TKU thank you|WRKD worked|CPI copy|CPYD copied|SUM some|ENUF enough
-AWDH goodbye|AWDS goodbye|VSICKO everything|ZDR hello|ZDRAVEJ hello|ZDRAWEJ hello|BLAGODARA thank you|BLG thank you`
+AWDH goodbye|AWDS goodbye|VSICKO everything|ZDR hello|ZDRAVEJ hello|ZDRAWEJ hello|BLAGODARA thank you|BLG thank you
+BTR better|BTW by the way|CLD called|CLG calling|CLR clear|CUD could|CUM come|DIFF difference|DWN down|ENJ enjoy|EVE evening
+EVNG evening|EVY every|FONE phone|FWD forward|GESS guess|GLD glad|GND ground|GRP group|GVG giving|HLO hello|HPY happy|HRD heard
+HRS hours|HVY heavy|HWY highway|INV inverted|INVVEE inverted vee|JST just|KEYR keyer|LID poor operator|LNG long|LOOKG looking
+LSN listen|LTR later|LVG leaving|MGR manager|MINS minutes|MRNG morning|AFTN afternoon|MSG message|MSGS messages|NCS net control
+NIL nothing|OPR operator|OPS operators|OVR over|PBL problem|PROB probably|PSBL possible|RCD received
+RCVD received|RCVG receiving|RCV receive|SASE stamped envelope|SED said|SEZ says|SHUD should|SPKR speaker
+TFC traffic|THO though|TNG thing|TRBL trouble|TRCVR transceiver|TWR tower|TXT text|UFB really excellent|URS yours|VFB very good
+WKG working|WKND weekend|WTS watts|WUD would|YDAY yesterday|YTDY yesterday|YRSELF yourself|BATT battery|DPL dipole|EFHW end-fed half wave
+BKFST breakfast|XTAL crystal|BTH both|BLV believe|BFR before|CLSD closed|BST best|GMT GMT|LOTW LoTW|EQSL eQSL|SOTA SOTA|POTA POTA
+QRG frequency|QRK readability|QRU nothing more for you|QSA signal strength|QSP relay|QTC message|QTR time|QRPP very low power
+SXQO also|TASSY Tasmania`
     .split(/[|\n]/)
     .map((line) => {
       const space = line.indexOf(' ')
       return [line.slice(0, space), line.slice(space + 1)]
     }),
 )
+
+/** Explained when sent, but too short to tell where a word ends. */
+const SHORT: Record<string, string> = {
+  LP: 'long path',
+  SP: 'short path',
+  OT: 'old timer',
+  RX: 'receiver',
+  TX: 'transmitter',
+  B4: 'before',
+}
 
 const UNITS: Record<string, string> = { W: 'watts', C: '°C', F: '°F' }
 const PLACE_WORDS: Record<string, string> = { KM: 'km', OF: 'of', N: 'north', S: 'south', E: 'east', W: 'west' }
@@ -139,9 +161,11 @@ export function plain(words: Word[]): Piece[] {
           : base
         : Object.hasOwn(WORDS, base)
           ? WORDS[base]
-          : /\d/.test(base)
-            ? base
-            : base.toLowerCase()
+          : Object.hasOwn(SHORT, base)
+            ? SHORT[base]
+            : /\d/.test(base)
+              ? base
+              : base.toLowerCase()
       // Calling CQ several times is still one call.
       if (!(out.at(-1)?.text === written && Object.hasOwn(WORDS, base)))
         out.push({ text: base === text ? written : ended(written, text), label })
