@@ -2,6 +2,7 @@
 import * as ort from 'onnxruntime-web/wasm'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
 import { MODELS, type ModelFile } from './models'
+import { NO_COPY, digit, type Copy } from './copy'
 import type { Conversation } from './conversation'
 import { sortLetters, type Memory } from './memory'
 import { LENGTH, SIGNAL_DIMS } from './reader'
@@ -46,8 +47,8 @@ export type FromWorker =
   | { type: 'ready'; slow: boolean; engine: Engine }
   | { type: 'stats'; stats: DecoderStats }
   | { type: 'failed' }
-  /** `text` is final. `pending` may still change as more is heard. */
-  | { type: 'result'; text: string; pending: string; hz: number | null; wpm: number | null }
+  /** `copy` is final. `pending` may still change as more is heard. */
+  | { type: 'result'; copy: Copy; pending: Copy; hz: number | null; wpm: number | null }
   /** Everything so far, sorted into who said what. */
   | { type: 'conversation'; conversation: Conversation }
   /** What a new decoder needs to go on with the conversation. */
@@ -209,7 +210,7 @@ let decodedAt = 0
 /** Time up to which characters are final. */
 let settled = 0
 /** Characters shown but not final. */
-let waiting = ''
+let waiting = NO_COPY
 /** The last run's readings, timed from the start of listening. */
 let earlier: Character[] = []
 /** The latest speed readings, one per run. */
@@ -426,9 +427,9 @@ async function run() {
   if (hz === null) {
     // The signal has ended, so nothing more will change what was left.
     const rest = waiting
-    waiting = ''
+    waiting = NO_COPY
     speeds = []
-    if (rest) {
+    if (rest.text) {
       if (track) {
         hear(
           earlier.filter((c) => c.time > settled && c.time <= now),
@@ -442,7 +443,7 @@ async function run() {
       finals = [...finals, ...earlier.filter((c) => c.time > settled)].slice(-LETTERS_SHOWN * 2)
       settled = now
     }
-    return post({ type: 'result', text: rest, pending: '', hz: null, wpm: null })
+    return post({ type: 'result', copy: rest, pending: NO_COPY, hz: null, wpm: null })
   }
   const epoch = Date.now() - (heard / RATE) * 1000
   const steps = track
@@ -457,8 +458,12 @@ async function run() {
   const settle = settleSeconds()
   const start = now - window
   const recentStart = now - RECENT_SECONDS
-  let text = ''
-  let pending = ''
+  const copy = { ...NO_COPY }
+  const pending = { ...NO_COPY }
+  const show = (to: Copy, text: string, sure: number) => {
+    to.text += text
+    to.sure += digit(sure).repeat(text.length)
+  }
   const settling: Character[] = []
   let holding = false
   const readings: Character[] = []
@@ -492,7 +497,7 @@ async function run() {
     // Once one character has to wait, so do those after it.
     if (!holding && (joined || age >= (sure >= SURE ? settle : wait))) {
       if (sure >= minSure(settings.sensitivity)) {
-        text += shown
+        show(copy, shown, sure)
         if (gap) settling.push({ char: ' ', time: at, sure })
         settling.push({ char, time: at, sure })
       }
@@ -501,12 +506,12 @@ async function run() {
       finals = [...finals, final].slice(-LETTERS_SHOWN * 2)
     } else {
       holding = true
-      if (sure >= minSure(settings.sensitivity)) pending += shown
+      if (sure >= minSure(settings.sensitivity)) show(pending, shown, sure)
     }
   }
   waiting = pending
   earlier = readings
-  post({ type: 'result', text, pending, hz, wpm })
+  post({ type: 'result', copy, pending, hz, wpm })
   if (tones && settling.length) {
     hear(settling, start, tones, noise!, epoch)
     await follow(turn)
@@ -519,9 +524,9 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     if (data.settings.hz !== settings.hz) {
       earlier = []
       speeds = []
-      waiting = ''
+      waiting = NO_COPY
       final = null
-      if (heard) post({ type: 'result', text: ' ', pending: '', hz: null, wpm: null })
+      if (heard) post({ type: 'result', copy: { text: ' ', sure: '9' }, pending: NO_COPY, hz: null, wpm: null })
     }
     settings = data.settings
     return
@@ -546,7 +551,7 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     breakEnd = -1
     audio.fill(0)
     heard = decodedAt = settled = 0
-    waiting = ''
+    waiting = NO_COPY
     earlier = []
     speeds = []
     final = null

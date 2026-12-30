@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
   ButtonGroup,
@@ -21,6 +21,7 @@ import { DecoderModes, ModeMenu } from '../components/DecoderModes'
 import { Recordings, clock } from '../components/Recordings'
 import { Waterfall } from '../components/Waterfall'
 import { ValueSlider } from '../components/ValueSlider'
+import { latest, parts, type Copy } from '../decoder/copy'
 import { MODELS, toDownload } from '../decoder/models'
 import { MAX_HZ, MIN_HZ } from '../decoder/signal'
 import { MORSE } from '../lib/morse'
@@ -108,6 +109,8 @@ const useStyles = makeStyles({
     lineHeight: '28px',
     color: color.primary,
   },
+  unsure: { color: color.tertiary },
+  guess: { color: color.onTertiaryContainer, backgroundColor: color.tertiaryContainer, borderRadius: '4px' },
   short: { height: '136px', fontSize: '20px', lineHeight: '28px' },
   loading: {
     display: 'grid',
@@ -154,11 +157,20 @@ const inMorse = (text: string) =>
 
 /** The page shows the latest of a long text. Copy has all of it. */
 const SHOWN = 5000
-function latest(text: string): string {
-  if (text.length <= SHOWN) return text
-  const from = text.length - SHOWN
-  return text.slice(text.indexOf(' ', from) + 1)
-}
+
+/** Decoded text, with the characters the model is unsure of marked. */
+const Marked = memo(({ copy }: { copy: Copy }) => {
+  const s = useStyles()
+  return parts(copy).map(({ text, doubt }, i) =>
+    doubt === 'none' ? (
+      text
+    ) : (
+      <span key={i} className={doubt === 'some' ? s.unsure : s.guess}>
+        {text}
+      </span>
+    ),
+  )
+})
 
 const Morse = memo(({ text }: { text: string }) => inMorse(text))
 
@@ -200,7 +212,7 @@ export function Decoder() {
     inputs,
     status,
     problem,
-    text,
+    copy,
     pending,
     conversation,
     hz,
@@ -220,10 +232,11 @@ export function Decoder() {
   const talking = decoder.mode === 'conversation'
   const change = (patch: Partial<DecoderSettings>) => updateSettings({ decoder: { ...decoder, ...patch } })
   const output = useRef<HTMLDivElement>(null)
+  const visible = useMemo(() => latest(copy, SHOWN), [copy])
 
   useEffect(() => {
     output.current?.scrollTo(0, output.current.scrollHeight)
-  }, [text, pending])
+  }, [copy, pending])
 
   const { decoderChosen } = useDevice()
   /** Whether anything has to be downloaded, or null until that is known. */
@@ -288,9 +301,9 @@ export function Decoder() {
     )
   }
 
-  const visible = latest(text)
-  const raw = (text + pending).trim()
-  const copy =
+  const { text } = copy
+  const raw = (text + pending.text).trim()
+  const copied =
     talking && conversation.messages.length ? `${conversationText(conversation)}\n\nDecoded text: ${raw}` : raw
 
   return (
@@ -360,11 +373,11 @@ export function Decoder() {
                 {recorded === null ? 'Record' : `Recording ${clock(recorded)}`}
               </Button>
             )}
-            <div className={mergeClasses(s.push, s.pair, !text && !pending && s.nothing)}>
-              <Button medium disabled={!text} onClick={() => void navigator.clipboard.writeText(copy)}>
+            <div className={mergeClasses(s.push, s.pair, !text && !pending.text && s.nothing)}>
+              <Button medium disabled={!text} onClick={() => void navigator.clipboard.writeText(copied)}>
                 Copy
               </Button>
-              <Button medium disabled={!text && !pending} onClick={clear}>
+              <Button medium disabled={!text && !pending.text} onClick={clear}>
                 Clear
               </Button>
             </div>
@@ -399,11 +412,11 @@ export function Decoder() {
             tabIndex={0}
           >
             <span role="log" aria-label="Decoded text">
-              {visible}
+              <Marked copy={visible} />
             </span>
             {/* Changes too often to be read out. */}
             <span className={s.muted} aria-hidden>
-              {pending}
+              <Marked copy={pending} />
             </span>
           </div>
         </div>
@@ -514,13 +527,13 @@ export function Decoder() {
             </Box>
             <Box title="Advanced">
               <div className={s.advanced}>
-                <MorsePanel text={visible} pending={pending} />
+                <MorsePanel text={visible.text} pending={pending.text} />
                 <DecoderDetails
                   mode={decoder.mode}
                   engine={engine}
                   stats={stats}
                   inputRate={inputRate}
-                  count={(text + pending).replaceAll(' ', '').length}
+                  count={(text + pending.text).replaceAll(' ', '').length}
                 />
               </div>
             </Box>

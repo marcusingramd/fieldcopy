@@ -3,6 +3,7 @@ import { setCapturing } from '../lib/audio'
 import type { DecoderMode, DecoderSettings } from '../lib/store'
 import { keepStorage } from '../lib/device'
 import { updateReady } from '../lib/update'
+import { NO_COPY, join } from './copy'
 import { NOTHING, getKept, keep, loadKept } from './kept'
 import {
   MAX_SECONDS,
@@ -44,6 +45,7 @@ function capture({ source, input }: DecoderSettings): Promise<MediaStream> {
 
 /** More than a day of steady sending. */
 const MAX_TEXT = 200_000
+const SPACE = { text: ' ', sure: '9' }
 /** Long enough for the last words after stopping. */
 const CLOSE_AFTER = 3000
 
@@ -85,8 +87,8 @@ export function useDecoder(settings: DecoderSettings) {
   const [inputRate, setInputRate] = useState<number | null>(null)
   const worker = useRef<Worker | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
-  const [text, setText] = useState(() => getKept().text)
-  const [pending, setPending] = useState('')
+  const [copy, setCopy] = useState(() => getKept().copy)
+  const [pending, setPending] = useState(NO_COPY)
   const [conversation, setConversation] = useState(() => getKept().conversation)
   const [hz, setHz] = useState<number | null>(null)
   const [wpm, setWpm] = useState<number | null>(null)
@@ -100,15 +102,15 @@ export function useDecoder(settings: DecoderSettings) {
   useEffect(
     () =>
       void loadKept().then((kept) => {
-        setText((t) => t || kept.text)
+        setCopy((c) => (c.text ? c : kept.copy))
         if (!talk.current.messages.length) setConversation((talk.current = kept.conversation))
       }),
     [],
   )
   // The first time, what was kept has not been loaded yet.
   useEffect(() => {
-    if (text !== getKept().text) void loadKept().then(() => text && keep({ text }))
-  }, [text])
+    if (copy.text !== getKept().copy.text) void loadKept().then(() => copy.text && keep({ copy }))
+  }, [copy])
 
   /** Whether a recording could not be stored, so it is lost when the page closes. */
   const [unsaved, setUnsaved] = useState(false)
@@ -163,8 +165,11 @@ export function useDecoder(settings: DecoderSettings) {
     // Keep what was still being worked out.
     setPending((rest) => {
       // What comes after the next start is not part of the same word.
-      setText((t) => (t + rest).trimEnd() && `${(t + rest).trimEnd()} `)
-      return ''
+      setCopy((c) => {
+        const all = join(c, rest)
+        return all.text.trim() ? join(all, SPACE) : NO_COPY
+      })
+      return NO_COPY
     })
   }, [stopRecording])
 
@@ -232,8 +237,8 @@ export function useDecoder(settings: DecoderSettings) {
         else if (!session.current) return
         else if (data.type === 'stats') setStats(data.stats)
         else {
-          recorder.current?.note(data.text, data.pending, data.hz, data.wpm)
-          if (data.text) setText((t) => (t + data.text).replace(/ {2,}/g, ' ').slice(-MAX_TEXT))
+          recorder.current?.note(data.copy.text, data.pending.text, data.hz, data.wpm)
+          if (data.copy.text) setCopy((c) => join(c, data.copy, MAX_TEXT))
           setPending(data.pending)
           setHz(data.hz)
           setWpm(data.wpm)
@@ -323,9 +328,9 @@ export function useDecoder(settings: DecoderSettings) {
   }, [])
 
   const clear = () => {
-    keep({ text: '', conversation: NOTHING, memory: null })
-    setText('')
-    setPending('')
+    keep({ copy: NO_COPY, conversation: NOTHING, memory: null })
+    setCopy(NO_COPY)
+    setPending(NO_COPY)
     setConversation((talk.current = NOTHING))
     setStats(null)
     worker.current?.postMessage({ type: 'reset' } satisfies ToWorker)
@@ -342,7 +347,7 @@ export function useDecoder(settings: DecoderSettings) {
     inputs,
     status,
     problem,
-    text,
+    copy,
     pending,
     conversation,
     hz,

@@ -1,10 +1,11 @@
 import { openDatabase } from '../lib/database'
+import { NO_COPY, type Copy } from './copy'
 import type { Conversation } from './conversation'
 import type { Memory } from './memory'
 
 /** What was decoded, so it is still there after leaving the page or closing the app. */
 export interface Kept {
-  text: string
+  copy: Copy
   conversation: Conversation
   /** What a new decoder needs to go on with the conversation. */
   memory: Memory | null
@@ -22,13 +23,21 @@ export const access = openDatabase('fieldcopy-decoder', {
 })
 
 export const NOTHING: Conversation = { stations: [], messages: [] }
-let kept: Kept = { text: '', conversation: NOTHING, memory: null }
+let kept: Kept = { copy: NO_COPY, conversation: NOTHING, memory: null }
 let changed = false
 let timer: ReturnType<typeof setTimeout> | undefined
 
-const loaded: Promise<unknown> = access<(Kept & { at: number }) | undefined>(STORE, 'readonly', (s) => s.get(ID)).then(
+const loaded: Promise<unknown> = access<(Omit<Kept, 'copy'> & Copy & { at: number }) | undefined>(
+  STORE,
+  'readonly',
+  (s) => s.get(ID),
+).then(
   (stored) => {
-    if (!changed && stored && Date.now() - stored.at < KEPT_FOR) kept = stored
+    if (!changed && stored && Date.now() - stored.at < KEPT_FOR) {
+      const { text, sure = '', conversation, memory } = stored
+      // Earlier versions kept the text alone.
+      kept = { copy: { text, sure: sure.padEnd(text.length, '9') }, conversation, memory }
+    }
   },
   () => {},
 )
@@ -39,8 +48,8 @@ export const loadKept = () => loaded.then(getKept)
 function save() {
   clearTimeout(timer)
   timer = undefined
-  const { text, conversation, memory } = kept
-  access(STORE, 'readwrite', (s) => s.put({ id: ID, at: Date.now(), text, conversation, memory })).catch(() => {})
+  const { copy, conversation, memory } = kept
+  access(STORE, 'readwrite', (s) => s.put({ id: ID, at: Date.now(), ...copy, conversation, memory })).catch(() => {})
 }
 
 export function keep(patch: Partial<Kept>) {
