@@ -123,5 +123,9 @@ fun NumberSlider(
 fun marked(parts: List<Part>) = buildAnnotatedString {
     val colors = MaterialTheme.colorScheme
     val mark = SpanStyle(color = colors.onTertiaryContainer, background = colors.tertiaryContainer)
-    for (part in parts) if (part.changed) withStyle(mark) { append(part.text) } else append(part.text)
+    for (part in parts) {
+        val text = part.text.trimEnd()
+        if (part.changed) withStyle(mark) { append(text) } else append(text)
+        append(part.text.substring(text.length))
+    }
 }

@@ -45,6 +45,8 @@ Shack's band forecast is the ITU's own implementation of Recommendation P.533, c
 
 The decoder and logbook are also an app for Windows, Android and Raspberry Pi, made with [Tauri](https://tauri.app/). It shares its pages with the site. Sound and decoding are native, in `src-tauri`.
 
+The Android app is being rebuilt in Kotlin with Jetpack Compose, in `android`. It uses the decoder of `src-tauri/decoder` through `android/core`. It needs the Android SDK, the NDK and `rustup target add aarch64-linux-android`. Run `./gradlew testDebugUnitTest` for the tests, which also draw each screen into `app/build/screens`, and `./gradlew assembleRelease` for the app. `tools/android/schemes.py` copies the colors of the site.
+
 - `src/app` holds what only the app has, and `src/platform` what differs between the two.
 - `src-tauri/decoder` is the decoder in Rust. It reads the same models as the site and gives the same text.
 - `npx tauri dev` runs the app, and `npx tauri build` makes an installer. Both need [Rust and a few system packages](https://tauri.app/start/prerequisites/).
