@@ -27,11 +27,11 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,woff2}'],
         navigateFallbackDenylist: [/\.txt$/],
         // Fonts for alphabets that the app does not use are left out.
-        globIgnores: ['**/*.{onnx,wasm}', '**/*{cyrillic,vietnamese}*'],
+        globIgnores: ['**/*.{onnx,wasm}', '**/land-fine-*.js', '**/*{cyrillic,vietnamese}*'],
         // The decoder's and the forecast's files are large, so they are kept from the first time it is used.
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/[^/]+\.(?:onnx|wasm|bin)$/,
+            urlPattern: /\/assets\/(?:[^/]+\.(?:onnx|wasm|bin)|land-fine-[^/]+\.js)$/,
             handler: 'CacheFirst',
             options: { cacheName: 'decoder', expiration: { maxEntries: 12 } },
           },

@@ -7,15 +7,17 @@ import path from 'node:path'
 
 const require = createRequire(path.resolve('package.json'))
 const { feature, mesh } = require('topojson-client')
-const world = require('world-atlas/countries-110m.json')
 
 // The map is 360 by 180, with north at the top.
-const point = ([lon, lat]) => [Math.round((lon + 180) * 10) / 10, Math.round((90 - lat) * 10) / 10]
+/** Steps in a degree. */
+let fine = 10
+const round = (x) => Math.round(x * fine) / fine
+const point = ([lon, lat]) => [round(lon + 180), round(90 - lat)]
 const line = (points, end) => {
   let from = null
   const steps = points.map(point).flatMap((p) => {
     if (from && p[0] === from[0] && p[1] === from[1]) return []
-    const step = from ? p.map((x, i) => Math.round((x - from[i]) * 10) / 10) : p
+    const step = from ? p.map((x, i) => round(x - from[i])) : p
     const text = `${from ? 'l' : 'M'}${step[0]}${step[1] < 0 ? '' : ' '}${step[1]}`
     from = p
     return [text]
@@ -47,13 +49,21 @@ const draw = (points, end) => {
     )
     .join('')
 }
-const land = feature(world, world.objects.land).features.flatMap((f) => rings(f.geometry))
-const borders = mesh(world, world.objects.countries, (a, b) => a !== b).coordinates
 const write = (file, text) => fs.writeFileSync(`src/shack/${file}`, `// Made by tools/shack/make.mjs.\n\n${text}`)
-write(
-  'land.ts',
-  `export const LAND =\n  '${land.map((r) => draw(r, 'z')).join('')}'\n\nexport const BORDERS =\n  '${borders.map((r) => draw(r, '')).join('')}'\n`,
-)
+// The second is for when the map is zoomed in.
+for (const [size, file, steps] of [
+  ['110m', 'land.ts', 10],
+  ['50m', 'land-fine.ts', 20],
+]) {
+  fine = steps
+  const world = require(`world-atlas/countries-${size}.json`)
+  const land = feature(world, world.objects.land).features.flatMap((f) => rings(f.geometry))
+  const borders = mesh(world, world.objects.countries, (a, b) => a !== b).coordinates
+  write(
+    file,
+    `export const LAND =\n  '${land.map((r) => draw(r, 'z')).join('')}'\n\nexport const BORDERS =\n  '${borders.map((r) => draw(r, '')).join('')}'\n`,
+  )
+}
 
 const rows = fs
   .readFileSync(process.argv[2], 'utf8')

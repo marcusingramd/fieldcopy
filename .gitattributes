@@ -2,3 +2,4 @@
 *.onnx binary
 *.bin binary
 src/shack/forecast/p533.mjs -diff
+src/shack/land-fine.ts -diff

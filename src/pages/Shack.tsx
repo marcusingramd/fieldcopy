@@ -454,28 +454,41 @@ export function Shack() {
             onSpot={choose}
             onPoint={(p) => setTarget({ ...p, name: toLocator(p), rough: false })}
             onPin={setMoved}
-          />
-          <Text type="body-small" className={s.legend}>
-            <span>
-              <span className={s.mark} style={{ borderRadius: '50%', backgroundColor: color.primary }} />
-              Spots
-            </span>
-            {station && (
-              <span>
-                <span className={s.mark} style={{ borderRadius: '2px', backgroundColor: color.onSurface }} />
-                Your station
-              </span>
+          >
+            {(full) => (
+              <>
+                <Text type="body-small" className={s.legend}>
+                  <span>
+                    <span className={s.mark} style={{ borderRadius: '50%', backgroundColor: color.primary }} />
+                    Spots
+                  </span>
+                  {station && (
+                    <span>
+                      <span className={s.mark} style={{ borderRadius: '2px', backgroundColor: color.onSurface }} />
+                      Your station
+                    </span>
+                  )}
+                  <span>
+                    <span className={s.mark} style={{ borderRadius: '50%', backgroundColor: '#ffc53d' }} />
+                    Sun overhead
+                  </span>
+                  <span>
+                    <span
+                      className={s.mark}
+                      style={{ borderRadius: '2px', backgroundColor: color.tertiary, opacity: 0.6 }}
+                    />
+                    Gray line
+                  </span>
+                </Text>
+                {pin && shack.reach && <ForecastLegend band={reachBand} />}
+                {full && target && chosen && (
+                  <Text type="title-small">
+                    {target.name}: {chosen.distance} at {chosen.bearing}
+                  </Text>
+                )}
+              </>
             )}
-            <span>
-              <span className={s.mark} style={{ borderRadius: '50%', backgroundColor: '#ffc53d' }} />
-              Sun overhead
-            </span>
-            <span>
-              <span className={s.mark} style={{ borderRadius: '2px', backgroundColor: color.tertiary, opacity: 0.6 }} />
-              Gray line
-            </span>
-          </Text>
-          {pin && shack.reach && <ForecastLegend band={reachBand} />}
+          </WorldMap>
           <section className={s.card}>
             <div className={s.head}>
               <Text as="h2" type="title-medium" className={s.heading}>

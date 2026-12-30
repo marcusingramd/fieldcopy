@@ -52,7 +52,8 @@ export function Home() {
         <Icon name="lock" size={20} />
         <Text className={s.notice}>
           Your progress and settings are only saved in this browser, on this device. If you clear your browser data they
-          will be deleted, so it's a good idea to export a backup in <Link href="#options">Settings</Link>.
+          will be deleted, so it's a good idea to export a backup in <Link href="#options">Settings</Link>.{' '}
+          <Link href="#about">More about privacy</Link>
         </Text>
       </div>
     </>

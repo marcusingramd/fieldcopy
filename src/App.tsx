@@ -10,6 +10,7 @@ import { stop } from './lib/audio'
 import type { Mode } from './lib/levels'
 import { openedPractice, useDevice } from './lib/device'
 import { useData } from './lib/store'
+import { About } from './pages/About'
 import { Decoder } from './pages/Decoder'
 import { Falling } from './pages/Falling'
 import { Home } from './pages/Home'
@@ -44,6 +45,7 @@ const TITLES: Record<string, string | undefined> = {
   prosigns: 'Prosigns',
   reference: 'Reference',
   options: 'Settings',
+  about: 'About',
   speed: 'Speed',
   falling: 'Falling signals',
   keying: 'Keying',
@@ -193,6 +195,7 @@ function pageFromHash(): string {
     id === 'prosigns' ||
     id === 'speed' ||
     id === 'options' ||
+    id === 'about' ||
     PAGES.some((p) => p.id === id)
   )
     return id
@@ -354,9 +357,13 @@ export function App() {
                 ) : null}
                 {page === 'reference' ? <Reference /> : null}
                 {page === 'options' ? <Options /> : null}
+                {page === 'about' ? <About /> : null}
               </ErrorBoundary>
             </main>
             <footer className={s.footer}>
+              <div>
+                <Link href="#about">About and privacy</Link>
+              </div>
               <Link href="https://github.com/marcusingramd/fieldcopy" external>
                 marcusingramd/fieldcopy
               </Link>{' '}

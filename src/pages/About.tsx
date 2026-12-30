@@ -1,0 +1,161 @@
+import type { ReactNode } from 'react'
+import { COMPACT, Link, Text, color, makeStyles, shape } from '../ui'
+
+const useStyles = makeStyles({
+  root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' },
+  section: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: '20px',
+    padding: '24px',
+    borderRadius: shape.extraLarge,
+    backgroundColor: color.surfaceContainer,
+    [COMPACT]: { padding: '20px 16px' },
+  },
+  part: {
+    display: 'grid',
+    gap: '4px',
+    '& p': { margin: 0, textAlign: 'justify', hyphens: 'none', [COMPACT]: { textAlign: 'left' } },
+  },
+  heading: { margin: 0 },
+})
+
+function Part({ title, children }: { title?: string; children: ReactNode }) {
+  const s = useStyles()
+  return (
+    <div className={s.part}>
+      {title && (
+        <Text as="h3" type="title-medium" className={s.heading}>
+          {title}
+        </Text>
+      )}
+      <Text as="p" type="body-large">
+        {children}
+      </Text>
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const s = useStyles()
+  return (
+    <section className={s.section}>
+      <Text as="h2" type="title-large" className={s.heading}>
+        {title}
+      </Text>
+      {children}
+    </section>
+  )
+}
+
+export function About() {
+  const s = useStyles()
+  return (
+    <div className={s.root}>
+      <Section title="About Fieldcopy">
+        <Part>
+          Fieldcopy decodes, sends and teaches Morse code, and shows what is on the air. It is free and has no account
+          and no ads. It runs in your browser, and you can install it as an app from{' '}
+          <Link href="#options">Settings</Link>.
+        </Part>
+      </Section>
+
+      <Section title="How it works">
+        <Part title="Decoder">
+          The <Link href="#decoder">decoder</Link> listens to your microphone or, on a computer, to another browser tab.
+          It finds the pitch of the signal, and a small neural network turns the tone into letters. The network is
+          downloaded the first time you use a mode, and then runs on your device. Letters it is less sure of are
+          highlighted.
+        </Part>
+        <Part title="Conversation mode">
+          A second small network works out where one station stops and another starts, and picks out callsigns, names,
+          places and reports. It can be wrong, so check anything important against the text and the recording.
+        </Part>
+        <Part title="Keyer">
+          The <Link href="#keyer">keyer</Link> plays what you type as Morse, or reads what you send with a straight key
+          or paddles, and measures your timing.
+        </Part>
+        <Part title="Shack">
+          <Link href="#shack">Shack</Link> lists stations that others have just reported, and shows them on a map with
+          day and night. The position of the sun, distances and bearings are worked out on your device.
+        </Part>
+        <Part title="Band forecast">
+          This is the International Telecommunication Union's P.533 method, run on your device. It uses the month, the
+          expected number of sunspots, your power, antenna and mode to estimate on how many days of the month a signal
+          should get through. It doesn't know about today's conditions.
+        </Part>
+        <Part title="Learn and Practice">
+          <Link href="#learn">Learn</Link> adds a few characters at a time and moves on as you get them right.{' '}
+          <Link href="#practice">Practice</Link> uses the characters you have met, and scores more for harder ones.
+        </Part>
+      </Section>
+
+      <Section title="Privacy">
+        <Part>
+          Fieldcopy has no server of its own that collects anything. There is no tracking, no analytics and no cookies.
+        </Part>
+        <Part title="What is kept on your device">
+          Your name, progress, scores, settings and station are saved in this browser. So are the last decoded text,
+          your recordings with their text and corrections, and the latest spots and space weather. None of it is sent to
+          us.
+        </Part>
+        <Part title="Microphone and tab sound">
+          Your browser asks before the decoder can listen. The sound is decoded on your device and is never uploaded. It
+          is only saved if you start a recording.
+        </Part>
+        <Part title="Recordings">
+          Recordings stay on your device until you delete them, and only leave it if you save or share the file. They
+          can hold other people's callsigns, names and voices, so think of them before you share one.
+        </Part>
+        <Part title="Location">
+          Shack only asks for your location if you press Use my location. It keeps a locator, which is a square of a few
+          kilometers, and not your exact position. You can type a locator or a callsign instead. Your browser may use
+          its own service to find where you are.
+        </Part>
+        <Part title="Other sites">
+          While Shack is open, it gets spots from HamQTH, Parks on the Air or Summits on the Air, whichever you choose,
+          and space weather from NOAA. Like any site you visit, they can see your IP address and browser. HamQTH also
+          gets the band you choose. Your station, location and callsign are not sent. The rest of the app doesn't
+          contact other sites.
+        </Part>
+        <Part title="Hosting">
+          The app is hosted on GitHub Pages. GitHub can log the IP addresses of visitors for security, as its{' '}
+          <Link
+            href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
+            external
+          >
+            privacy statement
+          </Link>{' '}
+          explains.
+        </Part>
+        <Part title="Deleting your data">
+          Reset progress in <Link href="#options">Settings</Link> deletes your levels and scores. To delete everything,
+          clear the data for fieldcopy.net in your browser's settings. As nothing is kept elsewhere, it can't be brought
+          back without a backup.
+        </Part>
+      </Section>
+
+      <Section title="Credits">
+        <Part>
+          The decoder is based on{' '}
+          <Link href="https://github.com/e04/web-deep-cw-decoder" external>
+            DeepCW
+          </Link>
+          , and the forecast on software from{' '}
+          <Link href="https://github.com/ITU-R-Study-Group-3/ITU-R-HF" external>
+            ITU-R Study Group 3
+          </Link>
+          . The map is from Natural Earth, and the list of countries is by Jim Reisert, AD1C. See the{' '}
+          <Link href="./licenses.txt" external>
+            licenses
+          </Link>
+          . The code is on{' '}
+          <Link href="https://github.com/marcusingramd/fieldcopy" external>
+            GitHub
+          </Link>
+          .
+        </Part>
+      </Section>
+    </div>
+  )
+}
