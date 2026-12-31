@@ -6,46 +6,76 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import net.fieldcopy.app.R
 
-enum class Page(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val selected: Int) {
+/** Those with a filled icon are in the navigation bar. The others open from the top of a page. */
+enum class Page(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val selected: Int? = null) {
     Decoder("Decoder", R.drawable.ic_headphones, R.drawable.ic_headphones_fill),
     Logbook("Logbook", R.drawable.ic_menu_book, R.drawable.ic_menu_book_fill),
-    History("History", R.drawable.ic_history, R.drawable.ic_history_fill),
-    Settings("Settings", R.drawable.ic_settings, R.drawable.ic_settings_fill),
+    Practice("Practice", R.drawable.ic_school, R.drawable.ic_school_fill),
+    History("History", R.drawable.ic_history),
+    Settings("Settings", R.drawable.ic_settings),
 }
 
-/** While the decoder listens, the other pages have a button to go back to it. */
+private class Navigation(val main: Page, val update: Boolean, val open: (Page) -> Unit)
+
+private val LocalNavigation = staticCompositionLocalOf { Navigation(Page.Decoder, false) {} }
+
+/** Opens a page that is not in the navigation bar. */
+@Composable
+fun PageButton(page: Page) {
+    val navigation = LocalNavigation.current
+    val update = navigation.update && page == Page.Settings
+    IconButton({ navigation.open(page) }) {
+        BadgedBox({ if (update) Badge() }) { Symbol(page.icon, if (update) "Settings, update available" else page.label) }
+    }
+}
+
+/** Goes back to the page that this one was opened from. */
+@Composable
+fun BackButton() {
+    val navigation = LocalNavigation.current
+    IconButton({ navigation.open(navigation.main) }) { Symbol(R.drawable.ic_arrow_back, "Back") }
+}
+
+/**
+ * While the decoder listens, the other pages have a button to go back to it. [main] is the page of the navigation bar
+ * that [page] was opened from.
+ */
 @Composable
 fun Frame(
     page: Page,
     onPage: (Page) -> Unit,
     listening: Boolean = false,
     update: Boolean = false,
+    main: Page = page,
     content: @Composable () -> Unit,
 ) = NavigationSuiteScaffold(
     navigationSuiteItems = {
-        for (x in Page.entries) {
+        for (x in Page.entries.filter { it.selected != null }) {
             item(
-                selected = x == page,
+                selected = x == main,
                 onClick = { onPage(x) },
-                icon = { Symbol(if (x == page) x.selected else x.icon) },
+                icon = { Symbol((if (x == main) x.selected else x.icon) ?: x.icon) },
                 label = { Text(x.label) },
-                badge = if (update && x == Page.Settings) ({ Badge() }) else null,
             )
         }
     },
 ) {
     Box(Modifier.fillMaxSize()) {
-        content()
+        CompositionLocalProvider(LocalNavigation provides Navigation(main, update, onPage), content = content)
         if (listening && page != Page.Decoder) ExtendedFloatingActionButton(
             { Text("Decoder") },
             // Screen readers only read the icon of this button.
@@ -56,6 +86,21 @@ fun Frame(
         )
     }
 }
+
+/** For what can't be undone. */
+@Composable
+fun AskFirst(title: String, text: String, action: String, onClose: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text(title) },
+    text = { Text(text) },
+    confirmButton = {
+        TextButton({
+            onClose()
+            onConfirm()
+        }) { Text(action) }
+    },
+    dismissButton = { TextButton(onClose) { Text("Cancel") } },
+)
 
 /** Asked once, before the first text is decoded. */
 @Composable

@@ -15,14 +15,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,12 +44,16 @@ import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.data.Theme
 import net.fieldcopy.app.data.Update
 import net.fieldcopy.app.text.Availability
+import net.fieldcopy.app.ui.learn.ExperienceOptions
+import net.fieldcopy.app.ui.learn.SoundOptions
+import net.fieldcopy.app.ui.learn.Studying
 import net.fieldcopy.app.ui.theme.Seed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: Settings,
+    study: Studying,
     nano: Availability,
     version: String,
     checked: Checked,
@@ -62,7 +64,7 @@ fun SettingsScreen(
     onUpdates: () -> Unit,
     onGet: (Update) -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
-    TopAppBar(title = { Text("Settings") })
+    TopAppBar(title = { Text("Settings") }, navigationIcon = { BackButton() })
     Column(
         Modifier.verticalScroll(rememberScrollState()).widthIn(max = 640.dp).padding(16.dp, 8.dp, 16.dp, 88.dp),
         Arrangement.spacedBy(32.dp),
@@ -71,22 +73,17 @@ fun SettingsScreen(
             var asking by remember { mutableStateOf(false) }
             SwitchRow("Keep decoded text", null, settings.history == true) { on -> change { it.copy(history = on) } }
             OutlinedButton({ asking = true }) { Text("Delete history") }
-            if (asking) {
-                AlertDialog(
-                    onDismissRequest = { asking = false },
-                    title = { Text("Delete history?") },
-                    text = { Text("This deletes the text of everything you decoded. You can't undo this.") },
-                    confirmButton = {
-                        TextButton({
-                            asking = false
-                            onDeleteHistory()
-                        }) { Text("Delete") }
-                    },
-                    dismissButton = { TextButton({ asking = false }) { Text("Cancel") } },
-                )
-            }
+            if (asking) AskFirst(
+                "Delete history?",
+                "This deletes the text of everything you decoded. You can't undo this.",
+                "Delete",
+                { asking = false },
+                onDeleteHistory,
+            )
         }
         Section("Gemini Nano") { NanoSettings(settings, nano, change, onCheck, onDownload) }
+        Section("Practice sound") { SoundOptions(study) }
+        Section("Experience") { ExperienceOptions(study) }
         Section("Theme") {
             Choice("Mode", Theme.entries.map { it to it.label }, settings.theme) { x -> change { it.copy(theme = x) } }
             Text("Color: ${settings.seed.label}", style = MaterialTheme.typography.bodyLarge)

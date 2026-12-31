@@ -140,6 +140,7 @@ fun LogbookScreen(log: Logbook, settings: LogSettings, message: String?, onMessa
                         TextButton({ sheet = Sheet.OwnCall }) {
                             if (settings.call.isEmpty()) Text("Your callsign") else Text(settings.call, fontFamily = mono)
                         }
+                        PageButton(Page.Settings)
                         LogMenu(log, actions)
                     },
                 )

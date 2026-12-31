@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -23,6 +28,7 @@ import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.random.Random
 import net.fieldcopy.app.data.Checked
 import net.fieldcopy.app.data.DecoderSettings
 import net.fieldcopy.app.data.Entry
@@ -39,11 +45,23 @@ import net.fieldcopy.app.decoder.NativeTalk
 import net.fieldcopy.app.decoder.Station
 import net.fieldcopy.app.decoder.Status
 import net.fieldcopy.app.decoder.json
+import net.fieldcopy.app.learn.BestSpeed
+import net.fieldcopy.app.learn.CODE_LEVELS
+import net.fieldcopy.app.learn.Experience
+import net.fieldcopy.app.learn.Lesson
+import net.fieldcopy.app.learn.Points
+import net.fieldcopy.app.learn.Progress
+import net.fieldcopy.app.learn.Scores
+import net.fieldcopy.app.learn.Stats
+import net.fieldcopy.app.learn.Track
 import net.fieldcopy.app.log.Activation
 import net.fieldcopy.app.log.Contact
 import net.fieldcopy.app.log.Logbook
 import net.fieldcopy.app.log.Programme
 import net.fieldcopy.app.log.bandFor
+import net.fieldcopy.app.sound.LocalPlayer
+import net.fieldcopy.app.sound.Player
+import net.fieldcopy.app.sound.SoundSettings
 import net.fieldcopy.app.text.Availability
 import net.fieldcopy.app.text.Task
 import net.fieldcopy.app.text.Written
@@ -63,6 +81,11 @@ import net.fieldcopy.app.ui.Tuning
 import net.fieldcopy.app.ui.VALUES
 import net.fieldcopy.app.ui.WrittenText
 import net.fieldcopy.app.ui.heardFrom
+import net.fieldcopy.app.ui.learn.Activity
+import net.fieldcopy.app.ui.learn.Exercise
+import net.fieldcopy.app.ui.learn.ExerciseScreen
+import net.fieldcopy.app.ui.learn.PracticeScreen
+import net.fieldcopy.app.ui.learn.Studying
 import net.fieldcopy.app.ui.theme.FieldcopyTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -170,6 +193,8 @@ class ScreensTest {
         }
     }
 
+    private fun study(progress: Progress = Progress(), sound: SoundSettings = SoundSettings()) = Studying(progress, sound, {}, {})
+
     @Composable
     private fun Decoder(decoding: Decoding, written: Written? = null, sound: Sound = sound(), mode: Mode = Mode.Fast) =
         DecoderScreen(decoding, talk, Settings(nano = true, mode = mode), sound, listOf(Input("a", "Microphone"), Input("b", "USB")), true, written, actions)
@@ -183,7 +208,7 @@ class ScreensTest {
         save("decoder")
         rule.onNodeWithText("Correct").performClick()
         rule.onNodeWithText("Stop").performClick()
-        rule.onNodeWithText("History").performClick()
+        rule.onNodeWithContentDescription("History").performClick()
         assertEquals(listOf("Correct", "stop", "History"), called)
     }
 
@@ -234,7 +259,7 @@ class ScreensTest {
     @Test
     fun settingsWithoutNano() {
         val nano = Availability.Unavailable("Error 606: Feature is not available.")
-        show(Page.Settings) { SettingsScreen(Settings(), nano, "0.2.0", Checked.Newest, {}, { called += "check" }, {}, {}, {}, {}) }
+        show(Page.Settings) { SettingsScreen(Settings(), study(), nano, "0.2.0", Checked.Newest, {}, { called += "check" }, {}, {}, {}, {}) }
         save("settings-without-nano")
         rule.onNodeWithText("Check again").performClick()
         assertEquals(listOf("check"), called)
@@ -364,7 +389,7 @@ class ScreensTest {
     @Test
     fun settings() {
         val found = Checked.Found(Update("0.4.0", "https://example.com/a.apk"))
-        show(Page.Settings) { SettingsScreen(Settings(nano = true, history = true), Availability.Ready("nano-v3"), "0.2.0", found, {}, {}, {}, {}, {}, { called += it.url }) }
+        show(Page.Settings) { SettingsScreen(Settings(nano = true, history = true), study(), Availability.Ready("nano-v3"), "0.2.0", found, {}, {}, {}, {}, {}, { called += it.url }) }
         save("settings")
         rule.onNodeWithText("Download").performScrollTo().performClick()
         assertEquals(listOf("https://example.com/a.apk"), called)
@@ -388,5 +413,166 @@ class ScreensTest {
         }
         rule.onNodeWithText("Keep").performClick()
         assertEquals(listOf("true"), called)
+    }
+
+    /** Someone part of the way through. */
+    private val learned = Progress(
+        experience = Experience.New,
+        chars = "ETAIMNSU".associate { "$it" to Stats(20, if (it == 'U') 14 else 19, if (it == 'U') "1101101101" else "1111111111") },
+        codes = CODE_LEVELS[0].items.associate { it.id to Stats(4, 4, "1111") },
+        scores = Scores(simple = mapOf(0 to 1.0, 1 to 0.95, 2 to 0.7), codes = mapOf(0 to 1.0)),
+        points = Points(falling = 214, words = 96),
+        speed = BestSpeed(14, 8),
+    )
+    private val silence = object : Player {
+        override fun play(text: String, settings: SoundSettings, onEnd: () -> Unit) { called += "play $text" }
+        override fun stop() {}
+    }
+
+    /** Practice as it is in the app, with answers kept. */
+    private fun practice(first: Progress, exercise: Exercise? = null, theme: Theme = Theme.Light, sound: SoundSettings = SoundSettings()) = rule.setContent {
+        FieldcopyTheme(theme, Settings().seed) {
+            var progress by remember { mutableStateOf(first) }
+            var settings by remember { mutableStateOf(sound) }
+            var open by remember { mutableStateOf(exercise) }
+            val study = Studying(progress, settings, { progress = it(progress) }, { settings = it(settings) })
+            CompositionLocalProvider(LocalPlayer provides silence) {
+                val shown = open
+                if (shown != null) ExerciseScreen(shown, study) { open = it }
+                else Frame(Page.Practice, { called += it.name }) {
+                    PracticeScreen(study, { track, level -> open = Exercise.Level(Lesson(track, level, progress)) }, { open = Exercise.Other(it) })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun practice() {
+        practice(Progress())
+        save("practice-welcome")
+        rule.onNodeWithText("I know the alphabet").performClick()
+        save("practice-activities")
+        rule.onNodeWithText("Reference").performClick()
+        save("practice-reference")
+        rule.onNodeWithText("How Morse code works").performClick()
+        save("practice-how")
+        rule.onNodeWithContentDescription("Settings").performClick()
+        assertEquals("Settings", called.last())
+    }
+
+    @Test
+    fun learn() {
+        practice(learned)
+        save("learn")
+        rule.onNodeWithText("How to learn Morse code").performClick()
+        save("learn-how")
+        rule.onNodeWithText("Prosigns").performClick()
+        save("learn-prosigns")
+    }
+
+    @Test
+    fun learnDark() {
+        practice(learned, theme = Theme.Dark)
+        save("learn-dark")
+    }
+
+    @Test
+    fun lesson() {
+        val lesson = Lesson(Track.Simple, 2, learned, Random(1))
+        practice(learned, Exercise.Level(lesson))
+        save("lesson-new")
+        while (lesson.step!!.teach) {
+            rule.onNodeWithText("Next").performClick()
+            rule.waitForIdle()
+        }
+        assertEquals("play ${lesson.step!!.id}", called.last())
+        save("lesson")
+        rule.onNodeWithText(if (lesson.step!!.id == "E") "T" else "E").performClick()
+        save("lesson-wrong")
+        rule.onNodeWithText("Continue").performClick()
+        repeat(lesson.total) {
+            rule.waitForIdle()
+            rule.onNodeWithText(lesson.step!!.id).performClick()
+            rule.mainClock.advanceTimeBy(800)
+        }
+        save("lesson-result")
+        rule.onNodeWithText("Next level").performClick()
+        rule.onNodeWithText("D").assertExists()
+    }
+
+    @Test
+    fun prosigns() {
+        val lesson = Lesson(Track.Codes, 0, learned, Random(1))
+        practice(learned, Exercise.Level(lesson))
+        save("prosigns")
+        rule.onNodeWithText(lesson.step!!.answer).performClick()
+        assertTrue(lesson.correct)
+    }
+
+    @Test
+    fun wordCopy() {
+        practice(learned.copy(experience = Experience.Alphabet), Exercise.Other(Activity.Words))
+        save("copy-start")
+        rule.onNodeWithText("Start").performClick()
+        rule.waitForIdle()
+        val word = called.last().removePrefix("play ")
+        rule.onNodeWithText("Q").performClick()
+        save("copy")
+        rule.onNodeWithText("Enter").performClick()
+        save("copy-wrong")
+        rule.onNodeWithText("Continue").performClick()
+        rule.waitForIdle()
+        assertTrue(called.last() != "play $word")
+    }
+
+    @Test
+    fun speed() {
+        practice(learned.copy(experience = Experience.Alphabet), Exercise.Other(Activity.Speed))
+        save("speed-start")
+        rule.onNodeWithText("Start").performClick()
+        rule.waitForIdle()
+        called.last().removePrefix("play ").forEach { rule.onNodeWithText("$it").performClick() }
+        rule.onNodeWithText("Enter").performClick()
+        save("speed")
+        rule.mainClock.advanceTimeBy(1000)
+        rule.onNodeWithText("13 WPM").assertExists()
+        repeat(19) {
+            rule.waitForIdle()
+            rule.onNodeWithText("Skip").performClick()
+            rule.onNodeWithText("Continue").performClick()
+        }
+        save("speed-result")
+    }
+
+    private fun falling(name: String, sound: SoundSettings, theme: Theme = Theme.Light) {
+        rule.mainClock.autoAdvance = false
+        practice(learned.copy(experience = Experience.Alphabet), Exercise.Other(Activity.Falling), theme, sound)
+        rule.mainClock.advanceTimeBy(100)
+        rule.onNodeWithText("Start").performClick()
+        rule.mainClock.advanceTimeBy(8500)
+        save(name)
+    }
+
+    @Test
+    fun falling() {
+        falling("falling", SoundSettings())
+        rule.onNodeWithText(called.last().removePrefix("play ")).performClick()
+        rule.mainClock.advanceTimeBy(100)
+        save("falling-caught")
+        rule.onNodeWithContentDescription("Pause").performClick()
+        rule.mainClock.advanceTimeBy(100)
+        rule.onNodeWithText("Resume").assertExists()
+    }
+
+    @Test
+    fun fallingSilent() = falling("falling-silent", SoundSettings(silent = true), Theme.Dark)
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun learnTablet() {
+        practice(learned)
+        save("learn-tablet")
+        rule.onNodeWithText("Reference").performClick()
+        save("reference-tablet")
     }
 }

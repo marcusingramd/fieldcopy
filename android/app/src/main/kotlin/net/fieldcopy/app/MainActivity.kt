@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +47,8 @@ import net.fieldcopy.app.decoder.Station
 import net.fieldcopy.app.decoder.Status
 import net.fieldcopy.app.decoder.Talker
 import net.fieldcopy.app.decoder.conversationText
+import net.fieldcopy.app.learn.Lesson
+import net.fieldcopy.app.learn.Study
 import net.fieldcopy.app.log.Activation
 import net.fieldcopy.app.log.Contact
 import net.fieldcopy.app.log.Countries
@@ -67,6 +70,10 @@ import net.fieldcopy.app.ui.SettingsScreen
 import net.fieldcopy.app.ui.Sound
 import net.fieldcopy.app.ui.contactsIn
 import net.fieldcopy.app.ui.heardFrom
+import net.fieldcopy.app.ui.learn.Exercise
+import net.fieldcopy.app.ui.learn.ExerciseScreen
+import net.fieldcopy.app.ui.learn.PracticeScreen
+import net.fieldcopy.app.ui.learn.Studying
 import net.fieldcopy.app.ui.theme.FieldcopyTheme
 import net.fieldcopy.app.ui.theme.isDark
 
@@ -114,6 +121,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
         Store.open(this)
         History.open(this)
         Log.open(this)
+        Study.open(this)
         Listener.load(Store.settings.value.mode)
         followConversation()
         lifecycleScope.launch(Dispatchers.IO) { History.load() }
@@ -127,16 +135,30 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                 enableEdgeToEdge(bars, bars)
             }
             FieldcopyTheme(settings.theme, settings.seed) {
-                var page by rememberSaveable { mutableStateOf(Page.Decoder) }
+                var main by rememberSaveable { mutableStateOf(Page.Decoder) }
+                /** Opened from the main page, such as settings. */
+                var over by rememberSaveable { mutableStateOf<Page?>(null) }
+                val page = over ?: main
+                val go = { next: Page ->
+                    over = next.takeIf { it.selected == null }
+                    if (over == null) main = next
+                }
+                var exercise by remember { mutableStateOf<Exercise?>(null) }
+                // Each page is as it was left.
+                val pages = rememberSaveableStateHolder()
+                val progress by Study.progress.collectAsStateWithLifecycle()
+                val study = Studying(progress, settings.sound, Study::change) { patch -> change { it.copy(sound = patch(it.sound)) } }
                 val sound = remember { Sound() }
                 val nano by Nano.availability.collectAsStateWithLifecycle()
-                BackHandler(page != Page.Decoder) { page = Page.Decoder }
+                BackHandler(page != Page.Decoder) { if (over != null) over = null else main = Page.Decoder }
+                BackHandler(exercise != null) { exercise = null }
                 LaunchedEffect(page) { if (page == Page.Settings || settings.nano) Nano.check() }
                 val checked by Updates.checked.collectAsStateWithLifecycle()
                 val listening by remember { Listener.decoding.map { it.status == Status.Listening }.distinctUntilChanged() }
                     .collectAsStateWithLifecycle(false)
-                Frame(page, { page = it }, listening, checked is Checked.Found) {
-                    when (page) {
+                val shown = exercise
+                if (shown != null) ExerciseScreen(shown, study) { exercise = it } else Frame(page, go, listening, checked is Checked.Found, main) {
+                    pages.SaveableStateProvider(page) { when (page) {
                         Page.Decoder -> {
                             val decoding by Listener.decoding.collectAsStateWithLifecycle()
                             val written by Nano.written.collectAsStateWithLifecycle()
@@ -148,6 +170,11 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                             val log by Log.log.collectAsStateWithLifecycle()
                             LogbookScreen(log, settings.log, message.value, { message.value = null }, this)
                         }
+                        Page.Practice -> PracticeScreen(
+                            study,
+                            { track, level -> exercise = Exercise.Level(Lesson(track, level, progress)) },
+                            { exercise = Exercise.Other(it) },
+                        )
                         Page.History -> {
                             val entries by History.entries.collectAsStateWithLifecycle()
                             HistoryScreen(entries, settings.history == true, ::copy) { id ->
@@ -156,6 +183,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                         }
                         Page.Settings -> SettingsScreen(
                             settings,
+                            study,
                             nano,
                             BuildConfig.VERSION_NAME,
                             checked,
@@ -169,7 +197,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                             onUpdates = { lifecycleScope.launch { Updates.check() } },
                             onGet = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, it.url.toUri())) } },
                         )
-                    }
+                    } }
                 }
                 draft.value?.let { heard ->
                     val log by Log.log.collectAsStateWithLifecycle()

@@ -3,10 +3,14 @@ package net.fieldcopy.app.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -129,3 +133,16 @@ fun marked(parts: List<Part>) = buildAnnotatedString {
         append(part.text.substring(text.length))
     }
 }
+
+/** One of a few choices. */
+@Composable
+fun <T> Chips(options: List<T>, value: T, label: (T) -> String, enabled: (T) -> Boolean = { true }, onChange: (T) -> Unit) =
+    FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
+        for (option in options) FilterChip(
+            option == value,
+            { onChange(option) },
+            { Text(label(option)) },
+            enabled = enabled(option),
+            leadingIcon = if (option == value) ({ Symbol(R.drawable.ic_check, null, Modifier.size(18.dp)) }) else null,
+        )
+    }

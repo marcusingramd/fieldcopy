@@ -114,6 +114,8 @@ fun DecoderScreen(
             actions = {
                 ModeMenu(settings.mode) { mode -> actions.change { it.copy(mode = mode) } }
                 IconButton({ tuning = true }) { Symbol(R.drawable.ic_tune, "Decoder settings") }
+                PageButton(Page.History)
+                PageButton(Page.Settings)
             },
         )
         BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp, 0.dp, 16.dp, 16.dp)) {

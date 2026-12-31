@@ -48,7 +48,7 @@ fun HistoryScreen(entries: List<Entry>?, keeps: Boolean, onCopy: (String) -> Uni
         var search by rememberSaveable { mutableStateOf("") }
         val words = search.uppercase().split(' ').filter(String::isNotEmpty)
         val found = remember(entries, words) { entries.orEmpty().filter { x -> words.all { it in x.text } } }
-        TopAppBar(title = { Text("History") })
+        TopAppBar(title = { Text("History") }, navigationIcon = { BackButton() })
         if (entries == null) return@Column
         if (entries.isNotEmpty()) {
             OutlinedTextField(
