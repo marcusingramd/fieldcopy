@@ -20,7 +20,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <SelectorBar x:Name="Modes" VerticalAlignment="Center" SelectionChanged="OnMode" />
-            <ComboBox x:Name="Inputs" Grid.Column="1" Width="230" AutomationProperties.Name="Input" DisplayMemberPath="Name" DropDownOpened="OnInputsOpened" SelectionChanged="OnInput" />
+            <ComboBox x:Name="Inputs" Grid.Column="1" Width="230" VerticalAlignment="Center" AutomationProperties.Name="Input" DisplayMemberPath="Name" DropDownOpened="OnInputsOpened" SelectionChanged="OnInput" />
             <Button x:Name="Start" Grid.Column="2" MinWidth="150" Click="OnStart" Style="{StaticResource AccentButtonStyle}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon x:Name="StartIcon" FontSize="16" Glyph="&#xE720;" />

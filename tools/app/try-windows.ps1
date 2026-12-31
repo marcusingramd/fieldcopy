@@ -128,7 +128,9 @@ Picture '6-elsewhere'
 Press 'Back to the decoder'
 Press 'Stop'
 Press 'Logbook'
-foreach ($call in 'DL1ABC', 'VK7WW', 'W1ABC') { Type-In 'Callsign' $call; Start-Sleep -Milliseconds 300; if ($call -eq 'W1ABC') { Picture '7-logbook' }; Press 'Log contact' }
+# A narrow window has a button in place of the form.
+$narrow = $window.Current.BoundingRectangle.Width -lt 1090
+foreach ($call in 'DL1ABC', 'VK7WW', 'W1ABC') { if ($narrow) { Press 'New contact' }; Type-In 'Callsign' $call; Start-Sleep -Milliseconds 300; if ($call -eq 'W1ABC') { Picture '7-logbook' }; Press 'Log contact' }
 Picture '8-logged'
 Press 'History'
 Picture '9-history'

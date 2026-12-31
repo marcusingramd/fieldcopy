@@ -95,7 +95,7 @@ public sealed partial class DecoderPage : Page
     /// <summary>The conversation is next to the text, or above it in a narrow window.</summary>
     private void Place()
     {
-        var wide = ActualWidth - (Tuning.Visibility == Visibility.Visible ? 316 : 0) >= 760;
+        var wide = ActualWidth - (Tuning.Visibility == Visibility.Visible ? 316 : 0) >= 880;
         Talk.Visibility = Talking ? Visibility.Visible : Visibility.Collapsed;
         TalkColumn.Width = new GridLength(Talking && wide ? 1 : 0, GridUnitType.Star);
         TalkRow.Height = new GridLength(Talking && !wide ? 1 : 0, GridUnitType.Star);

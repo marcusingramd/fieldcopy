@@ -18,7 +18,13 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <StackPanel Grid.ColumnSpan="2" Spacing="4">
-            <TextBox x:Name="Call" CharacterCasing="Upper" FontFamily="{StaticResource CopyFont}" Header="Callsign" IsSpellCheckEnabled="False" MaxLength="20" TextChanged="OnTyped" />
+            <TextBox x:Name="Call" CharacterCasing="Upper" FontFamily="{StaticResource CopyFont}" Header="Callsign" IsSpellCheckEnabled="False" MaxLength="20" TextChanged="OnTyped">
+                <TextBox.HeaderTemplate>
+                    <DataTemplate>
+                        <TextBlock FontFamily="{ThemeResource ContentControlThemeFontFamily}" Text="{Binding}" />
+                    </DataTemplate>
+                </TextBox.HeaderTemplate>
+            </TextBox>
             <TextBlock x:Name="About" Style="{StaticResource Small}" />
             <TextBlock x:Name="BadCall" Style="{StaticResource Wrong}" />
         </StackPanel>
