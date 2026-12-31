@@ -1,5 +1,6 @@
 using Fieldcopy.Core;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Fieldcopy.Pages;
@@ -59,10 +60,13 @@ public sealed partial class DecoderPage : Page
         if (Talking) Talk.Show(App.Talker.Current, App.Store.Current);
         StartIcon.Glyph = listening ? "\uE71A" : "\uE720";
         StartText.Text = listening ? "Stop" : "Start listening";
+        if (AutomationProperties.GetName(Start) != StartText.Text) AutomationProperties.SetName(Start, StartText.Text);
         Start.IsEnabled = now.Status is Status.Ready or Status.Listening;
         Problem.IsOpen = now.Problem != null;
         Problem.Message = now.Problem ?? "";
+        Problem.Visibility = Problem.IsOpen ? Visibility.Visible : Visibility.Collapsed;
         Slow.IsOpen = now.Slow;
+        Slow.Visibility = Slow.IsOpen ? Visibility.Visible : Visibility.Collapsed;
         Slow.Message = $"{App.Store.Current.Mode} mode is slow on this computer, so the text may fall behind.";
         CopyButton.IsEnabled = ClearButton.IsEnabled = now.Text.Length > 0 || (Talking && App.Talker.Current.Messages.Count > 0);
         Sound.Show(listening, App.Store.Current.Decoder.Hz ?? (now.Hz is { } hz ? (int)Math.Round(hz) : null));

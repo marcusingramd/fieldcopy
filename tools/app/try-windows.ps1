@@ -5,9 +5,12 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, Sy
 Add-Type -Namespace Try -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+[DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr to, uint how);
 [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool draw);
 '@
 [void][Try.Win]::SetProcessDPIAware()
+# The screen is small at first. Not every kind of Windows has this.
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { 'The screen stays as it is' }
 New-Item -ItemType Directory -Force $Out, data | Out-Null
 $data = (Resolve-Path data).Path
 
@@ -91,7 +94,10 @@ function Picture([string]$name) {
   $r = $window.Current.BoundingRectangle
   $image = New-Object Drawing.Bitmap ([int]$r.Width), ([int]$r.Height)
   $draw = [Drawing.Graphics]::FromImage($image)
-  $draw.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $image.Size)
+  # The window alone, as Windows can show something over it on a new computer.
+  $to = $draw.GetHdc()
+  [void][Try.Win]::PrintWindow($app.MainWindowHandle, $to, 2)
+  $draw.ReleaseHdc($to)
   $image.Save("$Out\$name.png")
   # Also in the log, where it can be seen without a download.
   $small = New-Object IO.MemoryStream

@@ -5,7 +5,7 @@
     xmlns:controls="using:Fieldcopy.Controls"
     NavigationCacheMode="Required"
     SizeChanged="OnSize">
-    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+    <Grid Padding="{StaticResource PagePadding}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -32,10 +32,10 @@
             </Button>
         </Grid>
 
-        <InfoBar x:Name="Problem" Grid.Row="1" IsClosable="False" Severity="Error" />
-        <InfoBar x:Name="Slow" Grid.Row="2" IsClosable="False" Severity="Warning" />
+        <InfoBar x:Name="Problem" Grid.Row="1" Margin="0,12,0,0" IsClosable="False" Severity="Error" />
+        <InfoBar x:Name="Slow" Grid.Row="2" Margin="0,12,0,0" IsClosable="False" Severity="Warning" />
 
-        <Grid Grid.Row="3" ColumnSpacing="16">
+        <Grid Grid.Row="3" Margin="0,12,0,0" ColumnSpacing="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
