@@ -21,15 +21,19 @@ let current: Tone | null = null
 /** Stations sending at the same time. */
 let several: Tone[] = []
 
+let capturing = false
+
 /** Tells iOS how sound is used. Without "playback" it mutes Web Audio when the ring switch is off, but that blocks the microphone. */
-export function setCapturing(capturing: boolean) {
+export function setCapturing(on: boolean) {
+  capturing = on
   const session = (navigator as { audioSession?: { type: string } }).audioSession
   if (session) session.type = capturing ? 'play-and-record' : 'playback'
 }
 
 function context(): AudioContext {
   if (!ctx) {
-    setCapturing(false)
+    // Not while the decoder listens in the background, as that would cut it off.
+    setCapturing(capturing)
     ctx = new AudioContext({ latencyHint: 'interactive' })
   }
   if (ctx.state !== 'running') void ctx.resume()

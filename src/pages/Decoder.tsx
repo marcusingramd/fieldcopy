@@ -1,7 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Button,
   ButtonGroup,
+  Icon,
   Link,
   Message,
   Progress,
@@ -22,6 +24,7 @@ import { baseCall } from '../log/contact'
 import { useLog } from '../log/log'
 import { DecoderDetails } from '../components/DecoderDetails'
 import { DecoderModes, ModeMenu } from '../components/DecoderModes'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Marked } from '../components/Marked'
 import { Recordings, clock } from '../components/Recordings'
 import { Waterfall } from '../components/Waterfall'
@@ -185,9 +188,91 @@ function MorsePanel({ text, pending }: { text: string; pending: string }) {
   )
 }
 
+const useReturnStyles = makeStyles({
+  root: {
+    position: 'fixed',
+    right: 'max(16px, env(safe-area-inset-right))',
+    bottom: 'calc(16px + env(safe-area-inset-bottom))',
+    zIndex: 3,
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    height: '56px',
+    padding: '0 20px 0 16px',
+    borderRadius: '16px',
+    color: color.onPrimaryContainer,
+    backgroundColor: color.primaryContainer,
+    boxShadow: '0 1px 3px rgb(0 0 0 / 30%), 0 4px 8px 3px rgb(0 0 0 / 15%)',
+    textDecorationLine: 'none',
+  },
+  aboveNav: { '@media (max-width: 599px)': { bottom: 'calc(80px + env(safe-area-inset-bottom))' } },
+  // Activities have their keys at the bottom.
+  alone: {
+    '@media (max-width: 599px)': {
+      bottom: 'auto',
+      top: 'calc(60px + env(safe-area-inset-top))',
+      height: '40px',
+      borderRadius: '12px',
+    },
+  },
+  lamp: {
+    width: '10px',
+    height: '10px',
+    borderRadius: '50%',
+    backgroundColor: 'currentColor',
+    animationName: { '50%': { opacity: 0.25 } },
+    animationDuration: '2s',
+    animationIterationCount: 'infinite',
+    '@media (prefers-reduced-motion: reduce)': { animationName: 'none' },
+  },
+})
+
+interface DecoderProps {
+  /** Where the page goes, or null while another page is open. */
+  place: HTMLElement | null
+  open: boolean
+  /** Whether the other page has the navigation at the bottom. */
+  nav: boolean
+  onRunning: (running: boolean) => void
+}
+
+/** Goes on listening while other pages are open, with a button to come back. */
+export function Decoder({ place, open, nav, onRunning }: DecoderProps) {
+  const s = useReturnStyles()
+  const parts = useDecoder(useData().settings.decoder)
+  const running = parts.status === 'listening'
+  useEffect(() => {
+    onRunning(running)
+    return () => onRunning(false)
+  }, [running, onRunning])
+  if (open)
+    return (
+      place &&
+      createPortal(
+        <ErrorBoundary>
+          <DecoderPage parts={parts} />
+        </ErrorBoundary>,
+        place,
+      )
+    )
+  if (!running) return null
+  return (
+    <a
+      href="#decoder"
+      className={mergeClasses('state', s.root, nav ? s.aboveNav : s.alone)}
+      aria-label="Back to the decoder, which is listening"
+      data-busy
+    >
+      <Icon name="headphones" />
+      <Text type="label-large">{parts.recorded === null ? 'Decoder' : `Recording ${clock(parts.recorded)}`}</Text>
+      <span className={s.lamp} aria-hidden />
+    </a>
+  )
+}
+
 const writeOut = (plain: boolean) => updateSettings({ decoder: { ...getData().settings.decoder, plain } })
 
-export function Decoder() {
+function DecoderPage({ parts }: { parts: ReturnType<typeof useDecoder> }) {
   const s = useStyles()
   const { decoder } = useData().settings
   const {
@@ -216,7 +301,7 @@ export function Decoder() {
     recordings,
     deleteRecording,
     unsaved,
-  } = useDecoder(decoder)
+  } = parts
   const shared = decoder.source === 'shared' && canShare
   const talking = decoder.mode === 'conversation'
   const change = (patch: Partial<DecoderSettings>) => updateSettings({ decoder: { ...decoder, ...patch } })
@@ -247,7 +332,7 @@ export function Decoder() {
 
   const { decoderChosen } = useDevice()
   /** Whether anything has to be downloaded, or null until that is known. */
-  const [downloads, setDownloads] = useState<boolean | null>(null)
+  const [downloads, setDownloads] = useState<boolean | null>(status === 'none' ? null : false)
   const shown = useRef(false)
   useEffect(() => {
     shown.current = true

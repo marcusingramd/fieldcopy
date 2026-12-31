@@ -39,6 +39,8 @@ const PAGES: { id: string; name: string; icon: IconName; active: IconName }[] = 
   { id: 'reference', name: 'Reference', icon: 'menu_book', active: 'menu_book_fill' },
 ]
 
+const FULL = ['speed', 'falling', 'keying', 'contacts', 'words']
+
 const TITLES: Record<string, string | undefined> = {
   decoder: 'Decoder',
   keyer: 'Keyer',
@@ -175,6 +177,8 @@ const useStyles = makeStyles({
     color: color.onSurfaceVariant,
     [COMPACT]: { paddingBottom: 'calc(20px + var(--navHeight))' },
   },
+  // Leaves room for the button that goes back to the decoder.
+  raised: { paddingBottom: '88px', [COMPACT]: { paddingBottom: 'calc(88px + var(--navHeight))' } },
 })
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
@@ -218,6 +222,8 @@ export function App() {
   const [page, setPage] = useState(pageFromHash)
   const [level, setLevel] = useState<{ mode: Mode | 'codes'; level: number } | null>(null)
   const { practice, showInstall } = useDevice()
+  const [place, setPlace] = useState<HTMLElement | null>(null)
+  const [running, setRunning] = useState(false)
   // Practice has two parts, and prosigns are a tab of the first. Each has its own address.
   const part = page === 'learn' || page === 'prosigns' ? 'learn' : page === 'practice' ? 'practice' : null
   const tab = part ? 'practice' : page
@@ -240,6 +246,9 @@ export function App() {
   useEffect(() => {
     if (part && asked) openedPractice(part)
   }, [part, asked])
+
+  /** Activities take the whole screen, without the navigation. */
+  const full = level !== null || FULL.includes(page)
 
   const title = TITLES[page]
   useEffect(() => {
@@ -340,7 +349,7 @@ export function App() {
               <ErrorBoundary key={tab}>
                 {page === 'home' ? <Home /> : null}
                 {page === 'keyer' ? <KeyerPage /> : null}
-                {page === 'decoder' ? <Decoder /> : null}
+                {page === 'decoder' ? <div ref={setPlace} /> : null}
                 {page === 'shack' ? <Shack /> : null}
                 {page === 'logbook' ? <Logbook /> : null}
                 {part && !asked ? (
@@ -372,7 +381,7 @@ export function App() {
                 {page === 'about' ? <About /> : null}
               </ErrorBoundary>
             </main>
-            <footer className={s.footer}>
+            <footer className={mergeClasses(s.footer, running && page !== 'decoder' && s.raised)}>
               <div>
                 <Link href="#about">About and privacy</Link>
               </div>
@@ -388,6 +397,9 @@ export function App() {
             {pages.slice(1)}
           </nav>
         </div>
+      )}
+      {(page === 'decoder' || running) && (
+        <Decoder place={place} open={page === 'decoder'} nav={!full} onRunning={setRunning} />
       )}
     </>
   )
