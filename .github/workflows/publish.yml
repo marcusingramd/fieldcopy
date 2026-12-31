@@ -1,6 +1,6 @@
 name: Publish
 
-# Publishes the Android app of a build that has passed, by itself.
+# Adds the Windows and Raspberry Pi files of a build that has passed to the release.
 on:
   push:
     branches: [publish]
@@ -11,24 +11,27 @@ permissions:
 
 env:
   VERSION: 0.3.0
-  BUILD: 53034454294
+  BUILD: 53039885968
 
 jobs:
-  android:
+  add:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: android
+          pattern: '{windows-x64,windows-arm64,raspberry-pi}'
+          merge-multiple: true
           path: files
           run-id: ${{ env.BUILD }}
           github-token: ${{ github.token }}
       - run: |
-          file=files/Fieldcopy_${VERSION}_android.apk
-          sha256sum "$file"
-          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs "$file"
-          gh release create "app-v$VERSION" "$file" public/licenses.txt --target ad872e0c332e735cb26427a04f1afde089525737 --prerelease --title "Fieldcopy $VERSION for Android" --notes-file tools/app/notes.md
+          test "$(gh run view "$BUILD" --json conclusion -q .conclusion)" = success
+          find files -type f ! -name '*.exe' ! -name '*.deb' -delete
+          find files -type f -exec sha256sum {} +
+          test "$(find files -type f | wc -l)" = 3
+          find files -type f -exec gh release upload "app-v$VERSION" {} +
+          gh release edit "app-v$VERSION" --title "Fieldcopy $VERSION" --notes-file tools/app/notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
