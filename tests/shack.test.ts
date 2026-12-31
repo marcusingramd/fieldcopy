@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { modeOf, parseCluster, parsePota, parseSota, parseSunspots } from '../src/shack/feeds'
-import { bearing, distanceKm, fromLocator, shortestPath, toLocator } from '../src/shack/geo'
+import { findCities } from '../src/shack/cities'
+import { bearing, distanceKm, fromLocator, readPoint, shortestPath, toLocator } from '../src/shack/geo'
 import { countryOf, findPlace } from '../src/shack/places'
 import { nextSun, overhead } from '../src/shack/sun'
 
@@ -17,6 +18,32 @@ describe('places on the map', () => {
     expect(toLocator(fromLocator('PM95sr'))).toBe('PM95sr')
     expect(fromLocator('JJ00')).toEqual({ lat: 0.5, lon: 1 })
     expect(toLocator({ lat: 90, lon: 180 })).toHaveLength(6)
+  })
+  it('reads coordinates', () => {
+    for (const text of [
+      '-42.88, 147.33',
+      '-42.88 147.33',
+      '42.88S 147.33E',
+      '42°52\'48"S, 147°19\'48"E',
+      '42 52.8 S 147 19.8 E',
+    ]) {
+      const { lat, lon } = readPoint(text)!
+      expect(
+        [lat, lon].map((x) => x.toFixed(2)),
+        text,
+      ).toEqual(['-42.88', '147.33'])
+    }
+    for (const text of ['91, 0', '10, 181', '12', 'FM18', 'Paris, France', '1, 2, 3'])
+      expect(readPoint(text)).toBeNull()
+  })
+  it('finds towns', async () => {
+    const first = async (text: string) => (await findCities(text))[0]
+    expect(await first('hobart')).toMatchObject({ name: 'Hobart', where: 'Australia' })
+    expect(await first('Hobart, IN')).toMatchObject({ where: 'IN, United States' })
+    expect((await first('zurich')).name).toBe('Zürich')
+    expect(toLocator(await first('Paris, fr'))).toMatch(/^JN18/)
+    expect(await findCities('x')).toEqual([])
+    expect(await findCities('Nowhereville')).toEqual([])
   })
   it('splits a path at the edge of the map', () => {
     const parts = shortestPath({ lat: 35, lon: 139 }, { lat: 37, lon: -122 })
