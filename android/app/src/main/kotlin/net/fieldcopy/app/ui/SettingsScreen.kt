@@ -53,6 +53,7 @@ fun SettingsScreen(
     nano: Availability,
     version: String,
     change: ((Settings) -> Settings) -> Unit,
+    onCheck: () -> Unit,
     onDownload: () -> Unit,
     onDeleteHistory: () -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
@@ -80,7 +81,7 @@ fun SettingsScreen(
                 )
             }
         }
-        Section("Gemini Nano") { NanoSettings(settings, nano, change, onDownload) }
+        Section("Gemini Nano") { NanoSettings(settings, nano, change, onCheck, onDownload) }
         Section("Theme") {
             Choice("Mode", Theme.entries.map { it to it.label }, settings.theme) { x -> change { it.copy(theme = x) } }
             Text("Color: ${settings.seed.label}", style = MaterialTheme.typography.bodyLarge)
@@ -107,12 +108,19 @@ private fun NanoSettings(
     settings: Settings,
     nano: Availability,
     change: ((Settings) -> Settings) -> Unit,
+    onCheck: () -> Unit,
     onDownload: () -> Unit,
 ) {
     when (nano) {
         Availability.Unknown -> Hint("Checking this phone.")
-        Availability.Unsupported ->
-            Hint("Not available on this phone. It works on the Pixel 9 and later, and on some phones from others.")
+        is Availability.Unavailable -> {
+            Hint(
+                "Not available on this phone right now. It works on the Pixel 9 and later, and on some phones from " +
+                    "others. After a phone is set up or updated, it can take a few hours until Android has it ready.",
+            )
+            nano.error?.let { Hint(it) }
+            OutlinedButton(onCheck) { Text("Check again") }
+        }
         else -> {
             SwitchRow(
                 "Correct and summarize text",

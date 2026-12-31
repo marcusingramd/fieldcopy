@@ -17,7 +17,8 @@ enum class Task(val label: String) { Correct("Corrected"), Summarize("Summary") 
 
 sealed interface Availability {
     data object Unknown : Availability
-    data object Unsupported : Availability
+    /** `error` is what went wrong, or null if Android only says that there is no model. */
+    data class Unavailable(val error: String? = null) : Availability
     data object NotDownloaded : Availability
     data class Downloading(val share: Float?) : Availability
     data class Ready(val name: String) : Availability
@@ -58,12 +59,15 @@ object Nano {
                 FeatureStatus.AVAILABLE -> Availability.Ready(model().getBaseModelName())
                 FeatureStatus.DOWNLOADABLE -> Availability.NotDownloaded
                 FeatureStatus.DOWNLOADING -> Availability.Downloading(null)
-                else -> Availability.Unsupported
+                else -> Availability.Unavailable()
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            Availability.Unsupported
+        } catch (e: GenAiException) {
+            Availability.Unavailable("Error ${e.errorCode}: ${e.message}")
+        } catch (e: Exception) {
+            // Not from Android but from the library, which tools/app/try-android.sh looks for.
+            Availability.Unavailable("Internal error: $e")
         }
     }
 

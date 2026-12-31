@@ -74,6 +74,12 @@ adb shell am start -W -n $app/.MainActivity > /dev/null
 press "Logbook" && press "W1ABC" || works=1
 sleep 2
 adb exec-out screencap -p > logbook.png
+# This phone has no Gemini Nano, but the library must get as far as to say so.
+press "Settings" && sleep 5 && press "Check again" && sleep 5 || works=1
+said=$(texts)
+echo "$said"
+echo "$said" | grep -q "Internal error" && works=1
+adb exec-out screencap -p > settings.png
 echo "Crashes:"
 adb logcat -d -b crash | tail -80
 adb logcat -d | grep -E "UnsatisfiedLink|RustStdoutStderr|ActivityManager: (Process $app|Killing .*$app)|lowmemorykiller.*$app|libc  *: Fatal|chromium.*(ERROR|CONSOLE)" | tail -40

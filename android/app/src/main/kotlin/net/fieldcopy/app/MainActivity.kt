@@ -148,6 +148,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                             nano,
                             BuildConfig.VERSION_NAME,
                             ::change,
+                            onCheck = { lifecycleScope.launch { Nano.check() } },
                             onDownload = { lifecycleScope.launch { Nano.download() } },
                             onDeleteHistory = {
                                 Talker.deleteKept()

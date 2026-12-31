@@ -229,6 +229,15 @@ class ScreensTest {
     fun conversationTablet() = conversation("conversation-tablet")
 
     @Test
+    fun settingsWithoutNano() {
+        val nano = Availability.Unavailable("Error 606: Feature is not available.")
+        show(Page.Settings) { SettingsScreen(Settings(), nano, "0.2.0", {}, { called += "check" }, {}, {}) }
+        save("settings-without-nano")
+        rule.onNodeWithText("Check again").performClick()
+        assertEquals(listOf("check"), called)
+    }
+
+    @Test
     fun conversationEmpty() {
         val sound = sound()
         show(Page.Decoder) { DecoderScreen(Decoding(Status.Ready), Conversation(), Settings(mode = Mode.Conversation), sound, emptyList(), false, null, actions) }
@@ -351,7 +360,7 @@ class ScreensTest {
 
     @Test
     fun settings() {
-        show(Page.Settings) { SettingsScreen(Settings(nano = true, history = true), Availability.Ready("nano-v3"), "0.2.0", {}, {}, {}) }
+        show(Page.Settings) { SettingsScreen(Settings(nano = true, history = true), Availability.Ready("nano-v3"), "0.2.0", {}, {}, {}, {}) }
         save("settings")
         assertEquals(1, rule.onAllNodesWithText("Model: nano-v3").fetchSemanticsNodes().size)
     }
