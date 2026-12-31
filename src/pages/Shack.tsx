@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { HELP, PlaceField, readText, type Found } from '../components/PlaceField'
 import { ContactDialog, type Draft } from '../components/ContactForm'
 import { MODES as MODES_LOGGED, bandFor, baseCall, workedBands } from '../log/contact'
 import { useLog } from '../log/log'
@@ -14,7 +15,6 @@ import {
   Slider,
   Switch,
   Text,
-  TextField,
   color,
   makeStyles,
   mergeClasses,
@@ -191,8 +191,6 @@ function Clocks() {
   )
 }
 
-const HELP = 'Enter a locator such as FM18, or a callsign.'
-
 function StationForm({ station, units, onDone }: ShackSettings & { onDone?: () => void }) {
   const s = useStyles()
   const [text, setText] = useState(station)
@@ -201,15 +199,18 @@ function StationForm({ station, units, onDone }: ShackSettings & { onDone?: () =
     change({ station: tidy(value) })
     onDone?.()
   }
-  const submit = (e: FormEvent) => {
+  // A callsign or a rough locator stays as it was typed.
+  const choose = (found: Found) => save(findPlace(text) && !found.city ? text : toLocator(found))
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (findPlace(text)) save(text)
+    const found = await readText(text)
+    if (found) choose(found)
     else setError(HELP)
   }
   const locate = () =>
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => save(toLocator({ lat: coords.latitude, lon: coords.longitude })),
-      () => setError("Your location couldn't be found. Enter a locator or a callsign."),
+      () => setError("Your location couldn't be found. Enter it instead."),
       { timeout: 15_000, maximumAge: 60 * MINUTE },
     )
   return (
@@ -218,7 +219,7 @@ function StationForm({ station, units, onDone }: ShackSettings & { onDone?: () =
         Your station
       </Text>
       <form className={s.form} onSubmit={submit}>
-        <TextField label="Locator or callsign" value={text} hint={error} error={!!error} onChange={setText} />
+        <PlaceField value={text} error={error} onChange={setText} onChoose={choose} />
         <div className={s.buttons}>
           <Button submit variant="filled">
             Save
@@ -399,12 +400,15 @@ export function Shack() {
       spot: p.id,
     })
   }
-  const find = (e: FormEvent) => {
+  const show = ({ lat, lon, name, where, rough }: Found) => {
+    setMissing(false)
+    setTarget({ lat, lon, name, where, rough })
+  }
+  const find = async (e: FormEvent) => {
     e.preventDefault()
-    const place = findPlace(search)
-    setMissing(!place)
-    if (place)
-      setTarget({ ...place, name: tidy(search), where: place.country ?? undefined, rough: place.country !== null })
+    const found = await readText(search)
+    if (found) show(found)
+    else setMissing(true)
   }
 
   const chosen = pin &&
@@ -621,13 +625,7 @@ export function Shack() {
               Distance and bearing
             </Text>
             <form className={s.form} onSubmit={find}>
-              <TextField
-                label="Locator or callsign"
-                value={search}
-                hint={missing ? HELP : undefined}
-                error={missing}
-                onChange={setSearch}
-              />
+              <PlaceField value={search} error={missing ? HELP : ''} onChange={setSearch} onChoose={show} />
               <div className={s.buttons}>
                 <Button submit variant="tonal">
                   Find

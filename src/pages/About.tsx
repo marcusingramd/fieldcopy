@@ -118,8 +118,8 @@ export function About() {
         </Part>
         <Part title="Location">
           Shack only asks for your location if you press Use my location. It keeps a locator, which is a square of a few
-          kilometers, and not your exact position. You can type a locator or a callsign instead. Your browser may use
-          its own service to find where you are.
+          kilometers, and not your exact position. You can type a town, coordinates, a locator or a callsign instead,
+          which is looked up on your device. Your browser may use its own service to find where you are.
         </Part>
         <Part title="Other sites">
           While Shack is open, it gets spots from HamQTH, Parks on the Air or Summits on the Air, whichever you choose,
@@ -155,7 +155,8 @@ export function About() {
           <Link href="https://github.com/ITU-R-Study-Group-3/ITU-R-HF" external>
             ITU-R Study Group 3
           </Link>
-          . The map is from Natural Earth, and the list of countries is by Jim Reisert, AD1C. See the{' '}
+          . The map is from Natural Earth, the towns are from GeoNames, and the list of countries is by Jim Reisert,
+          AD1C. See the{' '}
           <Link href="./licenses.txt" external>
             licenses
           </Link>

@@ -78,3 +78,28 @@ export function fromLocator(text: string): Point {
     lat: b * 10 + d + (fine ? (f + 0.5) / 24 : 0.5) - 90,
   }
 }
+
+/** Degrees, with minutes and seconds if they are given. */
+function degrees(text: string, most: number): number | null {
+  const parts = text
+    .replace(/[°'′"″]/g, ' ')
+    .trim()
+    .split(/\s+/)
+  if (parts.length > 3 || !parts.every((x, i) => (i ? /^\d+(\.\d+)?$/ : /^[+-]?\d+(\.\d+)?$/).test(x))) return null
+  const [whole, minutes = 0, seconds = 0] = parts.map(Number)
+  if (minutes >= 60 || seconds >= 60) return null
+  const size = Math.abs(whole) + minutes / 60 + seconds / 3600
+  return size > most ? null : parts[0].startsWith('-') ? -size : size
+}
+
+/** Reads latitude and longitude, such as 51.5, -0.12 or 51°30'N 0°7'W. */
+export function readPoint(text: string): Point | null {
+  const clean = text.trim().toUpperCase()
+  const lettered = /^([^NSEW]+)([NS])[\s,;]*([^NSEW]+)([EW])$/.exec(clean)
+  const plain = lettered ? null : (/^([^,;]+)[,;]([^,;]+)$/.exec(clean) ?? /^(\S+)\s+(\S+)$/.exec(clean))
+  if (!lettered && !plain) return null
+  const [north, east] = lettered ? [lettered[1], lettered[3]] : [plain![1], plain![2]]
+  const [lat, lon] = [degrees(north, 90), degrees(east, 180)]
+  if (lat === null || lon === null) return null
+  return { lat: lettered?.[2] === 'S' ? -lat : lat, lon: lettered?.[4] === 'W' ? -lon : lon }
+}

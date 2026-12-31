@@ -1,4 +1,4 @@
-Fieldcopy includes the following third-party work in its decoder, lettering, icons and map.
+Fieldcopy includes the following third-party work in its decoder, lettering, icons, map and list of towns.
 
 == DeepCW (models and signal processing) ==
 https://github.com/e04/web-deep-cw-decoder
@@ -704,6 +704,12 @@ Apache License
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+== GeoNames (towns and cities) ==
+https://www.geonames.org
+
+Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+Only places with 5000 people or more, with their names, countries and rounded coordinates.
 
 == Natural Earth (world map) ==
 https://www.naturalearthdata.com
