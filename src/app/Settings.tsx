@@ -21,8 +21,6 @@ const useStyles = makeStyles({
   buttons: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
 })
 
-const isAndroid = /Android/.test(navigator.userAgent)
-
 type Result = { tone: 'success' | 'error'; text: string } | null
 
 export function Settings() {
@@ -81,19 +79,18 @@ export function Settings() {
       <section className={s.section}>
         <ThemeSettings />
       </section>
-      {!isAndroid &&
-        section(
-          'Window',
-          <Switch
-            label="Full screen"
-            hint="Also when it opens. F11 switches it for now."
-            checked={fullScreen}
-            onChange={(fullScreen) => {
-              setApp({ fullScreen })
-              fillScreen(fullScreen)
-            }}
-          />,
-        )}
+      {section(
+        'Window',
+        <Switch
+          label="Full screen"
+          hint="Also when it opens. F11 switches it for now."
+          checked={fullScreen}
+          onChange={(fullScreen) => {
+            setApp({ fullScreen })
+            fillScreen(fullScreen)
+          }}
+        />,
+      )}
       {section(
         'Backup',
         <>

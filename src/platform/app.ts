@@ -9,8 +9,6 @@ import { Keeper } from '../decoder/history'
 import { appState } from '../app/device'
 import { Spectrum } from './spectrum'
 
-const isAndroid = navigator.userAgent.includes('Android')
-
 /** What the native code passes on. Its shape is in src-tauri/src/outbox.rs. */
 interface Batch {
   entries: {
@@ -115,7 +113,7 @@ const understand: Run = async (ids, signal) => {
 const PROBLEMS: Record<string, SoundProblem> = { denied: 'denied', missing: 'missing', noSound: 'noSound' }
 
 const openSound: Platform['openSound'] = async ({ source, input }, on) => {
-  const shared = source === 'shared' && !isAndroid
+  const shared = source === 'shared'
   const own = decoder
   let rate: number
   try {
@@ -124,8 +122,7 @@ const openSound: Platform['openSound'] = async ({ source, input }, on) => {
     throw new SoundError(PROBLEMS[String(e)] ?? 'unsupported')
   }
   const view = new Spectrum()
-  let awake: WakeLockSentinel | undefined
-  if (!isAndroid) awake = await navigator.wakeLock?.request('screen').catch(() => undefined)
+  const awake = await navigator.wakeLock?.request('screen').catch(() => undefined)
   const poll = async () => {
     const data = await invoke<ArrayBuffer>('take')
     const length = new DataView(data).getUint32(0, true)
@@ -182,7 +179,7 @@ document.addEventListener('click', (e) => {
 
 export const platform: Platform = {
   app: true,
-  shared: !isAndroid && {
+  shared: {
     name: 'This computer',
     start: 'Start listening',
     text: '',
@@ -190,9 +187,7 @@ export const platform: Platform = {
   },
   place: 'this app',
   links: false,
-  allow: isAndroid
-    ? "Allow it for Fieldcopy in your phone's settings."
-    : "Allow desktop apps to use it in your computer's privacy settings.",
+  allow: "Allow desktop apps to use it in your computer's privacy settings.",
   createDecoder: () => (decoder = new Native()),
   toDownload: () => Promise.resolve(0),
   slowModes: () => appState().slow ?? [],

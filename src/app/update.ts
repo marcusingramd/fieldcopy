@@ -30,7 +30,6 @@ export function isNewer(a: string, b: string) {
 
 /** How the file for a device ends. */
 function ending({ os, arch }: Device) {
-  if (os === 'android') return '.apk'
   const arm = arch === 'aarch64'
   return os === 'windows' ? (arm ? '_arm64-setup.exe' : '_x64-setup.exe') : arm ? '_arm64.deb' : '_amd64.deb'
 }

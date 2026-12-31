@@ -37,7 +37,6 @@
       "webviewInstallMode": { "type": "downloadBootstrapper" },
       "nsis": { "installMode": "currentUser" }
     },
-    "linux": { "deb": { "depends": [], "section": "hamradio" } },
-    "android": { "minSdkVersion": 26 }
+    "linux": { "deb": { "depends": [], "section": "hamradio" } }
   }
 }
