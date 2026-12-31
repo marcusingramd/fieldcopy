@@ -10,6 +10,6 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <ProjectReference Include="../library/Fieldcopy.Core.csproj" />
-    <None Include="$(NativeFolder)/*fieldcopy_core.dll;$(NativeFolder)/libfieldcopy_core.so" CopyToOutputDirectory="PreserveNewest" Visible="false" Link="%(Filename)%(Extension)" />
+    <None Include="$(NativeFolder)/*fieldcopy_core.dll;$(NativeFolder)/*fieldcopy_core.so" CopyToOutputDirectory="PreserveNewest" Visible="false" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
