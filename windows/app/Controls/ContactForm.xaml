@@ -1,0 +1,50 @@
+<UserControl
+    x:Class="Fieldcopy.Controls.ContactForm"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid ColumnSpacing="12" KeyDown="OnKey" RowSpacing="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.ColumnSpan="2" Spacing="4">
+            <TextBox x:Name="Call" CharacterCasing="Upper" FontFamily="{StaticResource CopyFont}" Header="Callsign" IsSpellCheckEnabled="False" MaxLength="20" TextChanged="OnTyped" />
+            <TextBlock x:Name="About" Style="{StaticResource Small}" />
+            <TextBlock x:Name="BadCall" Style="{StaticResource Wrong}" />
+        </StackPanel>
+        <TextBox x:Name="Sent" Grid.Row="1" CharacterCasing="Upper" Header="Sent" IsSpellCheckEnabled="False" />
+        <TextBox x:Name="Received" Grid.Row="1" Grid.Column="1" CharacterCasing="Upper" Header="Received" IsSpellCheckEnabled="False" />
+        <StackPanel Grid.Row="2" Spacing="4">
+            <TextBox x:Name="Mhz" Header="MHz" IsSpellCheckEnabled="False" TextChanged="OnTyped" />
+            <TextBlock x:Name="BadMhz" Style="{StaticResource Wrong}" Text="Such as 14.060" Visibility="Collapsed" />
+        </StackPanel>
+        <ComboBox x:Name="Mode" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Top" Header="Mode" SelectionChanged="OnMode" />
+        <TextBox x:Name="Reference" Grid.Row="3" Grid.ColumnSpan="2" CharacterCasing="Upper" Header="Their park or summit" IsSpellCheckEnabled="False" />
+        <TextBox x:Name="Called" Grid.Row="4" Header="Name" />
+        <TextBox x:Name="Place" Grid.Row="4" Grid.Column="1" Header="Place" />
+        <ComboBox x:Name="Band" Grid.Row="5" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" Header="Band" PlaceholderText="Not set" SelectionChanged="OnBand" />
+        <TextBox x:Name="Notes" Grid.Row="6" Grid.ColumnSpan="2" AcceptsReturn="True" Header="Notes" TextWrapping="Wrap" />
+        <StackPanel x:Name="When" Grid.Row="7" Grid.ColumnSpan="2" Spacing="4">
+            <CheckBox x:Name="Now" Checked="OnNow" Content="Use the current time" IsChecked="True" Unchecked="OnNow" />
+            <Grid x:Name="Times" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="Date" Header="Date, UTC" TextChanged="OnTyped" />
+                <TextBox x:Name="Clock" Grid.Column="1" Header="Time, UTC" TextChanged="OnTyped" />
+            </Grid>
+            <TextBlock x:Name="BadTime" Style="{StaticResource Wrong}" Text="Such as 2026-12-30 and 14:05" Visibility="Collapsed" />
+        </StackPanel>
+    </Grid>
+</UserControl>

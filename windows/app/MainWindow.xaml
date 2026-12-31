@@ -1,0 +1,47 @@
+<Window
+    x:Class="Fieldcopy.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Fieldcopy">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+    <Grid x:Name="Root" Loaded="OnLoaded">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TitleBar x:Name="Bar" Title="Fieldcopy">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/icon.png" />
+            </TitleBar.IconSource>
+        </TitleBar>
+        <NavigationView
+            x:Name="Navigation"
+            Grid.Row="1"
+            CompactModeThresholdWidth="100000"
+            ExpandedModeThresholdWidth="860"
+            IsBackButtonVisible="Collapsed"
+            OpenPaneLength="200"
+            SelectionChanged="OnSelected">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Decoder" Tag="Decoder">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Logbook" Tag="Logbook">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE82D;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="History" Tag="History">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE81C;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+            <Frame x:Name="Pages" CacheSize="4" />
+        </NavigationView>
+    </Grid>
+</Window>

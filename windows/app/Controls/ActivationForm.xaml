@@ -1,0 +1,17 @@
+<UserControl
+    x:Class="Fieldcopy.Controls.ActivationForm"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="16">
+        <RadioButtons x:Name="Programmes" Header="Programme" MaxColumns="2" SelectionChanged="OnProgramme" />
+        <StackPanel Spacing="4">
+            <TextBox x:Name="Places" CharacterCasing="Upper" IsSpellCheckEnabled="False" />
+            <TextBlock x:Name="Hint" Style="{StaticResource Small}" Text="If parks overlap, put a comma between them." />
+            <TextBlock x:Name="BadPlaces" Style="{StaticResource Wrong}" Visibility="Collapsed" />
+        </StackPanel>
+        <StackPanel Spacing="4">
+            <TextBox x:Name="Station" CharacterCasing="Upper" Header="Callsign used" IsSpellCheckEnabled="False" />
+            <TextBlock x:Name="BadStation" Style="{StaticResource Wrong}" Text="Enter a callsign" Visibility="Collapsed" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

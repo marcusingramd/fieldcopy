@@ -1,0 +1,32 @@
+<UserControl
+    x:Class="Fieldcopy.Controls.TurnView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Fieldcopy.Controls"
+    ActualThemeChanged="OnTheme">
+    <Grid ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <controls:Avatar x:Name="Sign" />
+        <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock TextWrapping="Wrap">
+                <Run x:Name="Call" FontFamily="{StaticResource CopyFont}" FontWeight="SemiBold" />
+                <Run x:Name="Called" />
+                <Run x:Name="About" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </TextBlock>
+            <Border
+                Padding="12,8"
+                HorizontalAlignment="Left"
+                Background="{ThemeResource ControlFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="2,8,8,8">
+                <RichTextBlock x:Name="Block" LineHeight="22">
+                    <Paragraph x:Name="Line" />
+                </RichTextBlock>
+            </Border>
+        </StackPanel>
+    </Grid>
+</UserControl>

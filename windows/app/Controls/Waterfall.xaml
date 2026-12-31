@@ -1,0 +1,17 @@
+<UserControl
+    x:Class="Fieldcopy.Controls.Waterfall"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Loaded="OnLoaded"
+    Unloaded="OnUnloaded">
+    <Grid x:Name="Area" SizeChanged="OnSize" Style="{StaticResource Card}">
+        <Canvas x:Name="Sheet" Background="Transparent" Tapped="OnTapped">
+            <Image x:Name="Picture" AutomationProperties.AccessibilityView="Raw" Stretch="Fill" />
+            <Rectangle x:Name="Above" Height="1" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Rectangle x:Name="Below" Height="1" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Canvas>
+        <TextBlock x:Name="High" Margin="10,6" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Style="{StaticResource Small}" />
+        <TextBlock x:Name="Low" Margin="10,6" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False" Style="{StaticResource Small}" />
+        <HyperlinkButton x:Name="Zoom" Margin="4" HorizontalAlignment="Right" VerticalAlignment="Top" Click="OnZoom" Content="Show all" />
+    </Grid>
+</UserControl>

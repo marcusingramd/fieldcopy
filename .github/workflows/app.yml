@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Only the latest is of interest.
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_INCREMENTAL: 0
 
@@ -22,17 +27,86 @@ jobs:
       - name: Check that the tag is the version of the app
         run: test "$GITHUB_REF_NAME" = "app-v$(node -p "require('./src-tauri/tauri.conf.json').version")"
 
-  desktop:
+  # Built for both kinds of computer on the one that builds fastest.
+  windows:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: windows-x64
-            os: windows-latest
+          - arch: x64
             target: x86_64-pc-windows-msvc
-          - name: windows-arm64
-            os: windows-11-arm
+          - arch: arm64
             target: aarch64-pc-windows-msvc
+    name: windows-${{ matrix.arch }}
+    runs-on: windows-latest
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget
+      DOTNET_NOLOGO: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows/core
+      - uses: actions/cache@v5
+        with:
+          path: .nuget
+          key: nuget-${{ hashFiles('windows/**/*.csproj') }}
+      - run: cargo build --release --target ${{ matrix.target }}
+        working-directory: windows/core
+      - run: dotnet run --project windows/tests -p:NativeFolder="${{ github.workspace }}/windows/core/target/${{ matrix.target }}/release"
+        if: matrix.arch == 'x64'
+      - run: >
+          dotnet publish windows/app -c Release -r win-${{ matrix.arch }} -p:Platform=${{ matrix.arch }} -o windows/publish
+          -p:NativeFolder="${{ github.workspace }}/windows/core/target/${{ matrix.target }}/release"
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $version = ([xml](Get-Content windows/app/Fieldcopy.csproj)).Project.PropertyGroup.Version
+          & $iscc /Q "/DArch=${{ matrix.arch }}" "/DVersion=$version" "/DFiles=..\publish" windows/setup/setup.iss
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.arch }}
+          path: windows/out/*.exe
+          if-no-files-found: error
+
+  windows-try:
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: windows-latest
+          - arch: arm64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-${{ matrix.arch }}
+          path: files
+      - run: ./tools/app/try-windows.ps1 -Setup (Get-Item files/*.exe).FullName -Out screens
+        shell: powershell
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-${{ matrix.arch }}-screens
+          path: screens
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
           # The oldest that has what the app needs, so that it runs on Raspberry Pi OS from 2023 on.
           - name: raspberry-pi
             os: ubuntu-22.04-arm
@@ -51,16 +125,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - if: runner.os == 'Linux'
-        run: |
+      - run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev librsvg2-dev patchelf imagemagick
       - run: npm ci
       - run: cargo test --release --target ${{ matrix.target }} -p fieldcopy-decoder -- --nocapture --test-threads 1
         working-directory: src-tauri
-      - run: npx tauri build --target ${{ matrix.target }} --bundles ${{ runner.os == 'Linux' && 'deb' || 'nsis' }}
+      - run: npx tauri build --target ${{ matrix.target }} --bundles deb
       - name: Try it on the system that Raspberry Pi OS is made from
-        if: runner.os == 'Linux'
         run: |
           mkdir try
           cp src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb try/fieldcopy.deb
@@ -79,7 +151,6 @@ jobs:
         with:
           name: ${{ matrix.name }}
           path: |
-            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
             src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
             try/screen.png
           if-no-files-found: error
@@ -162,7 +233,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [version, desktop, android, android-try]
+    needs: [version, windows, windows-try, linux, android, android-try]
     runs-on: ubuntu-latest
     permissions:
       contents: write

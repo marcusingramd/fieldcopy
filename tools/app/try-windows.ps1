@@ -1,0 +1,130 @@
+# Installs the app, listens to a recording of Morse, and takes pictures of every page.
+param([string]$Setup, [string]$Out)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+Add-Type -Namespace Try -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool draw);
+'@
+[void][Try.Win]::SetProcessDPIAware()
+New-Item -ItemType Directory -Force $Out, data | Out-Null
+$data = (Resolve-Path data).Path
+
+# A contact at 20 words a minute, at 600 Hz.
+$codes = @{ A = '.-'; B = '-...'; C = '-.-.'; D = '-..'; E = '.'; F = '..-.'; G = '--.'; H = '....'; I = '..'; J = '.---'; K = '-.-'; L = '.-..'; M = '--'; N = '-.'; O = '---'; P = '.--.'; Q = '--.-'; R = '.-.'; S = '...'; T = '-'; U = '..-'; V = '...-'; W = '.--'; X = '-..-'; Y = '-.--'; Z = '--..'; '0' = '-----'; '1' = '.----'; '2' = '..---'; '3' = '...--'; '4' = '....-'; '5' = '.....'; '6' = '-....'; '7' = '--...'; '8' = '---..'; '9' = '----.'; '?' = '..--..' }
+Add-Type -TypeDefinition @'
+using System; using System.IO; using System.Collections.Generic; using System.Collections;
+public static class Morse {
+  public static void Write(string path, string[] turns, Hashtable codes) {
+    const int rate = 16000; var dit = rate * 60 / 1000; var noise = new Random(1); var all = new List<short>();
+    for (var t = 0; t < turns.Length; t++) {
+      var hz = t % 2 == 0 ? 600.0 : 660.0; var keys = new string('0', 20);
+      foreach (var c in turns[t]) {
+        if (c == ' ') { keys += "0000"; continue; }
+        foreach (var x in (string)codes[c.ToString()]) keys += x == '.' ? "10" : "1110";
+        keys += "00";
+      }
+      keys += new string('0', 25);
+      for (var i = 0; i < keys.Length * dit; i++) {
+        var tone = keys[i / dit] == '1' ? Math.Sin(2 * Math.PI * hz * i / rate) * 6000 : 0;
+        all.Add((short)(tone + noise.Next(-700, 700)));
+      }
+    }
+    using (var file = new BinaryWriter(File.Create(path))) {
+      file.Write(new byte[24]); file.Write(rate); file.Write(new byte[16]);
+      foreach (var x in all) file.Write(x);
+    }
+  }
+}
+'@
+[Morse]::Write("$data\morse.wav", @('CQ CQ DE W1ABC W1ABC K', 'W1ABC DE K7XYZ K7XYZ K', 'K7XYZ DE W1ABC GM TNX FER CALL UR RST 599 599 NAME BOB BOB QTH BOSTON HW? K7XYZ DE W1ABC K'), $codes)
+$settings = @{ mode = 'conversation'; history = $true; input = "file:$data\morse.wav"; log = @{ call = 'K7XYZ'; frequency = '14.060'; mode = 'CW' } }
+[IO.File]::WriteAllText("$data\settings.json", ($settings | ConvertTo-Json))
+
+$install = Start-Process $Setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/LOG=setup.log' -Wait -PassThru
+if ($install.ExitCode) { Get-Content setup.log -Tail 40; throw "The installer failed: $($install.ExitCode)" }
+$folder = "$env:LOCALAPPDATA\Programs\Fieldcopy"
+"Installed: {0:N0} MB, installer {1:N0} MB" -f ((Get-ChildItem $folder -Recurse | Measure-Object Length -Sum).Sum / 1MB), ((Get-Item $Setup).Length / 1MB)
+
+$env:FIELDCOPY_DATA = $data
+$app = Start-Process "$folder\Fieldcopy.exe" -PassThru
+function Fail([string]$why) {
+  Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction Ignore |
+    Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Windows Error Reporting' } | Select-Object -First 4 | ForEach-Object { $_.Message }
+  throw $why
+}
+for ($i = 0; $i -lt 60 -and -not $app.MainWindowHandle; $i++) { Start-Sleep 1; $app.Refresh(); if ($app.HasExited) { Fail "It closed: $($app.ExitCode)" } }
+if (-not $app.MainWindowHandle) { Fail 'No window appeared' }
+$window = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+
+function Find([string]$name, [int]$wait = 15) {
+  $is = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), $name
+  for ($i = 0; $i -lt $wait * 4; $i++) {
+    if ($app.HasExited) { Fail "It closed: $($app.ExitCode)" }
+    foreach ($found in $window.FindAll('Descendants', $is)) { if ($found.Current.IsEnabled -and $found.Current.ControlType.ProgrammaticName -ne 'ControlType.Text') { return $found } }
+    Start-Sleep -Milliseconds 250
+  }
+  Fail "Not found: $name"
+}
+function Press([string]$name) {
+  $found = Find $name
+  foreach ($kind in [Windows.Automation.SelectionItemPattern], [Windows.Automation.InvokePattern], [Windows.Automation.TogglePattern]) {
+    $pattern = $null
+    if ($found.TryGetCurrentPattern($kind::Pattern, [ref]$pattern)) {
+      if ($pattern -is [Windows.Automation.SelectionItemPattern]) { $pattern.Select() }
+      elseif ($pattern -is [Windows.Automation.InvokePattern]) { $pattern.Invoke() }
+      else { $pattern.Toggle() }
+      Start-Sleep -Milliseconds 900
+      return
+    }
+  }
+  Fail "Can't be pressed: $name"
+}
+function Type-In([string]$name, [string]$text) {
+  (Find $name).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text)
+}
+function Picture([string]$name) {
+  [void][Try.Win]::SetForegroundWindow($app.MainWindowHandle)
+  Start-Sleep -Milliseconds 700
+  $r = $window.Current.BoundingRectangle
+  $image = New-Object Drawing.Bitmap ([int]$r.Width), ([int]$r.Height)
+  $draw = [Drawing.Graphics]::FromImage($image)
+  $draw.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $image.Size)
+  $image.Save("$Out\$name.png")
+  # Also in the log, where it can be seen without a download.
+  $small = New-Object IO.MemoryStream
+  $image.Save($small, [Drawing.Imaging.ImageFormat]::Png)
+  "PICTURE $name"
+  [Convert]::ToBase64String($small.ToArray()) -replace '(.{8000})', "`$1`n"
+  'END'
+  $draw.Dispose(); $image.Dispose()
+}
+
+[void][Try.Win]::MoveWindow($app.MainWindowHandle, 0, 0, 1240, 760, $true)
+Start-Sleep 2
+Picture '1-start'
+Press 'Start listening'
+Start-Sleep 75
+Picture '2-conversation'
+Press 'Tuning'
+Picture '3-tuning'
+Press 'Tuning'
+Press 'Log W1ABC'
+Picture '4-log'
+Press 'Log contact'
+Press 'Fast'
+Start-Sleep 14
+Picture '5-fast'
+Press 'Stop'
+Press 'Logbook'
+foreach ($call in 'DL1ABC', 'VK7WW', 'W1ABC') { Type-In 'Callsign' $call; Start-Sleep -Milliseconds 300; if ($call -eq 'W1ABC') { Picture '6-logbook' }; Press 'Log contact' }
+Picture '7-logged'
+Press 'History'
+Picture '8-history'
+Press 'Settings'
+Picture '9-settings'
+$window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+if (-not $app.WaitForExit(15000)) { Fail "It didn't close" }
+"Closed with $($app.ExitCode)"
+if (-not (Get-Item "$data\log.db").Length) { throw 'No log' }

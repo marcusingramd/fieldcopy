@@ -1,0 +1,27 @@
+<UserControl
+    x:Class="Fieldcopy.Controls.TalkView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ScrollViewer x:Name="Row" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">
+            <StackPanel x:Name="Stations" Orientation="Horizontal" Spacing="8" />
+        </ScrollViewer>
+        <Grid Grid.Row="1" Style="{StaticResource Card}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Padding="16,4" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Conversation" />
+                <CheckBox x:Name="Plain" HorizontalAlignment="Right" Checked="OnPlain" Content="Write out abbreviations" Unchecked="OnPlain" />
+            </Grid>
+            <ScrollViewer x:Name="Scroll" Grid.Row="1">
+                <StackPanel x:Name="Turns" Padding="16" SizeChanged="OnSize" Spacing="16" />
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

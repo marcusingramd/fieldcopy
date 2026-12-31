@@ -1,0 +1,15 @@
+<UserControl
+    x:Class="Fieldcopy.Controls.Avatar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="36"
+    Height="36"
+    VerticalAlignment="Top"
+    AutomationProperties.AccessibilityView="Raw">
+    <Grid>
+        <Ellipse x:Name="First" Fill="{ThemeResource AccentFillColorDefaultBrush}" Visibility="Collapsed" />
+        <Ellipse x:Name="Second" Fill="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
+        <Ellipse x:Name="Third" Fill="{ThemeResource AccentFillColorTertiaryBrush}" Visibility="Collapsed" />
+        <TextBlock x:Name="Text" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+    </Grid>
+</UserControl>

@@ -9,3 +9,5 @@ dist-app
 windows/core/target
 bin
 obj
+windows/publish
+windows/out

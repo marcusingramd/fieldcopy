@@ -1,0 +1,50 @@
+<Page
+    x:Class="Fieldcopy.Pages.HistoryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:pages="using:Fieldcopy.Pages"
+    NavigationCacheMode="Required">
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" MaxWidth="320" />
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" Style="{StaticResource TitleTextBlockStyle}" Text="History" />
+            <AutoSuggestBox x:Name="Search" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" PlaceholderText="Search" QueryIcon="Find" TextChanged="OnSearch" />
+        </Grid>
+        <ListView x:Name="List" Grid.Row="1" AutomationProperties.Name="Decoded text" SelectionMode="None">
+            <ListView.ItemContainerStyle>
+                <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Padding" Value="0,4" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="pages:EntryRow">
+                    <Grid Padding="16,8,8,16" RowSpacing="4" Style="{StaticResource Card}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Time}" />
+                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                            <Button AutomationProperties.Name="Copy" Click="{x:Bind Copy}" Style="{StaticResource QuietButton}" ToolTipService.ToolTip="Copy">
+                                <FontIcon FontSize="16" Glyph="&#xE8C8;" />
+                            </Button>
+                            <Button AutomationProperties.Name="Delete" Click="{x:Bind Delete}" Style="{StaticResource QuietButton}" ToolTipService.ToolTip="Delete">
+                                <FontIcon FontSize="16" Glyph="&#xE74D;" />
+                            </Button>
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Margin="0,0,8,0" FontFamily="{StaticResource CopyFont}" IsTextSelectionEnabled="True" Text="{x:Bind Text}" TextWrapping="Wrap" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <TextBlock x:Name="Empty" Grid.Row="1" Style="{StaticResource Quiet}" />
+    </Grid>
+</Page>

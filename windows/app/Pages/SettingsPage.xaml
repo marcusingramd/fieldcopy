@@ -1,0 +1,38 @@
+<Page
+    x:Class="Fieldcopy.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Fieldcopy.Controls"
+    NavigationCacheMode="Required">
+    <ScrollViewer>
+        <StackPanel MaxWidth="840" Padding="{StaticResource PagePadding}" HorizontalAlignment="Stretch" Spacing="4">
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Settings" />
+
+            <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="History" />
+            <controls:SettingRow Header="Keep decoded text">
+                <ToggleSwitch x:Name="Keep" MinWidth="0" AutomationProperties.Name="Keep decoded text" OffContent="" OnContent="" Toggled="OnKeep" />
+            </controls:SettingRow>
+            <controls:SettingRow Header="Delete history" Hint="Deletes the text of everything you decoded.">
+                <Button Click="OnDelete" Content="Delete" />
+            </controls:SettingRow>
+
+            <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Appearance" />
+            <controls:SettingRow Header="Theme" Hint="The color is the accent color of Windows.">
+                <ComboBox x:Name="Theme" MinWidth="140" AutomationProperties.Name="Theme" SelectionChanged="OnTheme" />
+            </controls:SettingRow>
+
+            <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Privacy" />
+            <Grid Padding="16" Style="{StaticResource Card}">
+                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Sound is decoded on this computer and never uploaded. Decoded text, contacts and settings stay here. There is no account." />
+            </Grid>
+
+            <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="About" />
+            <controls:SettingRow x:Name="About" Header="Fieldcopy">
+                <StackPanel Orientation="Horizontal">
+                    <HyperlinkButton Content="Website" NavigateUri="https://fieldcopy.net/" />
+                    <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/marcusingramd/fieldcopy" />
+                </StackPanel>
+            </controls:SettingRow>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
