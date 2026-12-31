@@ -105,7 +105,8 @@ press "Shack" && press "Your station" && press "Town, coordinates, locator or ca
 adb shell input text london
 sleep 8
 texts
-press "London" && sleep 25 || works=1
+# There are several Londons.
+press "United Kingdom" && sleep 25 || works=1
 adb exec-out screencap -p > shack.png
 said=$(texts)
 echo "$said"
