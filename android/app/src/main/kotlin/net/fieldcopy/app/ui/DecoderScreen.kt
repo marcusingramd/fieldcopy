@@ -142,7 +142,7 @@ fun DecoderScreen(
                         }
                         Signal(decoding, listening, sound)
                         waterfall(Modifier.weight(1f).fillMaxWidth())
-                        Controls(decoding, actions)
+                        Controls(decoding, talking && talk.messages.isNotEmpty(), actions)
                     }
                     Column(Modifier.weight(1f).fillMaxHeight(), gap) {
                         if (talking) conversation(Modifier.weight(1f).fillMaxWidth())
@@ -162,7 +162,7 @@ fun DecoderScreen(
                     Tools(decoding, talking, talk, nano, actions)
                     Signal(decoding, listening, sound)
                     waterfall(Modifier.fillMaxWidth().height(if (talking) 96.dp else 120.dp))
-                    Controls(decoding, actions)
+                    Controls(decoding, talking && talk.messages.isNotEmpty(), actions)
                 }
             }
         }
@@ -258,7 +258,6 @@ private fun Tools(decoding: Decoding, talking: Boolean, talk: Conversation, nano
         IconButton({
             actions.copy(if (hasTalk) "${conversationText(talk)}\n\nDecoded text: $text" else text)
         }) { Symbol(R.drawable.ic_content_copy, "Copy") }
-        IconButton(actions::clear) { Symbol(R.drawable.ic_delete, "Clear") }
     }
 }
 
@@ -305,22 +304,29 @@ private fun Signal(decoding: Decoding, listening: Boolean, sound: Sound) {
 }
 
 @Composable
-private fun Controls(decoding: Decoding, actions: DecoderActions) {
-    val large = Modifier.fillMaxWidth().height(56.dp)
-    if (decoding.status == Status.Listening) {
-        OutlinedButton(actions::stop, large) {
-            Symbol(R.drawable.ic_stop_fill)
-            Spacer(Modifier.width(8.dp))
-            Text("Stop", style = MaterialTheme.typography.titleMedium)
+private fun Controls(decoding: Decoding, hasTalk: Boolean, actions: DecoderActions) =
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        val large = Modifier.weight(1f).height(56.dp)
+        if (decoding.status == Status.Listening) {
+            OutlinedButton(actions::stop, large) {
+                Symbol(R.drawable.ic_stop_fill)
+                Spacer(Modifier.width(8.dp))
+                Text("Stop", style = MaterialTheme.typography.titleMedium)
+            }
+        } else {
+            Button(actions::start, large, enabled = decoding.status == Status.Ready) {
+                Symbol(R.drawable.ic_mic)
+                Spacer(Modifier.width(8.dp))
+                Text("Start listening", style = MaterialTheme.typography.titleMedium)
+            }
         }
-    } else {
-        Button(actions::start, large, enabled = decoding.status == Status.Ready) {
-            Symbol(R.drawable.ic_mic)
+        val empty = !hasTalk && (decoding.copy.text + decoding.pending.text).isBlank()
+        OutlinedButton(actions::clear, Modifier.height(56.dp), enabled = !empty) {
+            Symbol(R.drawable.ic_delete)
             Spacer(Modifier.width(8.dp))
-            Text("Start listening", style = MaterialTheme.typography.titleMedium)
+            Text("Clear", style = MaterialTheme.typography.titleMedium)
         }
     }
-}
 
 @Composable
 internal fun Tuning(
@@ -334,6 +340,10 @@ internal fun Tuning(
     Arrangement.spacedBy(20.dp),
 ) {
     val decoder = settings.decoder
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text("Decoder settings", style = MaterialTheme.typography.headlineSmall)
+        TextButton({ change { DecoderSettings() } }, enabled = decoder != DecoderSettings()) { Text("Reset") }
+    }
     if (inputs.size > 1) {
         val value = settings.input.takeIf { id -> inputs.any { it.id == id } } ?: ""
         Choice("Input", listOf("" to "Default") + inputs.map { it.id to it.name }, value, onInput)
@@ -363,7 +373,6 @@ internal fun Tuning(
             else "Only listens to this pitch and ignores other sounds.",
         )
     }
-    OutlinedButton({ change { DecoderSettings() } }) { Text("Reset settings") }
 }
 
 /** What Gemini Nano made of the decoded text. */

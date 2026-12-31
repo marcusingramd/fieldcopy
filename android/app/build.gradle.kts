@@ -25,8 +25,8 @@ android {
         applicationId = "net.fieldcopy.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2000
-        versionName = "0.2.0"
+        versionCode = 2001
+        versionName = "0.2.1"
     }
     if (!signing.isEmpty) {
         signingConfigs.create("release") {
