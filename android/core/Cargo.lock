@@ -238,7 +238,6 @@ version = "0.1.0"
 dependencies = [
  "fieldcopy-decoder",
  "jni",
- "realfft",
  "serde",
  "serde_json",
 ]
