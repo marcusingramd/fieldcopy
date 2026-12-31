@@ -98,6 +98,11 @@ enum class CodeGroup(val label: String, val text: String, list: String) {
 
 val ALL_CODES = CodeGroup.entries.flatMap(CodeGroup::items)
 
+private val PROSIGNS = ALL_CODES.filter { it.id.startsWith('<') }.associateBy { signals(it.id)[0] }
+
+/** The prosign a signal stands for. The mistake signal is eight dits, but few people count them. */
+fun findProsign(code: String) = PROSIGNS[if (code.length >= 7 && code.all { it == '.' }) "........" else code]
+
 private const val LEVEL_SIZE = 4
 
 /** Its number is its place in the group. */

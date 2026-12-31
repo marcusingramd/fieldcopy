@@ -20,6 +20,14 @@ fun codeOf(char: Char) = CODES[char] ?: ""
 
 fun charOf(code: String) = FROM_CODE[code]
 
+/** Recognized when keyed freely, but not taught. */
+private val MORE = mapOf(
+    ".----." to '\'', "-.-.--" to '!', "-.--.-" to ')', "---..." to ':', "-.-.-." to ';', "-....-" to '-',
+    ".-..-." to '"', ".--.-." to '@',
+)
+
+fun decodeAny(code: String) = charOf(code) ?: MORE[code]
+
 /** The signals in a word. `<AR>` is one signal, with its letters run together. */
 fun signals(word: String): List<String> =
     if (word.length > 2 && word.startsWith('<') && word.endsWith('>')) {

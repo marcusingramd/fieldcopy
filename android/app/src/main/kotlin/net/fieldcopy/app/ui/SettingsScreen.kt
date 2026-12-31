@@ -45,6 +45,7 @@ import net.fieldcopy.app.data.Theme
 import net.fieldcopy.app.data.Update
 import net.fieldcopy.app.text.Availability
 import net.fieldcopy.app.ui.learn.ExperienceOptions
+import net.fieldcopy.app.ui.learn.KeyOptions
 import net.fieldcopy.app.ui.learn.SoundOptions
 import net.fieldcopy.app.ui.learn.Studying
 import net.fieldcopy.app.ui.theme.Seed
@@ -83,6 +84,7 @@ fun SettingsScreen(
         }
         Section("Gemini Nano") { NanoSettings(settings, nano, change, onCheck, onDownload) }
         Section("Practice sound") { SoundOptions(study) }
+        Section("Keying") { KeyOptions(study) }
         Section("Experience") { ExperienceOptions(study) }
         Section("Theme") {
             Choice("Mode", Theme.entries.map { it to it.label }, settings.theme) { x -> change { it.copy(theme = x) } }

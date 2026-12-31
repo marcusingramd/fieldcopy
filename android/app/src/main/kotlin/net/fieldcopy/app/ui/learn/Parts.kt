@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.min
 import kotlin.math.roundToInt
 import net.fieldcopy.app.R
+import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.learn.ALL
+import net.fieldcopy.app.learn.KeyingSettings
 import net.fieldcopy.app.learn.Progress
 import net.fieldcopy.app.learn.codeOf
 import net.fieldcopy.app.learn.signals
@@ -76,10 +78,17 @@ import net.fieldcopy.app.ui.theme.mono
 /** What Practice works with, and how to change it. */
 class Studying(
     val progress: Progress,
-    val sound: SoundSettings,
+    val settings: Settings,
     val learn: ((Progress) -> Progress) -> Unit,
-    val tune: ((SoundSettings) -> SoundSettings) -> Unit,
-)
+    val change: ((Settings) -> Settings) -> Unit,
+) {
+    val sound get() = settings.sound
+    val keying get() = settings.keying
+
+    fun tune(patch: (SoundSettings) -> SoundSettings) = change { it.copy(sound = patch(it.sound)) }
+
+    fun tuneKey(patch: (KeyingSettings) -> KeyingSettings) = change { it.copy(keying = patch(it.keying)) }
+}
 
 val bigStyle = TextStyle(fontSize = 96.sp, lineHeight = 112.sp, fontWeight = FontWeight.SemiBold)
 
@@ -169,11 +178,12 @@ fun ActivityFrame(
     modifier: Modifier = Modifier,
     done: Pair<Int, Int>? = null,
     wrong: Boolean = false,
+    wide: Boolean = false,
     middle: @Composable RowScope.() -> Unit = { Spacer(Modifier.weight(1f)) },
     content: @Composable ColumnScope.() -> Unit,
 ) = Surface(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.TopCenter) {
-        Column(modifier.widthIn(max = 720.dp).fillMaxSize().padding(bottom = 16.dp)) {
+        Column(modifier.widthIn(max = if (wide) 1040.dp else 720.dp).fillMaxSize().padding(bottom = 16.dp)) {
             Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onExit) { Symbol(R.drawable.ic_close, "Exit") }
                 if (done == null) middle() else {

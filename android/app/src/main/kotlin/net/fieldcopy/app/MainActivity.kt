@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                 // Each page is as it was left.
                 val pages = rememberSaveableStateHolder()
                 val progress by Study.progress.collectAsStateWithLifecycle()
-                val study = Studying(progress, settings.sound, Study::change) { patch -> change { it.copy(sound = patch(it.sound)) } }
+                val study = Studying(progress, settings, Study::change, ::change)
                 val sound = remember { Sound() }
                 val nano by Nano.availability.collectAsStateWithLifecycle()
                 BackHandler(page != Page.Decoder) { if (over != null) over = null else main = Page.Decoder }

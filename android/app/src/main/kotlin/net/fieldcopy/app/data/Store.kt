@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.fieldcopy.app.decoder.json
+import net.fieldcopy.app.learn.KeyingSettings
 import net.fieldcopy.app.sound.SoundSettings
 import net.fieldcopy.app.ui.theme.Seed
 
@@ -68,6 +69,7 @@ data class Settings(
     val log: LogSettings = LogSettings(),
     /** How Morse is played in Practice. */
     val sound: SoundSettings = SoundSettings(),
+    val keying: KeyingSettings = KeyingSettings(),
     val input: String = "",
     /** Whether to keep decoded text, or null until that was asked. */
     val history: Boolean? = null,

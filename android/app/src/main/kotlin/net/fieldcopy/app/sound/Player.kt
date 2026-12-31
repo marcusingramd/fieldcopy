@@ -29,13 +29,7 @@ data class SoundSettings(
     val silent: Boolean = false,
 ) {
     /** Seconds of silence between characters and between words. */
-    val gaps: Pair<Double, Double>
-        get() {
-            if (effectiveWpm >= wpm) return 3.6 / wpm to 8.4 / wpm
-            // Farnsworth timing (ARRL): stretch only the gaps between characters and words.
-            val extra = (60 * wpm - 37.2 * effectiveWpm) / (effectiveWpm * wpm)
-            return 3 * extra / 19 to 7 * extra / 19
-        }
+    val gaps get() = gapsAt(wpm.toDouble(), effectiveWpm.toDouble())
 
     val loudness get() = (volume / 100.0).pow(2) * 0.8
 
@@ -48,10 +42,23 @@ data class SoundSettings(
     fun atSpeed(speed: Int) = copy(effectiveWpm = speed, wpm = max(wpm, speed))
 }
 
+private fun gapsAt(wpm: Double, effective: Double): Pair<Double, Double> {
+    if (effective >= wpm) return 3.6 / wpm to 8.4 / wpm
+    // Farnsworth timing (ARRL): stretch only the gaps between characters and words.
+    val extra = (60 * wpm - 37.2 * effective) / (effective * wpm)
+    return 3 * extra / 19 to 7 * extra / 19
+}
+
+/** Seconds before a text begins, so that the start is not lost. */
+private const val LEAD = 0.05
+
+fun spansOf(text: String, settings: SoundSettings, after: Double = LEAD) =
+    spansOf(text, settings.wpm.toDouble(), settings.effectiveWpm.toDouble(), after)
+
 /** When the tones of a text are on, after waiting for [after] seconds. */
-fun spansOf(text: String, settings: SoundSettings, after: Double = 0.05): List<Span> {
-    val dit = 1.2 / settings.wpm
-    val (between, words) = settings.gaps
+private fun spansOf(text: String, wpm: Double, effective: Double, after: Double): List<Span> {
+    val dit = 1.2 / wpm
+    val (between, words) = gapsAt(wpm, effective)
     var t = after
     fun at(seconds: Double) = (seconds * RATE).roundToInt()
     return buildList {
@@ -70,11 +77,40 @@ fun spansOf(text: String, settings: SoundSettings, after: Double = 0.05): List<S
     }
 }
 
+/** One of several stations: how it differs from the user's own settings. */
+data class Part(
+    val text: String,
+    /** Hz above the usual pitch. */
+    val hz: Double = 0.0,
+    val level: Double = 1.0,
+    /** Seconds until it starts. */
+    val after: Double = 0.0,
+    /** Shares of the usual speeds: of a character, and overall. */
+    val pace: Double = 1.0,
+    val overall: Double = 1.0,
+)
+
+/** A tone that follows a key. */
+interface Tone {
+    fun down(on: Boolean)
+
+    /** On for a set time. */
+    fun pulse(seconds: Double)
+
+    fun close()
+}
+
 interface Player {
     /** Plays text as Morse, in place of anything already playing. [onEnd] is not called if it was interrupted. */
     fun play(text: String, settings: SoundSettings, onEnd: () -> Unit = {})
 
+    /** Several stations at once, in place of anything already playing. */
+    fun playTogether(parts: List<Part>, settings: SoundSettings, onEnd: () -> Unit)
+
     fun stop()
+
+    /** The speaker stays on until it is closed, so that keying is heard at once. */
+    fun tone(settings: SoundSettings): Tone
 }
 
 /** Tests have one without sound. */
@@ -103,6 +139,33 @@ object Speaker : Player {
     override fun stop() {
         playing.forEach(Voice::cut)
         playing = emptyList()
+    }
+
+    override fun playTogether(parts: List<Part>, settings: SoundSettings, onEnd: () -> Unit) {
+        stop()
+        if (settings.silent) return
+        var left = parts.size
+        playing = parts.map { x ->
+            val spans = spansOf(x.text, settings.wpm * x.pace, settings.effectiveWpm * x.overall, LEAD + x.after)
+            Voice(settings.tone, max(300.0, settings.pitch + x.hz), settings.loudness * x.level, spans) {
+                if (--left == 0) onEnd()
+            }
+        }
+        playing.forEach(::start)
+    }
+
+    override fun tone(settings: SoundSettings): Tone {
+        val voice = Voice(settings.tone, settings.pitch.toDouble(), if (settings.silent) 0.0 else settings.loudness)
+        start(voice)
+        return object : Tone {
+            override fun down(on: Boolean) {
+                voice.down = on
+            }
+
+            override fun pulse(seconds: Double) = voice.pulse(seconds)
+
+            override fun close() = voice.cut()
+        }
     }
 
     private fun start(voice: Voice) = synchronized(voices) {

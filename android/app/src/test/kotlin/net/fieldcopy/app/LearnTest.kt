@@ -8,17 +8,32 @@ import net.fieldcopy.app.learn.ALL
 import net.fieldcopy.app.learn.ALL_CODES
 import net.fieldcopy.app.learn.BestSpeed
 import net.fieldcopy.app.learn.CODE_LEVELS
+import net.fieldcopy.app.learn.Clock
 import net.fieldcopy.app.learn.CopyKind
 import net.fieldcopy.app.learn.CopyRound
 import net.fieldcopy.app.learn.Experience
 import net.fieldcopy.app.learn.Falling
 import net.fieldcopy.app.learn.FallingGame
+import net.fieldcopy.app.learn.Field
+import net.fieldcopy.app.learn.KeyType
+import net.fieldcopy.app.learn.Keyed
+import net.fieldcopy.app.learn.Keyer
+import net.fieldcopy.app.learn.KeyingMode
+import net.fieldcopy.app.learn.KeyingRound
+import net.fieldcopy.app.learn.KeyingSettings
+import net.fieldcopy.app.learn.Length
 import net.fieldcopy.app.learn.Lesson
+import net.fieldcopy.app.learn.Lever
+import net.fieldcopy.app.learn.Mark
 import net.fieldcopy.app.learn.Order
+import net.fieldcopy.app.learn.Over
 import net.fieldcopy.app.learn.Progress
+import net.fieldcopy.app.learn.Qso
+import net.fieldcopy.app.learn.QsoKind
 import net.fieldcopy.app.learn.ROUND
 import net.fieldcopy.app.learn.SPEED_ROUND
 import net.fieldcopy.app.learn.SpeedRound
+import net.fieldcopy.app.learn.Timing
 import net.fieldcopy.app.learn.Track
 import net.fieldcopy.app.learn.betterSpeed
 import net.fieldcopy.app.learn.buildRound
@@ -27,12 +42,16 @@ import net.fieldcopy.app.learn.compare
 import net.fieldcopy.app.learn.copiedCount
 import net.fieldcopy.app.learn.decode
 import net.fieldcopy.app.learn.encode
+import net.fieldcopy.app.learn.handsOver
+import net.fieldcopy.app.learn.keyedText
 import net.fieldcopy.app.learn.nextSpeed
+import net.fieldcopy.app.learn.readKeyed
 import net.fieldcopy.app.learn.signals
 import net.fieldcopy.app.learn.worth
 import net.fieldcopy.app.sound.RATE
 import net.fieldcopy.app.sound.SoundSettings
 import net.fieldcopy.app.sound.Span
+import net.fieldcopy.app.sound.Tone
 import net.fieldcopy.app.sound.ToneKind
 import net.fieldcopy.app.sound.Voice
 import net.fieldcopy.app.sound.spansOf
@@ -234,5 +253,159 @@ class LearnTest {
         assertTrue(progress.isMastered('K') && progress.isDone(Order.Simple, 0))
         assertEquals(progress, json.decodeFromString<Progress>(json.encodeToString(progress)))
         assertTrue(json.encodeToString(progress).contains(""""simple":{"0":0.95}"""))
+    }
+
+    /** Time that only passes when told to. */
+    private class Hands(val type: KeyType, val keying: KeyingSettings = KeyingSettings(type = type, wpm = 20)) : Clock, Keyed {
+        private data class Alarm(val at: Double, val action: () -> Unit)
+
+        private val alarms = mutableListOf<Alarm>()
+        override var now = 1.0
+        val text = StringBuilder()
+        var timing = Timing()
+        val keyer = Keyer(this, { keying }, { quiet }, this)
+
+        override fun after(seconds: Double, action: () -> Unit): () -> Unit {
+            val alarm = Alarm(now + seconds, action).also(alarms::add)
+            return { alarms -= alarm }
+        }
+
+        fun pass(seconds: Double) {
+            val until = now + seconds
+            while (true) {
+                val next = alarms.filter { it.at <= until }.minByOrNull { it.at } ?: break
+                alarms -= next
+                now = next.at
+                next.action()
+            }
+            now = until
+        }
+
+        override fun onChar(code: String, marks: List<Mark>) {
+            text.append(keyedText(listOf(readKeyed(code))))
+        }
+
+        override fun onWord() {
+            text.append(' ')
+        }
+
+        override fun onLength(kind: Length, seconds: Double) {
+            timing = timing.add(kind, seconds, keying.ditLength)
+        }
+    }
+
+    @Test
+    fun straightKey() {
+        val hands = Hands(KeyType.Straight)
+        for (word in listOf("PARIS", "<BT>", "73")) {
+            for (code in signals(word)) {
+                for (symbol in code) {
+                    hands.keyer.press(Lever.Straight)
+                    hands.pass(if (symbol == '-') 0.18 else 0.06)
+                    hands.keyer.release(Lever.Straight)
+                    hands.pass(0.06)
+                }
+                hands.pass(0.12)
+            }
+            hands.pass(0.24)
+        }
+        hands.pass(1.0)
+        assertEquals("PARIS <BT> 73 ", hands.text.toString())
+        assertEquals(20.0, hands.timing.wpm!!, 0.1)
+        assertEquals(0.42, hands.timing.typical(Length.Word)!!, 0.001)
+    }
+
+    @Test
+    fun paddles() {
+        val hands = Hands(KeyType.Paddles)
+        // Squeezed, they alternate: C.
+        hands.keyer.press(Lever.Dah)
+        hands.pass(0.01)
+        hands.keyer.press(Lever.Dit)
+        hands.pass(0.55)
+        hands.keyer.release(Lever.Dah)
+        hands.keyer.release(Lever.Dit)
+        hands.pass(0.25)
+        // Held, it repeats: S.
+        hands.keyer.press(Lever.Dit)
+        hands.pass(0.25)
+        hands.keyer.release(Lever.Dit)
+        hands.pass(1.0)
+        assertEquals("CS ", hands.text.toString())
+    }
+
+    @Test
+    fun keyingRound() {
+        val round = KeyingRound(KeyingMode.Characters, Progress(experience = Experience.Alphabet), { KeyingSettings() }, Random(7))
+        round.onChar("........", emptyList())
+        assertEquals("........", round.mistake)
+        while (!round.over) {
+            round.onChar(codeOf(round.prompt!![0]), emptyList())
+            assertTrue(round.complete)
+            round.advance()
+        }
+        assertEquals(95, round.percent)
+        assertEquals(19 * worth(36, 12), round.points.toDouble(), 0.5)
+    }
+
+    private fun Qso.run(vararg texts: String) = texts.fold(Qso.Reply(this, emptyList())) { r, text -> r.qso.respond(text) }
+
+    @Test
+    fun oneContact() {
+        val (qso, overs) = Qso.begin(QsoKind.Contact, "K1XYZ", Random(5))
+        val o = qso.others[0]
+        assertTrue("DE ${o.call}" in overs[0].text)
+        // Spaces in the wrong places don't matter.
+        val first = qso.run("${o.call} DE K1 XY Z K")
+        assertTrue("NAME ${o.name}" in first.overs[0].text)
+        assertEquals("R NAME ${o.name} ${o.name} K", first.qso.run("NAME?").overs[0].text)
+        assertEquals(first.overs, first.qso.run("AGN?").overs)
+        assertEquals(1, first.qso.run("QRS").qso.slower)
+        assertTrue("RST?" in first.qso.run("TNX NAME TOM").overs[0].text)
+        val second = first.qso.run("R UR RST 5NN NAME TOM HW? K")
+        assertTrue("FB TOM" in second.overs[0].text)
+        assertTrue(second.qso.run("73").qso.let { it.done && it.worked == listOf(0) })
+        assertTrue("PSE UR CALL" in qso.run("K1XYA K").overs[0].text)
+    }
+
+    @Test
+    fun contest() {
+        var qso = Qso.begin(QsoKind.Contest, "K1XYZ", Random(9)).qso.run("CQ TEST DE K1XYZ").qso
+        for (i in 0 until 5) {
+            val o = qso.others[i]
+            assertEquals(listOf(Over(i, o.call)), qso.last)
+            val reply = qso.run("${o.call} 5NN 001")
+            assertTrue(o.number in reply.overs[0].text)
+            qso = reply.qso.run("TU").qso
+        }
+        assertTrue(qso.done && qso.worked == listOf(0, 1, 2, 3, 4))
+        assertEquals(qso.others.sumOf { it.call.length + 3 }, qso.copied(qso.others.map { mapOf(Field.Call to it.call, Field.Number to it.number) }))
+    }
+
+    @Test
+    fun pileup() {
+        val start = Qso.begin(QsoKind.Pileup, "K1XYZ", Random(3)).qso.run("CQ DE K1XYZ K")
+        assertEquals(4, start.overs.size)
+        val call = start.qso.others[2].call
+        val some = start.qso.run("${call.takeLast(3)}?").overs.map { it.from }
+        assertTrue(2 in some && some.size < 4)
+        val qso = start.qso.run("$call 5NN", "TU").qso
+        assertEquals(listOf(2), qso.worked)
+        assertEquals(3, qso.last.size)
+        assertTrue(qso.others[0].copy(report = "599", number = "023").let { it.isRight(Field.Report, "5nn") && it.isRight(Field.Number, "23") })
+    }
+
+    @Test
+    fun turns() {
+        assertEquals(listOf(true, true, true, false), listOf("W1AB DE K1XY K", "UR 599 <KN>", "AGN?", "TU").map(::handsOver))
+        assertEquals(listOf(false, false, false, false), listOf("K", "W1AB DE K", "UR RST", "").map(::handsOver))
+    }
+
+    private companion object {
+        val quiet = object : Tone {
+            override fun down(on: Boolean) {}
+            override fun pulse(seconds: Double) {}
+            override fun close() {}
+        }
     }
 }

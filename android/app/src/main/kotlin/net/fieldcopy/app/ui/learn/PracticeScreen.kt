@@ -76,6 +76,8 @@ enum class Activity(val label: String, val text: String, @param:DrawableRes val 
         "Copy words that speed up as you get them right, and find out how fast you can copy.",
         R.drawable.ic_speed,
     ),
+    Keying("Keying", "Send characters and words with a key or paddles, and see your timing.", R.drawable.ic_touch_app),
+    Contacts("Contacts", "Work made-up stations: one contact, a contest or a pile-up.", R.drawable.ic_forum),
 }
 
 private enum class Part { Learn, Practice, Reference }
@@ -163,15 +165,18 @@ private fun Activities(study: Studying, onActivity: (Activity) -> Unit) =
             val activity = Activity.entries[i]
             val best = when (activity) {
                 Activity.Falling -> if (points.falling > 0) "Best ${points.falling}" else ""
-                Activity.Words -> listOfNotNull(
-                    "words ${points.words}".takeIf { points.words > 0 },
-                    "callsigns ${points.callsigns}".takeIf { points.callsigns > 0 },
-                ).joinToString(", ").replaceFirstChar(Char::uppercase)
+                Activity.Words -> bests("words" to points.words, "callsigns" to points.callsigns)
                 Activity.Speed -> if (speed.wpm > 0) "Best $speed" else ""
+                Activity.Keying -> bests("characters" to points.keyedCharacters, "words" to points.keyedWords)
+                Activity.Contacts ->
+                    bests("contact" to points.contact, "contest" to points.contest, "pile-up" to points.pileup)
             }
             Entry(activity.label, activity.text, activity.icon, best) { onActivity(activity) }
         }
     }
+
+private fun bests(vararg all: Pair<String, Int>) = all.filter { it.second > 0 }
+    .joinToString(", ", if (all.any { it.second > 0 }) "Best " else "") { (name, points) -> "$name $points" }
 
 private data class Level(
     val track: Track,
@@ -295,6 +300,8 @@ fun ExerciseScreen(exercise: Exercise, study: Studying, onChange: (Exercise?) ->
             Activity.Falling -> FallingScreen(study, exit)
             Activity.Words -> CopyScreen(study, exit)
             Activity.Speed -> SpeedScreen(study, exit)
+            Activity.Keying -> KeyingScreen(study, exit)
+            Activity.Contacts -> QsoScreen(study, exit)
         }
     }
 }

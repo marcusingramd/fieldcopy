@@ -60,7 +60,9 @@ import net.fieldcopy.app.log.Logbook
 import net.fieldcopy.app.log.Programme
 import net.fieldcopy.app.log.bandFor
 import net.fieldcopy.app.sound.LocalPlayer
+import net.fieldcopy.app.sound.Part
 import net.fieldcopy.app.sound.Player
+import net.fieldcopy.app.sound.Tone
 import net.fieldcopy.app.sound.SoundSettings
 import net.fieldcopy.app.text.Availability
 import net.fieldcopy.app.text.Task
@@ -193,7 +195,7 @@ class ScreensTest {
         }
     }
 
-    private fun study(progress: Progress = Progress(), sound: SoundSettings = SoundSettings()) = Studying(progress, sound, {}, {})
+    private fun study(progress: Progress = Progress(), sound: SoundSettings = SoundSettings()) = Studying(progress, Settings(sound = sound), {}, {})
 
     @Composable
     private fun Decoder(decoding: Decoding, written: Written? = null, sound: Sound = sound(), mode: Mode = Mode.Fast) =
@@ -426,14 +428,23 @@ class ScreensTest {
     )
     private val silence = object : Player {
         override fun play(text: String, settings: SoundSettings, onEnd: () -> Unit) { called += "play $text" }
+        override fun playTogether(parts: List<Part>, settings: SoundSettings, onEnd: () -> Unit) {
+            called += "play ${parts.joinToString(" + ") { it.text }}"
+            onEnd()
+        }
         override fun stop() {}
+        override fun tone(settings: SoundSettings) = object : Tone {
+            override fun down(on: Boolean) {}
+            override fun pulse(seconds: Double) {}
+            override fun close() {}
+        }
     }
 
     /** Practice as it is in the app, with answers kept. */
     private fun practice(first: Progress, exercise: Exercise? = null, theme: Theme = Theme.Light, sound: SoundSettings = SoundSettings()) = rule.setContent {
         FieldcopyTheme(theme, Settings().seed) {
             var progress by remember { mutableStateOf(first) }
-            var settings by remember { mutableStateOf(sound) }
+            var settings by remember { mutableStateOf(Settings(log = LogSettings("K1XYZ"), sound = sound)) }
             var open by remember { mutableStateOf(exercise) }
             val study = Studying(progress, settings, { progress = it(progress) }, { settings = it(settings) })
             CompositionLocalProvider(LocalPlayer provides silence) {
@@ -574,5 +585,72 @@ class ScreensTest {
         save("learn-tablet")
         rule.onNodeWithText("Reference").performClick()
         save("reference-tablet")
+    }
+
+    @Test
+    fun keying() {
+        practice(learned.copy(experience = Experience.Alphabet), Exercise.Other(Activity.Keying))
+        save("keying-start")
+        rule.onNodeWithText("Start").performClick()
+        rule.waitForIdle()
+        save("keying")
+        // A dit alone is E, which is hardly ever asked for.
+        rule.onNodeWithText("Key").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        save("keying-mistake")
+    }
+
+    @Test
+    fun keyingFree() {
+        practice(learned, Exercise.Other(Activity.Keying))
+        rule.onNodeWithText("Paddles").performClick()
+        rule.onNodeWithText("Free").performClick()
+        rule.onNodeWithText("Start").performClick()
+        for (code in listOf("-.-.", "--.-", "-...-", "......-")) {
+            for (symbol in code) {
+                rule.onNodeWithText(if (symbol == '-') "Dah" else "Dit").performClick()
+                rule.mainClock.advanceTimeBy(if (symbol == '-') 620 else 320)
+            }
+            rule.mainClock.advanceTimeBy(200)
+        }
+        save("keying-free")
+    }
+
+    @Test
+    fun contacts() {
+        practice(learned.copy(experience = Experience.Alphabet), Exercise.Other(Activity.Contacts))
+        save("contacts-start")
+        rule.onNodeWithText("Keyboard").performClick()
+        rule.onNodeWithText("Start").performClick()
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        val call = called.last().substringAfter("DE ").substringBefore(' ')
+        rule.onNodeWithText("Type what to send").performTextInput("$call de k1xyz k")
+        rule.onNodeWithText("Send").performClick()
+        rule.waitForIdle()
+        assertEquals("play $call DE K1XYZ K", called.last())
+        rule.onNodeWithText("Callsign").performTextInput(call)
+        rule.onNodeWithText("Name").performTextInput("tom")
+        save("contacts")
+        rule.onNodeWithText("Check log").performClick()
+        save("contacts-over")
+    }
+
+    @Test
+    fun pileup() {
+        practice(learned.copy(experience = Experience.Alphabet), Exercise.Other(Activity.Contacts))
+        rule.onNodeWithText("Pile-up").performClick()
+        rule.onNodeWithText("Start").performClick()
+        rule.mainClock.advanceTimeBy(400)
+        save("pileup")
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun contactsTablet() {
+        practice(learned.copy(experience = Experience.Alphabet), Exercise.Other(Activity.Contacts))
+        rule.onNodeWithText("Start").performClick()
+        rule.mainClock.advanceTimeBy(400)
+        save("contacts-tablet")
     }
 }

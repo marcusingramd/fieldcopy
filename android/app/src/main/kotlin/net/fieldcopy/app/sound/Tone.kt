@@ -68,8 +68,14 @@ class Voice(
     @Volatile
     var down = false
 
+    /** On until this sample, whether or not it is held down. */
+    @Volatile
+    private var until = 0
+
     @Volatile
     private var cut = false
+
+    @Volatile
     private var at = 0
     private var span = 0
     private var phase = 0.0
@@ -90,6 +96,11 @@ class Voice(
     val interrupted get() = cut
     val ended get() = if (cut) left <= 0 else spans != null && span >= spans.size
 
+    /** Sounds for a set time, which is exact however late the next one is asked for. */
+    fun pulse(seconds: Double) {
+        until = at + (seconds * RATE).toInt()
+    }
+
     /** Fades out at once. */
     fun cut() {
         cut = true
@@ -105,7 +116,7 @@ class Voice(
 
     private fun next(): Double {
         val now = at++
-        val on = if (spans == null) down else {
+        val on = if (spans == null) down || now < until - RAMP else {
             // Falls before the end, so that the silence after it has its full length.
             now >= spans[span].from && now < spans[span].to - RAMP
         }

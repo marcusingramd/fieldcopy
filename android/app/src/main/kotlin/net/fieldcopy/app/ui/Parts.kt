@@ -105,8 +105,11 @@ fun NumberSlider(
     range: IntRange,
     step: Int,
     onChange: (Int) -> Unit,
-) = Column {
-    val shown = if (unit.isEmpty()) "$value" else "$value $unit"
+) = ValueSlider(label, if (unit.isEmpty()) "$value" else "$value $unit", value, range, step, onChange)
+
+/** [shown] is the value in words. */
+@Composable
+fun ValueSlider(label: String, shown: String, value: Int, range: IntRange, step: Int, onChange: (Int) -> Unit) = Column {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
         Text(shown, color = MaterialTheme.colorScheme.onSurfaceVariant)
