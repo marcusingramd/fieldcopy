@@ -16,18 +16,21 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import net.fieldcopy.app.data.Checked
 import net.fieldcopy.app.data.DecoderSettings
 import net.fieldcopy.app.data.Entry
 import net.fieldcopy.app.data.LogSettings
 import net.fieldcopy.app.data.Mode
 import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.data.Theme
+import net.fieldcopy.app.data.Update
 import net.fieldcopy.app.decoder.Conversation
 import net.fieldcopy.app.decoder.Copy
 import net.fieldcopy.app.decoder.Decoding
@@ -156,8 +159,8 @@ class ScreensTest {
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun show(page: Page, theme: Theme = Theme.Light, content: @Composable () -> Unit) = rule.setContent {
-        FieldcopyTheme(theme, Settings().seed) { Frame(page, { called += it.name }, content) }
+    private fun show(page: Page, theme: Theme = Theme.Light, listening: Boolean = false, content: @Composable () -> Unit) = rule.setContent {
+        FieldcopyTheme(theme, Settings().seed) { Frame(page, { called += it.name }, listening, content = content) }
     }
 
     /** What slides up is a window of its own, which can't be drawn here, so this only draws what is in it. */
@@ -231,7 +234,7 @@ class ScreensTest {
     @Test
     fun settingsWithoutNano() {
         val nano = Availability.Unavailable("Error 606: Feature is not available.")
-        show(Page.Settings) { SettingsScreen(Settings(), nano, "0.2.0", {}, { called += "check" }, {}, {}) }
+        show(Page.Settings) { SettingsScreen(Settings(), nano, "0.2.0", Checked.Newest, {}, { called += "check" }, {}, {}, {}, {}) }
         save("settings-without-nano")
         rule.onNodeWithText("Check again").performClick()
         assertEquals(listOf("check"), called)
@@ -360,9 +363,21 @@ class ScreensTest {
 
     @Test
     fun settings() {
-        show(Page.Settings) { SettingsScreen(Settings(nano = true, history = true), Availability.Ready("nano-v3"), "0.2.0", {}, {}, {}, {}) }
+        val found = Checked.Found(Update("0.4.0", "https://example.com/a.apk"))
+        show(Page.Settings) { SettingsScreen(Settings(nano = true, history = true), Availability.Ready("nano-v3"), "0.2.0", found, {}, {}, {}, {}, {}, { called += it.url }) }
         save("settings")
+        rule.onNodeWithText("Download").performScrollTo().performClick()
+        assertEquals(listOf("https://example.com/a.apk"), called)
+        save("settings-update")
         assertEquals(1, rule.onAllNodesWithText("Model: nano-v3").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun goesBackToTheDecoder() {
+        show(Page.Logbook, listening = true) { LogbookScreen(Logbook(ready = true), LogSettings(), null, {}, logging) }
+        save("listening-elsewhere")
+        rule.onNodeWithContentDescription("Back to the decoder, which is listening", useUnmergedTree = true).performClick()
+        assertEquals(listOf("Decoder"), called)
     }
 
     @Test

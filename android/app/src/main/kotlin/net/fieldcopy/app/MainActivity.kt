@@ -3,6 +3,7 @@ package net.fieldcopy.app
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -22,21 +23,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.fieldcopy.app.data.History
+import net.fieldcopy.app.data.Checked
 import net.fieldcopy.app.data.Mode
 import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.data.Store
+import net.fieldcopy.app.data.Updates
 import net.fieldcopy.app.decoder.Input
 import net.fieldcopy.app.decoder.Inputs
 import net.fieldcopy.app.decoder.Listener
 import net.fieldcopy.app.decoder.Station
+import net.fieldcopy.app.decoder.Status
 import net.fieldcopy.app.decoder.Talker
 import net.fieldcopy.app.decoder.conversationText
 import net.fieldcopy.app.log.Activation
@@ -110,6 +117,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
         Listener.load(Store.settings.value.mode)
         followConversation()
         lifecycleScope.launch(Dispatchers.IO) { History.load() }
+        lifecycleScope.launch { Updates.checkDaily() }
         setContent {
             val settings by Store.settings.collectAsStateWithLifecycle()
             val dark = settings.theme.isDark()
@@ -124,7 +132,10 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                 val nano by Nano.availability.collectAsStateWithLifecycle()
                 BackHandler(page != Page.Decoder) { page = Page.Decoder }
                 LaunchedEffect(page) { if (page == Page.Settings || settings.nano) Nano.check() }
-                Frame(page, { page = it }) {
+                val checked by Updates.checked.collectAsStateWithLifecycle()
+                val listening by remember { Listener.decoding.map { it.status == Status.Listening }.distinctUntilChanged() }
+                    .collectAsStateWithLifecycle(false)
+                Frame(page, { page = it }, listening, checked is Checked.Found) {
                     when (page) {
                         Page.Decoder -> {
                             val decoding by Listener.decoding.collectAsStateWithLifecycle()
@@ -147,6 +158,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                             settings,
                             nano,
                             BuildConfig.VERSION_NAME,
+                            checked,
                             ::change,
                             onCheck = { lifecycleScope.launch { Nano.check() } },
                             onDownload = { lifecycleScope.launch { Nano.download() } },
@@ -154,6 +166,8 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                                 Talker.deleteKept()
                                 lifecycleScope.launch(Dispatchers.IO) { History.deleteAll() }
                             },
+                            onUpdates = { lifecycleScope.launch { Updates.check() } },
+                            onGet = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, it.url.toUri())) } },
                         )
                     }
                 }

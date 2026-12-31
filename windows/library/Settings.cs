@@ -43,6 +43,9 @@ public sealed record Settings
     /// <summary>Whether to keep decoded text, or null until that was asked.</summary>
     public bool? History { get; init; }
     public Look Theme { get; init; }
+
+    /// <summary>When this last looked for a new version.</summary>
+    public DateTime CheckedAt { get; init; }
 }
 
 /// <summary>The settings, kept on this computer.</summary>

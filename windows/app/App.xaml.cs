@@ -18,7 +18,40 @@ public partial class App : Application
     public static Log Log { get; private set; } = null!;
     public static Talker Talker { get; private set; } = null!;
     public static Listener Listener { get; private set; } = null!;
+
+    /// <summary>A new version, once one was found.</summary>
+    public static Update? Update { get; private set; }
+
+    /// <summary>Called on the window's thread.</summary>
+    public static event Action? Updated;
+
+    public static Version Version { get; } = typeof(App).Assembly.GetName().Version!;
+
     public static MainWindow Window { get; private set; } = null!;
+
+    /// <summary>Looks for a new version. Fails without a connection.</summary>
+    public static async Task CheckForUpdate()
+    {
+        var own = new Version(Version.ToString(3));
+        var arm = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+        Update = await Updates.Check(own, arm ? "_windows_arm64.exe" : "_windows_x64.exe");
+        Store.Change(x => x with { CheckedAt = DateTime.UtcNow });
+        Updated?.Invoke();
+    }
+
+    /// <summary>Looks once a day, when the app opens.</summary>
+    private static async Task CheckDaily()
+    {
+        if (DateTime.UtcNow - Store.Current.CheckedAt < TimeSpan.FromDays(1)) return;
+        try
+        {
+            await CheckForUpdate();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            // It wasn't asked for, so there is nothing to say.
+        }
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -58,6 +91,7 @@ public partial class App : Application
             Log.Dispose();
         };
         Window.Activate();
+        _ = CheckDaily();
     }
 
     [LibraryImport("kernel32.dll")]

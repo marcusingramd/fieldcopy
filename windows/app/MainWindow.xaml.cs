@@ -21,6 +21,11 @@ public sealed partial class MainWindow : Window
         {
             if (before.Theme != App.Store.Current.Theme) ShowTheme();
         };
+        App.Listener.Changed += new Refresh(DispatcherQueue, ShowBack).Ask;
+        App.Updated += () =>
+        {
+            if (App.Update != null && Navigation.SettingsItem is NavigationViewItem settings) settings.InfoBadge = new InfoBadge();
+        };
         Navigation.SelectedItem = Navigation.MenuItems[0];
     }
 
@@ -52,6 +57,14 @@ public sealed partial class MainWindow : Window
         App.Talker.Keep(keep);
     }
 
+    /// <summary>While the decoder listens, the other pages have a button to go back to it.</summary>
+    private void ShowBack() =>
+        Back.Visibility = App.Listener.Current.Status == Status.Listening && Navigation.SelectedItem != Navigation.MenuItems[0]
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    private void OnBack(object sender, RoutedEventArgs e) => Navigation.SelectedItem = Navigation.MenuItems[0];
+
     private void OnSelected(NavigationView sender, NavigationViewSelectionChangedEventArgs e)
     {
         var page = e.IsSettingsSelected ? typeof(SettingsPage) : ((NavigationViewItem)e.SelectedItem).Tag switch
@@ -61,5 +74,6 @@ public sealed partial class MainWindow : Window
             _ => typeof(DecoderPage),
         };
         Pages.Navigate(page, null, new EntranceNavigationTransitionInfo());
+        ShowBack();
     }
 }

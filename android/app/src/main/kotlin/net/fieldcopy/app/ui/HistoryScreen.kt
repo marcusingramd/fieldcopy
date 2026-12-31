@@ -73,7 +73,7 @@ fun HistoryScreen(entries: List<Entry>?, keeps: Boolean, onCopy: (String) -> Uni
                 Modifier.padding(16.dp),
             )
         }
-        LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 88.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(found, Entry::id) { entry ->
                 Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.padding(16.dp, 4.dp, 4.dp, 16.dp)) {

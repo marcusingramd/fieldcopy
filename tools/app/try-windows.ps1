@@ -54,8 +54,8 @@ function Fail([string]$why) {
     Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Windows Error Reporting' } | Select-Object -First 4 | ForEach-Object { $_.Message }
   throw $why
 }
-for ($i = 0; $i -lt 60 -and -not $app.MainWindowHandle; $i++) { Start-Sleep 1; $app.Refresh(); if ($app.HasExited) { Fail "It closed: $($app.ExitCode)" } }
-if (-not $app.MainWindowHandle) { Fail 'No window appeared' }
+for ($i = 0; $i -lt 60 -and $app.MainWindowHandle -eq [IntPtr]::Zero; $i++) { Start-Sleep 1; $app.Refresh(); if ($app.HasExited) { Fail "It closed: $($app.ExitCode)" } }
+if ($app.MainWindowHandle -eq [IntPtr]::Zero) { Fail 'No window appeared' }
 $window = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
 
 function Find([string]$name, [int]$wait = 15) {
@@ -116,14 +116,19 @@ Press 'Log contact'
 Press 'Fast'
 Start-Sleep 14
 Picture '5-fast'
+Press 'Logbook'
+Picture '6-elsewhere'
+Press 'Back to the decoder'
 Press 'Stop'
 Press 'Logbook'
-foreach ($call in 'DL1ABC', 'VK7WW', 'W1ABC') { Type-In 'Callsign' $call; Start-Sleep -Milliseconds 300; if ($call -eq 'W1ABC') { Picture '6-logbook' }; Press 'Log contact' }
-Picture '7-logged'
+foreach ($call in 'DL1ABC', 'VK7WW', 'W1ABC') { Type-In 'Callsign' $call; Start-Sleep -Milliseconds 300; if ($call -eq 'W1ABC') { Picture '7-logbook' }; Press 'Log contact' }
+Picture '8-logged'
 Press 'History'
-Picture '8-history'
+Picture '9-history'
 Press 'Settings'
-Picture '9-settings'
+Press 'Check for updates'
+Start-Sleep 4
+Picture '10-settings'
 $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
 if (-not $app.WaitForExit(15000)) { Fail "It didn't close" }
 "Closed with $($app.ExitCode)"

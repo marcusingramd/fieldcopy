@@ -41,8 +41,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import net.fieldcopy.app.R
+import net.fieldcopy.app.data.Checked
 import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.data.Theme
+import net.fieldcopy.app.data.Update
 import net.fieldcopy.app.text.Availability
 import net.fieldcopy.app.ui.theme.Seed
 
@@ -52,14 +54,17 @@ fun SettingsScreen(
     settings: Settings,
     nano: Availability,
     version: String,
+    checked: Checked,
     change: ((Settings) -> Settings) -> Unit,
     onCheck: () -> Unit,
     onDownload: () -> Unit,
     onDeleteHistory: () -> Unit,
+    onUpdates: () -> Unit,
+    onGet: (Update) -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
     TopAppBar(title = { Text("Settings") })
     Column(
-        Modifier.verticalScroll(rememberScrollState()).widthIn(max = 640.dp).padding(16.dp, 8.dp, 16.dp, 32.dp),
+        Modifier.verticalScroll(rememberScrollState()).widthIn(max = 640.dp).padding(16.dp, 8.dp, 16.dp, 88.dp),
         Arrangement.spacedBy(32.dp),
     ) {
         Section("History") {
@@ -89,17 +94,32 @@ fun SettingsScreen(
                 for (seed in Seed.entries) Swatch(seed, seed == settings.seed) { change { it.copy(seed = seed) } }
             }
         }
+        Section("Updates") {
+            Text("Version $version")
+            if (checked is Checked.Found) {
+                Text("Version ${checked.update.version} is available. Open the file to install it. Your data stays.")
+                FilledTonalButton({ onGet(checked.update) }) { Text("Download") }
+            } else {
+                OutlinedButton(onUpdates, enabled = checked != Checked.Now) { Text("Check for updates") }
+                when (checked) {
+                    Checked.Now -> Hint("Checking.")
+                    Checked.Newest -> Hint("No newer version has been released.")
+                    Checked.Failed -> Hint("No connection. Try again later.")
+                    else -> {}
+                }
+            }
+        }
         Section("Privacy") {
             Text(
                 "Sound is decoded on this phone and never uploaded. Decoded text and settings stay here. There is no " +
                     "account.",
             )
+            Text("Fieldcopy asks GitHub for new versions once a day. GitHub can see your IP address, as any site can.")
             Text(
                 "Gemini Nano is part of Android and also runs on this phone. Your text is not sent to Google, but " +
                     "Google receives figures about how it is used and how fast it is.",
             )
         }
-        Hint("Version $version")
     }
 }
 

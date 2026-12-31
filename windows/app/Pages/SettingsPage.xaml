@@ -5,7 +5,7 @@
     xmlns:controls="using:Fieldcopy.Controls"
     NavigationCacheMode="Required">
     <ScrollViewer>
-        <StackPanel MaxWidth="840" Padding="{StaticResource PagePadding}" HorizontalAlignment="Stretch" Spacing="4">
+        <StackPanel MaxWidth="840" Padding="24,16,24,80" HorizontalAlignment="Stretch" Spacing="4">
             <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Settings" />
 
             <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="History" />
@@ -21,13 +21,18 @@
                 <ComboBox x:Name="Theme" MinWidth="140" AutomationProperties.Name="Theme" SelectionChanged="OnTheme" />
             </controls:SettingRow>
 
+            <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Updates" />
+            <controls:SettingRow x:Name="Newer" Header="Fieldcopy">
+                <Button x:Name="Check" Click="OnCheck" Content="Check for updates" />
+            </controls:SettingRow>
+
             <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Privacy" />
             <Grid Padding="16" Style="{StaticResource Card}">
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Sound is decoded on this computer and never uploaded. Decoded text, contacts and settings stay here. There is no account." />
+                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Sound is decoded on this computer and never uploaded. Decoded text, contacts and settings stay here. There is no account. Fieldcopy asks GitHub for new versions once a day. GitHub can see your IP address, as any site can." />
             </Grid>
 
             <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="About" />
-            <controls:SettingRow x:Name="About" Header="Fieldcopy">
+            <controls:SettingRow Header="Fieldcopy on the web">
                 <StackPanel Orientation="Horizontal">
                     <HyperlinkButton Content="Website" NavigateUri="https://fieldcopy.net/" />
                     <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/marcusingramd/fieldcopy" />

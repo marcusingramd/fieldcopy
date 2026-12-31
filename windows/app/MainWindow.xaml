@@ -41,7 +41,25 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
-            <Frame x:Name="Pages" CacheSize="4" />
+            <Grid>
+                <Frame x:Name="Pages" CacheSize="4" />
+                <Button
+                    x:Name="Back"
+                    Height="40"
+                    Margin="24"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    AutomationProperties.Name="Back to the decoder"
+                    Click="OnBack"
+                    Style="{StaticResource AccentButtonStyle}"
+                    ToolTipService.ToolTip="Back to the decoder, which is listening"
+                    Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="16" Glyph="&#xE9D9;" />
+                        <TextBlock Text="Decoder" />
+                    </StackPanel>
+                </Button>
+            </Grid>
         </NavigationView>
     </Grid>
 </Window>

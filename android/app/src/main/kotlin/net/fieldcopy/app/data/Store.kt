@@ -72,6 +72,8 @@ data class Settings(
     val nano: Boolean = false,
     val theme: Theme = Theme.System,
     val seed: Seed = Seed.SPRUCE,
+    /** When this last looked for a new version. */
+    val checkedAt: Long = 0,
 )
 
 /** The settings, kept on this phone. */
