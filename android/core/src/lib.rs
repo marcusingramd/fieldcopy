@@ -5,7 +5,7 @@ mod talk;
 use fieldcopy_decoder::{Files, ROWS, Session, Settings};
 use jni::JNIEnv;
 use jni::objects::{JClass, JFloatArray, JShortArray, JString};
-use jni::sys::{jdouble, jint, jlong, jstring};
+use jni::sys::{jdouble, jint, jlong, jshortArray, jstring};
 
 const SMALL: &[u8] = include_bytes!("../../../src/decoder/letters.onnx");
 const FULL: &[u8] = include_bytes!("../../../src/decoder/deepcw-full.onnx");
@@ -63,6 +63,7 @@ pub extern "system" fn Java_net_fieldcopy_app_decoder_Native_set(
     text(&mut env, &messages)
 }
 
+/// Returns the sound as the decoder gets it, at 9600 samples a second.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_net_fieldcopy_app_decoder_Native_hear(
     env: JNIEnv,
@@ -71,10 +72,17 @@ pub extern "system" fn Java_net_fieldcopy_app_decoder_Native_hear(
     samples: JShortArray,
     count: jint,
     rate: jint,
-) {
+) -> jshortArray {
     let mut block = vec![0; count.max(0) as usize];
-    if env.get_short_array_region(&samples, 0, &mut block).is_ok() {
-        core(handle).hear(block.iter().map(|&x| x as f32 / 32768.0), rate as u32);
+    if env.get_short_array_region(&samples, 0, &mut block).is_err() {
+        return std::ptr::null_mut();
+    }
+    let sound = core(handle).hear(block.iter().map(|&x| x as f32 / 32768.0), rate as u32);
+    let sound: Vec<i16> = sound.iter().map(|x| (x.clamp(-1.0, 1.0) * 32767.0) as i16).collect();
+    let Ok(out) = env.new_short_array(sound.len() as jint) else { return std::ptr::null_mut() };
+    match env.set_short_array_region(&out, 0, &sound) {
+        Ok(()) => out.into_raw(),
+        Err(_) => std::ptr::null_mut(),
     }
 }
 

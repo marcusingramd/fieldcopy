@@ -121,9 +121,22 @@ object Listener {
         state.update { it.copy(copy = Copy(), pending = Copy(), stats = null) }
     }
 
+    /** Keeps the sound that comes in, until listening ends or this is pressed again. */
+    fun record() = worker.execute {
+        if (state.value.status == Status.Listening) Recordings.start(mode ?: return@execute, Store.settings.value.decoder)
+    }
+
+    fun endRecording() = worker.execute(::stopRecording)
+
+    private fun stopRecording() = Recordings.stop(
+        state.value.pending.text,
+        Talker.conversation.value.takeIf { mode == Mode.Conversation },
+    )
+
     /** Called with sound, on its own thread. */
     fun hear(samples: ShortArray, count: Int, rate: Int) = synchronized(lock) {
-        if (handle != 0L) Native.hear(handle, samples, count, rate)
+        val sound = if (handle == 0L) null else Native.hear(handle, samples, count, rate)
+        if (sound != null && Recordings.hear(sound)) endRecording()
     }
 
     /** Fills in the latest columns of the picture of the sound and returns how many there are. */
@@ -138,6 +151,7 @@ object Listener {
         ticking?.cancel(false)
         ticking = null
         if (handle != 0L) take(Native.end(handle, now()))
+        stopRecording()
         state.update {
             // What comes after the next start is not part of the same word.
             val all = it.copy + it.pending
@@ -171,6 +185,7 @@ object Listener {
         for (message in json.decodeFromString(ListSerializer(Message.serializer()), messages)) {
             when (message) {
                 is Message.Result -> {
+                    Recordings.note(message)
                     session?.add(message.copy.text, message.pending.text)
                     state.update {
                         it.copy(

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +81,8 @@ private const val SHOWN = 5000
 interface DecoderActions {
     fun start()
     fun stop()
+    fun record()
+    fun endRecording()
     fun clear()
     fun copy(text: String)
     fun picture(out: FloatArray): Int
@@ -99,6 +103,8 @@ fun DecoderScreen(
     /** Whether Gemini Nano can be used. */
     nano: Boolean,
     written: Written?,
+    /** Seconds recorded so far, or null while nothing is. */
+    recorded: Int?,
     actions: DecoderActions,
 ) {
     var tuning by remember { mutableStateOf(false) }
@@ -144,7 +150,7 @@ fun DecoderScreen(
                         }
                         Signal(decoding, listening, sound)
                         waterfall(Modifier.weight(1f).fillMaxWidth())
-                        Controls(decoding, talking && talk.messages.isNotEmpty(), actions)
+                        Controls(decoding, talking && talk.messages.isNotEmpty(), recorded, actions)
                     }
                     Column(Modifier.weight(1f).fillMaxHeight(), gap) {
                         if (talking) conversation(Modifier.weight(1f).fillMaxWidth())
@@ -164,7 +170,7 @@ fun DecoderScreen(
                     Tools(decoding, talking, talk, nano, actions)
                     Signal(decoding, listening, sound)
                     waterfall(Modifier.fillMaxWidth().height(if (talking) 96.dp else 120.dp))
-                    Controls(decoding, talking && talk.messages.isNotEmpty(), actions)
+                    Controls(decoding, talking && talk.messages.isNotEmpty(), recorded, actions)
                 }
             }
         }
@@ -306,7 +312,7 @@ private fun Signal(decoding: Decoding, listening: Boolean, sound: Sound) {
 }
 
 @Composable
-private fun Controls(decoding: Decoding, hasTalk: Boolean, actions: DecoderActions) =
+private fun Controls(decoding: Decoding, hasTalk: Boolean, recorded: Int?, actions: DecoderActions) =
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         val large = Modifier.weight(1f).height(56.dp)
         if (decoding.status == Status.Listening) {
@@ -314,6 +320,22 @@ private fun Controls(decoding: Decoding, hasTalk: Boolean, actions: DecoderActio
                 Symbol(R.drawable.ic_stop_fill)
                 Spacer(Modifier.width(8.dp))
                 Text("Stop", style = MaterialTheme.typography.titleMedium)
+            }
+            val colors = MaterialTheme.colorScheme
+            val narrow = PaddingValues(horizontal = 16.dp)
+            if (recorded == null) OutlinedButton(actions::record, large, contentPadding = narrow) {
+                Symbol(R.drawable.ic_fiber_manual_record)
+                Spacer(Modifier.width(8.dp))
+                Text("Record", style = MaterialTheme.typography.titleMedium)
+            } else Button(
+                actions::endRecording,
+                large.semantics { contentDescription = "Stop recording" },
+                colors = ButtonDefaults.buttonColors(colors.errorContainer, colors.onErrorContainer),
+                contentPadding = narrow,
+            ) {
+                Symbol(R.drawable.ic_fiber_manual_record_fill)
+                Spacer(Modifier.width(8.dp))
+                Text(clock(recorded), style = MaterialTheme.typography.titleMedium)
             }
         } else {
             Button(actions::start, large, enabled = decoding.status == Status.Ready) {

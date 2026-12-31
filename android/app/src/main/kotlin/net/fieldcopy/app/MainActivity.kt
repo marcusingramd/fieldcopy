@@ -1,6 +1,7 @@
 package net.fieldcopy.app
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -24,10 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -40,9 +43,14 @@ import net.fieldcopy.app.data.Mode
 import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.data.Store
 import net.fieldcopy.app.data.Updates
+import net.fieldcopy.app.data.backup
+import net.fieldcopy.app.data.readBackup
 import net.fieldcopy.app.decoder.Input
 import net.fieldcopy.app.decoder.Inputs
 import net.fieldcopy.app.decoder.Listener
+import net.fieldcopy.app.decoder.Passage
+import net.fieldcopy.app.decoder.Recording
+import net.fieldcopy.app.decoder.Recordings
 import net.fieldcopy.app.decoder.Station
 import net.fieldcopy.app.decoder.Status
 import net.fieldcopy.app.decoder.Talker
@@ -58,6 +66,7 @@ import net.fieldcopy.app.text.Nano
 import net.fieldcopy.app.text.Task
 import net.fieldcopy.app.ui.AskHistory
 import net.fieldcopy.app.ui.ContactSheet
+import net.fieldcopy.app.ui.DataActions
 import net.fieldcopy.app.ui.DecoderActions
 import net.fieldcopy.app.ui.DecoderScreen
 import net.fieldcopy.app.ui.Draft
@@ -66,6 +75,7 @@ import net.fieldcopy.app.ui.HistoryScreen
 import net.fieldcopy.app.ui.LogActions
 import net.fieldcopy.app.ui.LogbookScreen
 import net.fieldcopy.app.ui.Page
+import net.fieldcopy.app.ui.RecordingActions
 import net.fieldcopy.app.ui.SettingsScreen
 import net.fieldcopy.app.ui.Sound
 import net.fieldcopy.app.ui.contactsIn
@@ -77,7 +87,7 @@ import net.fieldcopy.app.ui.learn.Studying
 import net.fieldcopy.app.ui.theme.FieldcopyTheme
 import net.fieldcopy.app.ui.theme.isDark
 
-class MainActivity : ComponentActivity(), DecoderActions, LogActions {
+class MainActivity : ComponentActivity(), DecoderActions, LogActions, RecordingActions, DataActions {
     private val inputs = mutableStateOf(emptyList<Input>())
     private var writing: Job? = null
 
@@ -99,6 +109,18 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
             ).joinToString(" ")
         }
     }
+    private val chooseBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) {
+                runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull()?.let(::readBackup)
+            }
+            if (found == null) return@launch say("Not a valid backup file")
+            change(found.settings)
+            Study.change { before -> found.progress.let { it.copy(experience = it.experience ?: before.experience) } }
+            Log.put(found.contacts, found.activations)
+            say("Backup imported")
+        }
+    }
     private val createFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) lifecycleScope.launch(Dispatchers.IO) {
             val saved = runCatching {
@@ -106,7 +128,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                 contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text) }
             }
             exported.delete()
-            message.value = if (saved.isSuccess) "File saved." else "The file couldn't be saved."
+            withContext(Dispatchers.Main) { say(if (saved.isSuccess) "File saved" else "The file couldn't be saved") }
         }
     }
 
@@ -122,6 +144,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
         History.open(this)
         Log.open(this)
         Study.open(this)
+        Recordings.open(this)
         Listener.load(Store.settings.value.mode)
         followConversation()
         lifecycleScope.launch(Dispatchers.IO) { History.load() }
@@ -164,7 +187,8 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                             val written by Nano.written.collectAsStateWithLifecycle()
                             val able = settings.nano && nano is Availability.Ready
                             val talk by Talker.conversation.collectAsStateWithLifecycle()
-                            DecoderScreen(decoding, talk, settings, sound, inputs.value, able, written, this)
+                            val recorded by Recordings.seconds.collectAsStateWithLifecycle()
+                            DecoderScreen(decoding, talk, settings, sound, inputs.value, able, written, recorded, this)
                         }
                         Page.Logbook -> {
                             val log by Log.log.collectAsStateWithLifecycle()
@@ -174,10 +198,12 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                             study,
                             { track, level -> exercise = Exercise.Level(Lesson(track, level, progress)) },
                             { exercise = Exercise.Other(it) },
+                            ::importBackup,
                         )
                         Page.History -> {
                             val entries by History.entries.collectAsStateWithLifecycle()
-                            HistoryScreen(entries, settings.history == true, ::copy) { id ->
+                            val recordings by Recordings.all.collectAsStateWithLifecycle()
+                            HistoryScreen(entries, settings.history == true, recordings.orEmpty(), this, ::copy) { id ->
                                 lifecycleScope.launch(Dispatchers.IO) { History.delete(id) }
                             }
                         }
@@ -196,6 +222,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                             },
                             onUpdates = { lifecycleScope.launch { Updates.check() } },
                             onGet = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, it.url.toUri())) } },
+                            data = this,
                         )
                     } }
                 }
@@ -210,6 +237,8 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
                         }
                     }
                 }
+                val full by Recordings.failed.collectAsStateWithLifecycle()
+                LaunchedEffect(full) { if (full) say("The recording couldn't be saved. The phone may be full.") }
                 if (settings.history == null) AskHistory { keep -> change { it.copy(history = keep) } }
             }
         }
@@ -233,6 +262,14 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
     }
 
     override fun stop() = Listener.stop(this)
+
+    override fun record() {
+        Listener.record()
+    }
+
+    override fun endRecording() {
+        Listener.endRecording()
+    }
 
     override fun clear() = Listener.clear()
 
@@ -288,8 +325,67 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions {
     override fun export(name: String, text: String) {
         lifecycleScope.launch {
             val ready = withContext(Dispatchers.IO) { runCatching { exported.writeText(text) }.isSuccess }
-            if (ready) createFile.launch(name) else message.value = "The file couldn't be saved."
+            if (ready) createFile.launch(name) else say("The file couldn't be saved")
         }
+    }
+
+    private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    override fun exportBackup() {
+        val log = Log.log.value
+        // Without it, the backup would look complete.
+        if (!log.ready) return
+        val text = backup(Store.settings.value, Study.progress.value, log.contacts, log.activations)
+        export("fieldcopy-${LocalDate.now()}.json", text)
+    }
+
+    // Phones don't always know the type of these files.
+    override fun importBackup() = chooseBackup.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
+
+    /** Android deletes all that the app has, takes back its permissions and closes it. */
+    override fun deleteEverything() {
+        Listener.stop(this)
+        getSystemService(ActivityManager::class.java).clearApplicationUserData()
+    }
+
+    override fun licenses() = assets.open("licenses.txt").use { it.readBytes().decodeToString() }
+
+    override fun split(recording: Recording) {
+        Recordings.split(recording)
+    }
+
+    override fun correct(id: Long, passages: List<Passage>) = Recordings.correct(id, passages)
+
+    override fun delete(recording: Recording) = Recordings.delete(recording.id)
+
+    override fun save(recording: Recording) {
+        lifecycleScope.launch {
+            if (write(recording, exported)) createFile.launch(recording.name)
+        }
+    }
+
+    override fun share(recording: Recording) {
+        lifecycleScope.launch {
+            val folder = File(cacheDir, "shared")
+            withContext(Dispatchers.IO) {
+                folder.deleteRecursively()
+                folder.mkdirs()
+            }
+            val file = File(folder, recording.name)
+            if (!write(recording, file)) return@launch
+            val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
+            val send = Intent(Intent.ACTION_SEND).setType("audio/wav").putExtra(Intent.EXTRA_STREAM, uri)
+            send.clipData = ClipData.newRawUri(null, uri)
+            startActivity(Intent.createChooser(send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
+        }
+    }
+
+    private suspend fun write(recording: Recording, to: File): Boolean {
+        val done = withContext(Dispatchers.IO) {
+            runCatching { to.outputStream().buffered().use { Recordings.write(recording, it) } }.isSuccess
+        }
+        if (!done) say("The file couldn't be saved")
+        return done
     }
 
     override fun countryOf(call: String) = countries.of(call)

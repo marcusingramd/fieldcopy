@@ -14,7 +14,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -33,23 +35,46 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import net.fieldcopy.app.R
 import net.fieldcopy.app.data.Entry
+import net.fieldcopy.app.decoder.Recording
 import net.fieldcopy.app.ui.theme.copyStyle
 
 private val DAY = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withZone(ZoneOffset.UTC)
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC)
 
-private fun time(id: Long) = Instant.ofEpochMilli(id).let { "${DAY.format(it)}, ${CLOCK.format(it)} UTC" }
+internal fun time(id: Long) = Instant.ofEpochMilli(id).let { "${DAY.format(it)}, ${CLOCK.format(it)} UTC" }
 
-/** What was decoded before, with a search. */
+/** What was decoded and recorded before. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HistoryScreen(entries: List<Entry>?, keeps: Boolean, onCopy: (String) -> Unit, onDelete: (Long) -> Unit) =
+fun HistoryScreen(
+    entries: List<Entry>?,
+    keeps: Boolean,
+    recordings: List<Recording>,
+    actions: RecordingActions,
+    onCopy: (String) -> Unit,
+    onDelete: (Long) -> Unit,
+) {
+    var correcting by rememberSaveable { mutableStateOf<Long?>(null) }
+    recordings.firstOrNull { it.id == correcting }?.let { return Corrections(it, actions) { correcting = null } }
     Column(Modifier.fillMaxSize()) {
+        var recorded by rememberSaveable { mutableStateOf(false) }
+        TopAppBar(title = { Text("History") }, navigationIcon = { BackButton() })
+        PrimaryTabRow(if (recorded) 1 else 0) {
+            Tab(!recorded, { recorded = false }, text = { Text("Text") })
+            Tab(recorded, { recorded = true }, text = { Text("Recordings") })
+        }
+        if (recorded) RecordingList(recordings, actions) { correcting = it.id }
+        else if (entries != null) Texts(entries, keeps, onCopy, onDelete)
+    }
+}
+
+/** With a search. */
+@Composable
+private fun Texts(entries: List<Entry>, keeps: Boolean, onCopy: (String) -> Unit, onDelete: (Long) -> Unit) =
+    Column(Modifier.padding(top = 8.dp)) {
         var search by rememberSaveable { mutableStateOf("") }
         val words = search.uppercase().split(' ').filter(String::isNotEmpty)
-        val found = remember(entries, words) { entries.orEmpty().filter { x -> words.all { it in x.text } } }
-        TopAppBar(title = { Text("History") }, navigationIcon = { BackButton() })
-        if (entries == null) return@Column
+        val found = remember(entries, words) { entries.filter { x -> words.all { it in x.text } } }
         if (entries.isNotEmpty()) {
             OutlinedTextField(
                 search,

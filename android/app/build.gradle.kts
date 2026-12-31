@@ -75,6 +75,23 @@ abstract class TableTask : DefaultTask() {
     }
 }
 
+/** Collects the licenses of everything in the app. */
+abstract class LicensesTask @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:Input abstract val libraries: ListProperty<String>
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:Internal abstract val folder: DirectoryProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun collect() {
+        val list = temporaryDir.resolve("libraries.txt").apply { writeText(libraries.get().joinToString("\n")) }
+        exec.exec {
+            workingDir(folder)
+            commandLine("node", "tools/app/licenses.mjs", output.get().asFile.resolve("licenses.txt").path, list.path)
+        }
+    }
+}
+
 /** Builds the decoder in ../core for phones. */
 abstract class CoreTask @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
@@ -116,6 +133,14 @@ androidComponents {
         val copy = tasks.register<TableTask>("copyTableFor${variant.name.replaceFirstChar(Char::uppercase)}") {
             table = rootProject.file("../src/shack/entities.ts")
         }
+        val licenses = tasks.register<LicensesTask>("licensesFor${variant.name.replaceFirstChar(Char::uppercase)}") {
+            libraries = variant.runtimeConfiguration.incoming.artifacts.resolvedArtifacts.map { all ->
+                all.map { it.id.componentIdentifier.displayName }.distinct().sorted()
+            }
+            folder = rootProject.layout.projectDirectory.dir("..")
+            sources.from("../core/Cargo.lock", "../../public/licenses.txt", fileTree("../../tools/app") { include("*.mjs", "*.txt") })
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(licenses, LicensesTask::output)
         variant.sources.assets?.addGeneratedSourceDirectory(copy, TableTask::output)
         variant.sources.jniLibs?.addGeneratedSourceDirectory(task, CoreTask::output)
     }

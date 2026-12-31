@@ -33,6 +33,11 @@ press() {
   return 1
 }
 
+down() {
+  adb shell input swipe 500 1500 500 300 200
+  sleep 1
+}
+
 works=0
 adb shell dumpsys package $app | grep primaryCpuAbi
 press "Keep" && sleep 2 && press "Start listening" || works=1
@@ -53,10 +58,18 @@ sleep 5
 texts
 sleep 20
 echo "Later: $(texts | grep -oE '"(Waiting for a signal|No sound coming in|[0-9]+ Hz[^"]*)"' | tr '\n' ' ')"
+press "Record" && sleep 20 && press "Stop recording" || works=1
 adb exec-out screencap -p > back.png
 press "Stop" || works=1
 sleep 2
 adb shell dumpsys activity services $app | grep -q 'isForeground=true' && { echo "It did not stop"; works=1; }
+
+# What was recorded must play.
+press "History" && press "Recordings" && press "Play" && press "Pause" || works=1
+adb exec-out screencap -p > recordings.png
+press "Correct text" && sleep 2 || works=1
+texts
+press "Back" && press "Back" || works=1
 
 # Conversation mode loads its own model, and the log its database.
 press "Fast" && press "Conversation" && sleep 15 && press "Start listening" && sleep 8 || works=1
@@ -82,6 +95,20 @@ said=$(texts)
 echo "$said"
 echo "$said" | grep -q "Internal error" && works=1
 adb exec-out screencap -p > settings.png
+press "Back" && press "Practice" && press "I know the alphabet" && press "Word copy" && press "Start" && sleep 6 || works=1
+adb exec-out screencap -p > practice.png
+adb shell dumpsys audio | grep "$app" | grep -i player | tail -2
+press "Exit" && press "Settings" || works=1
+for _ in 1 2 3 4 5 6; do down; done
+press "Licenses" && sleep 2 || works=1
+adb exec-out screencap -p > licenses.png
+press "Back" || works=1
+for _ in 1 2 3 4 5 6; do down; done
+press "Delete everything" && sleep 1 && press "Delete everything" && sleep 5 || works=1
+adb shell pidof $app && { echo "It is still open"; works=1; }
+adb shell am start -W -n $app/.MainActivity > /dev/null
+press "Keep" && press "Logbook" && sleep 2 || works=1
+texts | grep -q W1ABC && { echo "The log is still there"; works=1; }
 echo "Crashes:"
 adb logcat -d -b crash | tail -80
 adb logcat -d | grep -E "UnsatisfiedLink|RustStdoutStderr|ActivityManager: (Process $app|Killing .*$app)|lowmemorykiller.*$app|libc  *: Fatal|chromium.*(ERROR|CONSOLE)" | tail -40

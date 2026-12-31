@@ -90,6 +90,7 @@ fun PracticeScreen(
     study: Studying,
     onLesson: (Track, Int) -> Unit,
     onActivity: (Activity) -> Unit,
+    onImport: () -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
     TopAppBar(
         title = { Text("Practice") },
@@ -98,7 +99,7 @@ fun PracticeScreen(
             PageButton(Page.Settings)
         },
     )
-    if (study.progress.experience == null) return@Column Welcome { x -> study.learn { it.copy(experience = x) } }
+    if (study.progress.experience == null) return@Column Welcome(onImport) { x -> study.learn { it.copy(experience = x) } }
     // The levels, or for those who know them, the activities.
     var part by rememberSaveable { mutableStateOf(if (study.progress.experience == Experience.New) Part.Learn else Part.Practice) }
     PrimaryTabRow(part.ordinal) {
@@ -115,7 +116,7 @@ fun PracticeScreen(
 
 /** Asked once. */
 @Composable
-private fun Welcome(onAnswer: (Experience) -> Unit) = Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+private fun Welcome(onImport: () -> Unit, onAnswer: (Experience) -> Unit) = Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
     Column(
         Modifier.verticalScroll(rememberScrollState()).widthIn(max = 600.dp).padding(EDGES),
         Arrangement.spacedBy(12.dp),
@@ -136,6 +137,7 @@ private fun Welcome(onAnswer: (Experience) -> Unit) = Box(Modifier.fillMaxSize()
         ) { onAnswer(Experience.Alphabet) }
         Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
             TextButton({ onAnswer(Experience.Skipped) }) { Text("Skip") }
+            TextButton(onImport) { Text("Import a backup") }
         }
         Hint("You can change this later in Settings.", Modifier.align(Alignment.CenterHorizontally))
     }

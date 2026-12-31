@@ -157,6 +157,13 @@ data class Progress(
             chars = chars.clean { it.length == 1 && it in ALL },
             codes = codes.clean { it in ids },
             scores = Scores(scores.simple.clean(), scores.koch.clean(), scores.codes.clean()),
+            points = with(points) {
+                fun Int.clean() = coerceIn(0, 1_000_000)
+                Points(
+                    falling.clean(), words.clean(), callsigns.clean(), keyedCharacters.clean(), keyedWords.clean(),
+                    contact.clean(), contest.clean(), pileup.clean(),
+                )
+            },
             speed = BestSpeed(speed.wpm.coerceIn(0, SPEEDS.last), speed.characters.coerceIn(0, 99)),
         )
     }

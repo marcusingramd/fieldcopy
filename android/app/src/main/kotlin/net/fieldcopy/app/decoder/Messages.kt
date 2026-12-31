@@ -50,7 +50,8 @@ data class Details(val took: Double = 0.0, val slow: Boolean = false)
 sealed interface Message {
     @Serializable
     @SerialName("result")
-    data class Result(val copy: Copy, val pending: Copy, val hz: Double? = null, val wpm: Double? = null) : Message
+    data class Result(val copy: Copy, val pending: Copy, val hz: Double? = null, val wpm: Double? = null, val ago: Double = 0.0) :
+        Message
 
     @Serializable
     /** For the conversation. Only native code reads them. */

@@ -33,7 +33,8 @@ impl Session {
         Ok(Session { decoder: Mutex::new(decoder), heard: Mutex::new(heard) })
     }
 
-    pub fn hear(&self, samples: impl Iterator<Item = f32>, rate: u32) {
+    /// Returns the sound as the decoder gets it, for recordings.
+    pub fn hear(&self, samples: impl Iterator<Item = f32>, rate: u32) -> Vec<f32> {
         let mut heard = lock(&self.heard);
         if rate != heard.rate {
             heard.rate = rate;
@@ -41,9 +42,10 @@ impl Session {
         }
         let sound = heard.resampler.convert(samples);
         heard.picture.add(&sound);
-        heard.waiting.extend(sound);
+        heard.waiting.extend(&sound);
         let extra = heard.waiting.len().saturating_sub(WAITING);
         heard.waiting.drain(..extra);
+        sound
     }
 
     pub fn tick(&self, now: f64) -> Result<Vec<Message>, Error> {

@@ -42,6 +42,8 @@ import net.fieldcopy.app.decoder.Copy
 import net.fieldcopy.app.decoder.Decoding
 import net.fieldcopy.app.decoder.Input
 import net.fieldcopy.app.decoder.NativeTalk
+import net.fieldcopy.app.decoder.Passage
+import net.fieldcopy.app.decoder.Recording
 import net.fieldcopy.app.decoder.Station
 import net.fieldcopy.app.decoder.Status
 import net.fieldcopy.app.decoder.json
@@ -70,6 +72,7 @@ import net.fieldcopy.app.text.Written
 import net.fieldcopy.app.ui.ActivationForm
 import net.fieldcopy.app.ui.AskHistory
 import net.fieldcopy.app.ui.ContactSheet
+import net.fieldcopy.app.ui.DataActions
 import net.fieldcopy.app.ui.DecoderActions
 import net.fieldcopy.app.ui.DecoderScreen
 import net.fieldcopy.app.ui.Frame
@@ -77,6 +80,7 @@ import net.fieldcopy.app.ui.HistoryScreen
 import net.fieldcopy.app.ui.LogActions
 import net.fieldcopy.app.ui.LogbookScreen
 import net.fieldcopy.app.ui.Page
+import net.fieldcopy.app.ui.RecordingActions
 import net.fieldcopy.app.ui.SettingsScreen
 import net.fieldcopy.app.ui.Sound
 import net.fieldcopy.app.ui.Tuning
@@ -112,6 +116,8 @@ class ScreensTest {
     private val actions = object : DecoderActions {
         override fun start() { called += "start" }
         override fun stop() { called += "stop" }
+        override fun record() { called += "record" }
+        override fun endRecording() { called += "end" }
         override fun clear() { called += "clear" }
         override fun copy(text: String) { called += text }
         override fun picture(out: FloatArray) = 0
@@ -198,8 +204,8 @@ class ScreensTest {
     private fun study(progress: Progress = Progress(), sound: SoundSettings = SoundSettings()) = Studying(progress, Settings(sound = sound), {}, {})
 
     @Composable
-    private fun Decoder(decoding: Decoding, written: Written? = null, sound: Sound = sound(), mode: Mode = Mode.Fast) =
-        DecoderScreen(decoding, talk, Settings(nano = true, mode = mode), sound, listOf(Input("a", "Microphone"), Input("b", "USB")), true, written, actions)
+    private fun Decoder(decoding: Decoding, written: Written? = null, sound: Sound = sound(), mode: Mode = Mode.Fast, recorded: Int? = null) =
+        DecoderScreen(decoding, talk, Settings(nano = true, mode = mode), sound, listOf(Input("a", "Microphone"), Input("b", "USB")), true, written, recorded, actions)
 
     @Test
     fun decoder() {
@@ -261,7 +267,7 @@ class ScreensTest {
     @Test
     fun settingsWithoutNano() {
         val nano = Availability.Unavailable("Error 606: Feature is not available.")
-        show(Page.Settings) { SettingsScreen(Settings(), study(), nano, "0.2.0", Checked.Newest, {}, { called += "check" }, {}, {}, {}, {}) }
+        show(Page.Settings) { SettingsScreen(Settings(), study(), nano, "0.2.0", Checked.Newest, {}, { called += "check" }, {}, {}, {}, {}, data) }
         save("settings-without-nano")
         rule.onNodeWithText("Check again").performClick()
         assertEquals(listOf("check"), called)
@@ -270,7 +276,7 @@ class ScreensTest {
     @Test
     fun conversationEmpty() {
         val sound = sound()
-        show(Page.Decoder) { DecoderScreen(Decoding(Status.Ready), Conversation(), Settings(mode = Mode.Conversation), sound, emptyList(), false, null, actions) }
+        show(Page.Decoder) { DecoderScreen(Decoding(Status.Ready), Conversation(), Settings(mode = Mode.Conversation), sound, emptyList(), false, null, null, actions) }
         save("conversation-empty")
     }
 
@@ -381,17 +387,73 @@ class ScreensTest {
         save("tuning")
     }
 
+    private val recordings get() = listOf(
+        Recording(1_798_632_840_000, 754.0, File("a.wav")),
+        Recording(1_798_546_500_000, 83.0, File("b.wav"), listOf(
+            Passage(0.0, 4.0, "CQ CQ DE K1ABC K1ABC K", "CQ CQ DE K1ABC K1ABC K", true),
+            Passage(5.0, 9.0, "K1ABC DE W2XYZ KN", "K1ABC DE W2XYZ KN"),
+            Passage(10.0, 16.0, "NAME BOB QTH BOSTPN", "NAME BOB QTH BOSTON", true),
+        )),
+    )
+    private val keeping = object : RecordingActions {
+        override fun split(recording: Recording) {}
+        override fun correct(id: Long, passages: List<Passage>) { called += "${passages.count { it.checked }} checked" }
+        override fun share(recording: Recording) { called += "share" }
+        override fun save(recording: Recording) { called += "save" }
+        override fun delete(recording: Recording) { called += "delete" }
+    }
+    private val data = object : DataActions {
+        override fun exportBackup() { called += "export" }
+        override fun importBackup() { called += "import" }
+        override fun deleteEverything() { called += "delete" }
+        override fun licenses() = File("../../public/licenses.txt").readText()
+    }
+
+    @Test
+    fun recording() {
+        rule.mainClock.autoAdvance = false
+        val sound = sound()
+        show(Page.Decoder) { Decoder(listening, sound = sound, recorded = 72) }
+        rule.mainClock.advanceTimeBy(500)
+        save("recording")
+        rule.onNodeWithContentDescription("Stop recording").performClick()
+        assertEquals(listOf("end"), called)
+    }
+
+    @Test
+    fun recordings() {
+        show(Page.History) { HistoryScreen(emptyList(), true, recordings, keeping, {}, {}) }
+        rule.onNodeWithText("Recordings").performClick()
+        save("recordings")
+        rule.onAllNodesWithText("Correct text").onLast().performClick()
+        save("corrections")
+        rule.onNodeWithContentDescription("Correct 0:05").performClick()
+        assertEquals(listOf("3 checked"), called)
+    }
+
+    @Test
+    fun licenses() {
+        show(Page.Settings) { SettingsScreen(Settings(), study(), Availability.Unknown, "0.3.0", Checked.Newest, {}, {}, {}, {}, {}, {}, data) }
+        rule.onNodeWithText("Export backup").performScrollTo()
+        save("settings-data")
+        rule.onNodeWithText("Licenses").performScrollTo()
+        save("settings-end")
+        rule.onNodeWithText("Licenses").performClick()
+        rule.waitUntil(5000) { rule.onAllNodesWithText("MIT License").fetchSemanticsNodes().isNotEmpty() }
+        save("licenses")
+    }
+
     @Test
     fun history() {
         val entries = listOf(Entry(1_798_632_840_000, text.trim()), Entry(1_798_546_500_000, "CQ POTA DE K4XYZ K4XYZ K"))
-        show(Page.History) { HistoryScreen(entries, true, {}, {}) }
+        show(Page.History) { HistoryScreen(entries, true, recordings, keeping, {}, {}) }
         save("history")
     }
 
     @Test
     fun settings() {
         val found = Checked.Found(Update("0.4.0", "https://example.com/a.apk"))
-        show(Page.Settings) { SettingsScreen(Settings(nano = true, history = true), study(), Availability.Ready("nano-v3"), "0.2.0", found, {}, {}, {}, {}, {}, { called += it.url }) }
+        show(Page.Settings) { SettingsScreen(Settings(nano = true, history = true), study(), Availability.Ready("nano-v3"), "0.2.0", found, {}, {}, {}, {}, {}, { called += it.url }, data) }
         save("settings")
         rule.onNodeWithText("Download").performScrollTo().performClick()
         assertEquals(listOf("https://example.com/a.apk"), called)
@@ -451,7 +513,7 @@ class ScreensTest {
                 val shown = open
                 if (shown != null) ExerciseScreen(shown, study) { open = it }
                 else Frame(Page.Practice, { called += it.name }) {
-                    PracticeScreen(study, { track, level -> open = Exercise.Level(Lesson(track, level, progress)) }, { open = Exercise.Other(it) })
+                    PracticeScreen(study, { track, level -> open = Exercise.Level(Lesson(track, level, progress)) }, { open = Exercise.Other(it) }, {})
                 }
             }
         }

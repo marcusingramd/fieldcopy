@@ -27,6 +27,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.Alignment
@@ -50,7 +51,15 @@ import net.fieldcopy.app.ui.learn.SoundOptions
 import net.fieldcopy.app.ui.learn.Studying
 import net.fieldcopy.app.ui.theme.Seed
 
-@OptIn(ExperimentalMaterial3Api::class)
+interface DataActions {
+    fun exportBackup()
+    fun importBackup()
+    fun deleteEverything()
+
+    /** The licenses of everything in the app. */
+    fun licenses(): String
+}
+
 @Composable
 fun SettingsScreen(
     settings: Settings,
@@ -64,6 +73,32 @@ fun SettingsScreen(
     onDeleteHistory: () -> Unit,
     onUpdates: () -> Unit,
     onGet: (Update) -> Unit,
+    data: DataActions,
+) {
+    var licenses by rememberSaveable { mutableStateOf(false) }
+    if (licenses) Licenses(data::licenses) { licenses = false }
+    else Options(
+        settings, study, nano, version, checked, change, onCheck, onDownload, onDeleteHistory, onUpdates, onGet, data,
+        { licenses = true },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Options(
+    settings: Settings,
+    study: Studying,
+    nano: Availability,
+    version: String,
+    checked: Checked,
+    change: ((Settings) -> Settings) -> Unit,
+    onCheck: () -> Unit,
+    onDownload: () -> Unit,
+    onDeleteHistory: () -> Unit,
+    onUpdates: () -> Unit,
+    onGet: (Update) -> Unit,
+    data: DataActions,
+    onLicenses: () -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
     TopAppBar(title = { Text("Settings") }, navigationIcon = { BackButton() })
     Column(
@@ -93,6 +128,13 @@ fun SettingsScreen(
                 for (seed in Seed.entries) Swatch(seed, seed == settings.seed) { change { it.copy(seed = seed) } }
             }
         }
+        Section("Backup") {
+            Text("Your log, progress, scores and settings in one file. The website can read it too.")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(data::exportBackup) { Text("Export backup") }
+                OutlinedButton(data::importBackup) { Text("Import backup") }
+            }
+        }
         Section("Updates") {
             Text("Version $version")
             if (checked is Checked.Found) {
@@ -110,15 +152,26 @@ fun SettingsScreen(
         }
         Section("Privacy") {
             Text(
-                "Sound is decoded on this phone and never uploaded. Decoded text and settings stay here. There is no " +
-                    "account.",
+                "Sound is decoded on this phone and never uploaded. Recordings, decoded text, your log, progress and " +
+                    "settings stay here. There is no account.",
             )
             Text("Fieldcopy asks GitHub for new versions once a day. GitHub can see your IP address, as any site can.")
             Text(
                 "Gemini Nano is part of Android and also runs on this phone. Your text is not sent to Google, but " +
                     "Google receives figures about how it is used and how fast it is.",
             )
+            var asking by remember { mutableStateOf(false) }
+            OutlinedButton({ asking = true }) { Text("Delete everything") }
+            if (asking) AskFirst(
+                "Delete everything?",
+                "This deletes your log, progress, scores, settings, decoded text and recordings from this phone, and " +
+                    "closes Fieldcopy. You can't undo this. To keep a copy, first export a backup and save your recordings.",
+                "Delete everything",
+                { asking = false },
+                data::deleteEverything,
+            )
         }
+        Section("About") { OutlinedButton(onLicenses) { Text("Licenses") } }
     }
 }
 
