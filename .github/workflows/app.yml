@@ -123,6 +123,8 @@ jobs:
           version=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts)
           mkdir out
           cp android/app/build/outputs/apk/release/app-release.apk "out/Fieldcopy_${version}_android.apk"
+          # Phones only update to a version that has the same signature.
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs out/*.apk
       - uses: actions/upload-artifact@v7
         with:
           name: android
