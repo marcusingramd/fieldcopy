@@ -40,7 +40,13 @@ down() {
 
 works=0
 adb shell dumpsys package $app | grep primaryCpuAbi
-press "Keep" && sleep 2 && press "Start listening" || works=1
+# The emulator's home screen can start late and cover the app.
+sleep 10
+if adb shell dumpsys window | grep mCurrentFocus | grep -q -i launcher; then
+  echo "The home screen covered the app: $(adb shell pidof $app || echo it is closed)"
+  adb shell am start -W -n $app/.MainActivity
+fi
+press "Keep" && sleep 2 && press "Start listening" || { adb logcat -d -b crash | tail -40; exit 1; }
 sleep 10
 texts
 adb exec-out screencap -p > listening.png
