@@ -75,6 +75,8 @@ press "Logbook" && press "W1ABC" || works=1
 sleep 2
 adb exec-out screencap -p > logbook.png
 # This phone has no Gemini Nano, but the library must get as far as to say so.
+adb shell am force-stop $app
+adb shell am start -W -n $app/.MainActivity > /dev/null
 press "Settings" && sleep 5 && press "Check again" && sleep 5 || works=1
 said=$(texts)
 echo "$said"
