@@ -272,7 +272,7 @@ private fun RowScope.half() = Modifier.weight(1f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Select(
+internal fun Select(
     label: String,
     options: List<String>,
     value: String,

@@ -98,7 +98,27 @@ adb exec-out screencap -p > settings.png
 press "Back" && press "Practice" && press "I know the alphabet" && press "Word copy" && press "Start" && sleep 6 || works=1
 adb exec-out screencap -p > practice.png
 adb shell dumpsys audio | grep "$app" | grep -i player | tail -2
-press "Exit" && press "Settings" || works=1
+press "Exit" || works=1
+
+# Shack gets its spots from the internet, and works out the forecast itself.
+press "Shack" && press "Your station" && press "Town, coordinates, locator or callsign" && sleep 1 || works=1
+adb shell input text london
+sleep 8
+texts
+press "London" && sleep 25 || works=1
+adb exec-out screencap -p > shack.png
+said=$(texts)
+echo "$said"
+echo "$said" | grep -q "IO91" || { echo "The station is not London"; works=1; }
+press "Space weather" && sleep 2 || works=1
+texts
+adb logcat -d -s System.err FileNotFoundException | tail -5
+press "Keyer" && press "Keyboard" && press "Text to send" && sleep 1 || works=1
+adb shell input text "CQ%sCQ%sDE%sK1ABC%sSK"
+sleep 6
+adb exec-out screencap -p > keyer.png
+adb shell dumpsys input_method | grep -q "mInputShown=true" && adb shell input keyevent KEYCODE_BACK && sleep 1
+press "Settings" || works=1
 for _ in 1 2 3 4 5 6; do down; done
 press "Licenses" && sleep 2 || works=1
 adb exec-out screencap -p > licenses.png

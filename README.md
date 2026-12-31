@@ -39,11 +39,11 @@ python train.py reader.pt 60
 python export.py reader.pt ../../src/decoder/reader.onnx
 ```
 
-Shack's band forecast is the ITU's own implementation of Recommendation P.533, compiled for the browser with the data for each month. `tools/forecast/build.sh` makes both, and says what it needs. The map and the list of countries are made by `tools/shack/make.mjs`.
+Shack's band forecast is the ITU's own implementation of Recommendation P.533, compiled for the browser with the data for each month. `tools/forecast/build.sh` makes both, and says what it needs. The Android app builds the same source, in `tools/forecast/itu`, for phones. The map and the list of countries are made by `tools/shack/make.mjs`.
 
 ## The app
 
-The decoder and logbook are also an app for Windows, Android and Raspberry Pi. All three use the decoder in `src-tauri/decoder`, which is in Rust, reads the same models as the site and gives the same text.
+The decoder and logbook are also an app for Windows, Android and Raspberry Pi. On Android, it has Shack, the keyer and practice too. All three use the decoder in `src-tauri/decoder`, which is in Rust, reads the same models as the site and gives the same text.
 
 **Android** is in `android`, in Kotlin with Jetpack Compose. It needs the Android SDK, the NDK and `rustup target add aarch64-linux-android`. Run `./gradlew testDebugUnitTest` for the tests, which also draw each screen into `app/build/screens`, and `./gradlew assembleRelease` for the app. `tools/android/schemes.py` copies the colors of the site.
 

@@ -290,13 +290,13 @@ private fun LogMenu(log: Logbook, actions: LogActions) = Box {
 }
 
 @Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) =
+internal fun Card(content: @Composable ColumnScope.() -> Unit) =
     Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), content = content)
     }
 
 @Composable
-private fun Heading(text: String) =
+internal fun Heading(text: String) =
     Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 
 /** The activation that goes on now. */

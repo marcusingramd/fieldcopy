@@ -64,14 +64,14 @@ tasks.withType<Test>().configureEach {
     systemProperty("java.library.path", "$target/quick")
 }
 
-/** Copies the table of countries that the site uses. */
+/** Copies the tables, maps and forecast data that the site uses. */
 abstract class TableTask : DefaultTask() {
-    @get:InputFile @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val table: RegularFileProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val tables: ConfigurableFileCollection
     @get:OutputDirectory abstract val output: DirectoryProperty
 
     @TaskAction
     fun copy() {
-        table.get().asFile.copyTo(output.get().asFile.resolve("entities.ts"), overwrite = true)
+        for (table in tables) table.copyTo(output.get().asFile.resolve(table.name), overwrite = true)
     }
 }
 
@@ -125,13 +125,16 @@ androidComponents {
             sources.from(
                 fileTree("../core") { exclude("target") },
                 fileTree("../../src-tauri/decoder"),
+                fileTree("../../tools/forecast") { include("forecast.c", "itu/*") },
                 fileTree("../../src/decoder") { include("*.onnx", "words/*.txt") },
             )
             ndk = androidComponents.sdkComponents.ndkDirectory
             profile = providers.gradleProperty("coreProfile").orElse("release")
         }
         val copy = tasks.register<TableTask>("copyTableFor${variant.name.replaceFirstChar(Char::uppercase)}") {
-            table = rootProject.file("../src/shack/entities.ts")
+            val site = rootProject.file("../src/shack")
+            for (name in listOf("entities", "city-table", "land", "land-fine")) tables.from(site.resolve("$name.ts"))
+            tables.from(fileTree(site.resolve("forecast")) { include("month*.bin") })
         }
         val licenses = tasks.register<LicensesTask>("licensesFor${variant.name.replaceFirstChar(Char::uppercase)}") {
             libraries = variant.runtimeConfiguration.incoming.artifacts.resolvedArtifacts.map { all ->

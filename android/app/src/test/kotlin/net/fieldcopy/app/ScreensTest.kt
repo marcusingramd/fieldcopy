@@ -5,14 +5,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
@@ -35,6 +39,7 @@ import net.fieldcopy.app.data.Entry
 import net.fieldcopy.app.data.LogSettings
 import net.fieldcopy.app.data.Mode
 import net.fieldcopy.app.data.Settings
+import net.fieldcopy.app.data.ShackSettings
 import net.fieldcopy.app.data.Theme
 import net.fieldcopy.app.data.Update
 import net.fieldcopy.app.decoder.Conversation
@@ -58,14 +63,22 @@ import net.fieldcopy.app.learn.Stats
 import net.fieldcopy.app.learn.Track
 import net.fieldcopy.app.log.Activation
 import net.fieldcopy.app.log.Contact
+import net.fieldcopy.app.log.Countries
 import net.fieldcopy.app.log.Logbook
 import net.fieldcopy.app.log.Programme
 import net.fieldcopy.app.log.bandFor
+import net.fieldcopy.app.shack.Conditions
+import net.fieldcopy.app.shack.Forecast
+import net.fieldcopy.app.shack.Latest
+import net.fieldcopy.app.shack.Point
+import net.fieldcopy.app.shack.Reach
+import net.fieldcopy.app.shack.SpaceWeather
+import net.fieldcopy.app.shack.Spot
 import net.fieldcopy.app.sound.LocalPlayer
 import net.fieldcopy.app.sound.Part
 import net.fieldcopy.app.sound.Player
-import net.fieldcopy.app.sound.Tone
 import net.fieldcopy.app.sound.SoundSettings
+import net.fieldcopy.app.sound.Tone
 import net.fieldcopy.app.text.Availability
 import net.fieldcopy.app.text.Task
 import net.fieldcopy.app.text.Written
@@ -93,6 +106,10 @@ import net.fieldcopy.app.ui.learn.Exercise
 import net.fieldcopy.app.ui.learn.ExerciseScreen
 import net.fieldcopy.app.ui.learn.PracticeScreen
 import net.fieldcopy.app.ui.learn.Studying
+import net.fieldcopy.app.ui.shack.MapPanel
+import net.fieldcopy.app.ui.shack.ShackActions
+import net.fieldcopy.app.ui.shack.ShackData
+import net.fieldcopy.app.ui.shack.ShackScreen
 import net.fieldcopy.app.ui.theme.FieldcopyTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -737,5 +754,92 @@ class ScreensTest {
         rule.onNodeWithText("Start").performClick()
         rule.mainClock.advanceTimeBy(400)
         save("contacts-tablet")
+    }
+
+    private fun shack(theme: Theme = Theme.Light) {
+        val now = System.currentTimeMillis()
+        fun spot(call: String, khz: Double, where: String, lat: Double, lon: Double, minutes: Int, park: String? = null) =
+            Spot(call, now - minutes * 60_000, call, khz, "CW", where, park, lat, lon)
+        val spots = listOf(
+            spot("G4XYZ", 14023.0, "England", 52.8, -1.6, 1),
+            spot("JA1ZZZ", 21021.5, "Japan", 36.4, 138.4, 2),
+            spot("VK7ZZ", 14031.0, "Australia", -23.7, 132.3, 4),
+            spot("PY2ZZZ", 28012.0, "Brazil", -10.0, -53.0, 5),
+            spot("ZS6ZZ", 18071.0, "South Africa", -29.1, 22.6, 9),
+            spot("K9ZZ", 7031.0, "Starved Rock State Park", 41.32, -88.99, 12, "US-1022"),
+            spot("OH2ZZ", 10106.0, "Finland", 63.8, 27.1, 15),
+            spot("EA8ZZ", 24893.0, "Canary Islands", 28.3, -15.8, 21),
+        )
+        val weather = SpaceWeather(142, 96, 5.3, 12, "C2.4", 431, 0, 1)
+        val data = ShackData(Latest(spots, now), Latest(weather, now), null)
+        val actions = object : ShackActions {
+            override fun change(patch: (Settings) -> Settings) { called += "change" }
+            override fun locate(done: (Point?) -> Unit) {}
+            override fun log(spot: Spot) { called += "log ${spot.call}" }
+        }
+        val contacts = listOf(Contact("1", 0, "K9ZZ", band = "40 m"), Contact("2", 0, "JA1ZZZ", band = "20 m"))
+        val countries = Countries.load(ApplicationProvider.getApplicationContext())
+        show(Page.Shack, theme) { ShackScreen(ShackSettings("FM18"), data, countries, contacts, actions) }
+        drawn()
+    }
+
+    /** The map and the forecast are worked out in the background. */
+    private fun drawn() = repeat(12) {
+        Thread.sleep(150)
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun shackPhone() {
+        shack()
+        save("shack")
+        rule.onNodeWithText("G4XYZ").performClick()
+        drawn()
+        save("shack-spot")
+        rule.onNodeWithText("Log contact").performScrollTo().performClick()
+        assertEquals(listOf("log G4XYZ"), called)
+        rule.onNodeWithText("Forecast").performClick()
+        drawn()
+        save("shack-forecast")
+        rule.onNodeWithText("Space weather").performClick()
+        save("shack-weather")
+    }
+
+    @Test
+    fun shackFull() {
+        val from = Point(38.5, -77.0)
+        val to = Point(51.5, -0.1)
+        rule.setContent {
+            var reach by remember { mutableStateOf<Reach?>(null) }
+            val context = LocalContext.current
+            LaunchedEffect(Unit) { Forecast.reach(context, Conditions(12, 60, -8.0, 24.0), from, "40 m", 22) { reach = it } }
+            FieldcopyTheme(Theme.Dark, Settings().seed) {
+                Surface {
+                    MapPanel(1_798_754_400_000, from, to, from, reach, emptyList(), { false }, "40 m", true, {}, {}, {}, {}) {
+                        Text("London: 3,660 mi at 051°")
+                    }
+                }
+            }
+        }
+        drawn()
+        save("shack-full")
+    }
+
+    @Test
+    fun shackDark() {
+        shack(Theme.Dark)
+        rule.onNodeWithContentDescription("Zoom in").performClick()
+        rule.onNodeWithContentDescription("Zoom in").performClick()
+        drawn()
+        save("shack-dark")
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun shackTablet() {
+        shack()
+        rule.onNodeWithText("JA1ZZZ").performClick()
+        drawn()
+        save("shack-tablet")
     }
 }

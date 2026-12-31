@@ -24,6 +24,7 @@ import net.fieldcopy.app.R
 enum class Page(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val selected: Int? = null) {
     Decoder("Decoder", R.drawable.ic_headphones, R.drawable.ic_headphones_fill),
     Logbook("Logbook", R.drawable.ic_menu_book, R.drawable.ic_menu_book_fill),
+    Shack("Shack", R.drawable.ic_public, R.drawable.ic_public_fill),
     Keyer("Keyer", R.drawable.ic_keyboard, R.drawable.ic_keyboard_fill),
     Practice("Practice", R.drawable.ic_school, R.drawable.ic_school_fill),
     History("History", R.drawable.ic_history),

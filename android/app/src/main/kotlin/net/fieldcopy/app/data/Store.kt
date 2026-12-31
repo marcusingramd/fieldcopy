@@ -3,6 +3,7 @@ package net.fieldcopy.app.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,6 +12,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.fieldcopy.app.decoder.json
 import net.fieldcopy.app.learn.KeyingSettings
+import net.fieldcopy.app.shack.Source
 import net.fieldcopy.app.sound.SoundSettings
 import net.fieldcopy.app.ui.theme.Seed
 
@@ -60,6 +62,42 @@ enum class Theme(val label: String) { System("System"), Light("Light"), Dark("Da
 @Serializable
 data class LogSettings(val call: String = "", val frequency: String = "", val mode: String = "CW")
 
+/** What a forecast is for, with the signal that it needs in dB over the noise in 1 Hz. */
+@Serializable
+enum class ForecastMode(val label: String, val needed: Double) {
+    @SerialName("morse") Morse("Morse", 24.0),
+    @SerialName("voice") Voice("Voice", 38.0),
+    @SerialName("ft8") Ft8("FT8", 13.0),
+}
+
+@Serializable
+enum class Units(val label: String) {
+    @SerialName("km") Km("Kilometers"),
+    @SerialName("miles") Miles("Miles"),
+}
+
+private fun usualUnits() = if (Locale.getDefault().country in setOf("US", "GB", "MM")) Units.Miles else Units.Km
+
+/** Saved in backups as on the site. */
+@Serializable
+data class ShackSettings(
+    /** A locator or callsign, or empty until it is entered. */
+    val station: String = "",
+    val units: Units = usualUnits(),
+    val source: Source = Source.Dx,
+    /** Such as 40 m, or empty for all of them. */
+    val band: String = "",
+    /** Leaves out spots in other modes. */
+    val morse: Boolean = true,
+    /** Whether the map shows how far a band reaches, and which. */
+    val reach: Boolean = true,
+    val reachBand: String = "20 m",
+    val mode: ForecastMode = ForecastMode.Morse,
+    val watts: Int = 100,
+    /** The antenna's gain in dBi. */
+    val gain: Int = 2,
+)
+
 @Serializable
 data class Settings(
     val mode: Mode = Mode.Fast,
@@ -67,6 +105,7 @@ data class Settings(
     /** Whether to write out abbreviations in conversations. */
     val plain: Boolean = true,
     val log: LogSettings = LogSettings(),
+    val shack: ShackSettings = ShackSettings(),
     /** How Morse is played in Practice. */
     val sound: SoundSettings = SoundSettings(),
     val keying: KeyingSettings = KeyingSettings(),

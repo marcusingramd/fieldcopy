@@ -33,6 +33,20 @@ sealed interface Checked {
     data class Found(val update: Update) : Checked
 }
 
+/** The text at an address. */
+suspend fun httpGet(url: String): String = withContext(Dispatchers.IO) {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.connectTimeout = 15_000
+    connection.readTimeout = 15_000
+    // Android would send the phone's model.
+    connection.setRequestProperty("User-Agent", "Fieldcopy")
+    try {
+        connection.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+        connection.disconnect()
+    }
+}
+
 /** Looks on GitHub for a new version. It is downloaded in the browser, and only if the user chooses to. */
 object Updates {
     private const val RELEASES = "https://api.github.com/repos/marcusingramd/fieldcopy/releases?per_page=20"
@@ -60,17 +74,7 @@ object Updates {
         if (state.value == Checked.Now) return
         state.value = Checked.Now
         state.value = withContext(Dispatchers.IO) {
-            runCatching {
-                val connection = URL(RELEASES).openConnection() as HttpURLConnection
-                connection.connectTimeout = 15_000
-                connection.readTimeout = 15_000
-                connection.setRequestProperty("Accept", "application/vnd.github+json")
-                try {
-                    connection.inputStream.bufferedReader().readText()
-                } finally {
-                    connection.disconnect()
-                }
-            }.mapCatching { newest(lenient.decodeFromString(it), BuildConfig.VERSION_NAME) }.fold(
+            runCatching { httpGet(RELEASES) }.mapCatching { newest(lenient.decodeFromString(it), BuildConfig.VERSION_NAME) }.fold(
                 { found -> if (found == null) Checked.Newest else Checked.Found(found) },
                 { Checked.Failed },
             )

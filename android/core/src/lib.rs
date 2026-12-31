@@ -1,5 +1,6 @@
 //! What the Android app calls: the decoder, a picture of the sound, and who said what.
 
+mod forecast;
 mod talk;
 
 use fieldcopy_decoder::{Files, ROWS, Session, Settings};

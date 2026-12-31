@@ -77,6 +77,7 @@ fun backup(settings: Settings, progress: Progress, contacts: List<Contact>, acti
                     put("within", s.decoder.within)
                     put("plain", s.plain)
                 }
+                put("shack", format.encodeToJsonElement(ShackSettings.serializer(), s.shack))
                 put("log", format.encodeToJsonElement(LogSettings.serializer(), s.log))
                 put("theme", s.theme.id)
                 put("color", s.seed.id)
@@ -117,6 +118,7 @@ fun readBackup(source: String): Restored? = runCatching {
             val sound = now.sound
             val keying = now.keying
             val decoder = s["decoder"]
+            val shack = s["shack"]
             now.copy(
                 mode = decoder["mode"].option(now.mode),
                 decoder = DecoderSettings(
@@ -130,6 +132,18 @@ fun readBackup(source: String): Restored? = runCatching {
                     s["log"]["call"].text?.take(20) ?: now.log.call,
                     s["log"]["frequency"].text?.take(20) ?: now.log.frequency,
                     s["log"]["mode"].text?.take(20) ?: now.log.mode,
+                ),
+                shack = ShackSettings(
+                    shack["station"].text?.take(20) ?: now.shack.station,
+                    shack["units"].option(now.shack.units),
+                    shack["source"].option(now.shack.source),
+                    shack["band"].text?.take(8) ?: now.shack.band,
+                    shack["morse"].on ?: now.shack.morse,
+                    shack["reach"].on ?: now.shack.reach,
+                    shack["reachBand"].text?.take(8) ?: now.shack.reachBand,
+                    shack["mode"].option(now.shack.mode),
+                    shack["watts"].whole(1..2000, now.shack.watts),
+                    shack["gain"].whole(-10..20, now.shack.gain),
                 ),
                 sound = sound.copy(
                     wpm = s["wpm"].whole(10..40, sound.wpm),

@@ -1,12 +1,15 @@
 package net.fieldcopy.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -26,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
+import androidx.core.location.LocationManagerCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -61,6 +65,10 @@ import net.fieldcopy.app.log.Activation
 import net.fieldcopy.app.log.Contact
 import net.fieldcopy.app.log.Countries
 import net.fieldcopy.app.log.Log
+import net.fieldcopy.app.log.MODES
+import net.fieldcopy.app.shack.Feeds
+import net.fieldcopy.app.shack.Point
+import net.fieldcopy.app.shack.Spot
 import net.fieldcopy.app.text.Availability
 import net.fieldcopy.app.text.Nano
 import net.fieldcopy.app.text.Task
@@ -85,10 +93,13 @@ import net.fieldcopy.app.ui.learn.Exercise
 import net.fieldcopy.app.ui.learn.ExerciseScreen
 import net.fieldcopy.app.ui.learn.PracticeScreen
 import net.fieldcopy.app.ui.learn.Studying
+import net.fieldcopy.app.ui.shack.ShackActions
+import net.fieldcopy.app.ui.shack.ShackScreen
+import net.fieldcopy.app.ui.shack.rememberShackData
 import net.fieldcopy.app.ui.theme.FieldcopyTheme
 import net.fieldcopy.app.ui.theme.isDark
 
-class MainActivity : ComponentActivity(), DecoderActions, LogActions, RecordingActions, DataActions {
+class MainActivity : ComponentActivity(), DecoderActions, LogActions, RecordingActions, DataActions, ShackActions {
     private val inputs = mutableStateOf(emptyList<Input>())
     private var writing: Job? = null
 
@@ -97,6 +108,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions, RecordingA
     private val message = mutableStateOf<String?>(null)
     private val draft = mutableStateOf<Draft?>(null)
     private val countries by lazy { Countries.load(this) }
+    private val feeds = Feeds { countries }
 
     // Phones don't know the type of ADIF files, and would not let one be chosen by it.
     private val chooseFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -194,6 +206,11 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions, RecordingA
                         Page.Logbook -> {
                             val log by Log.log.collectAsStateWithLifecycle()
                             LogbookScreen(log, settings.log, message.value, { message.value = null }, this)
+                        }
+                        Page.Shack -> {
+                            val log by Log.log.collectAsStateWithLifecycle()
+                            val data = rememberShackData(settings.shack, feeds, File(filesDir, "shack"))
+                            ShackScreen(settings.shack, data, countries, log.contacts, this)
                         }
                         Page.Keyer -> KeyerScreen(study, ::copy)
                         Page.Practice -> PracticeScreen(
@@ -391,6 +408,34 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions, RecordingA
     }
 
     override fun countryOf(call: String) = countries.of(call)
+
+    private var located: ((Point?) -> Unit)? = null
+    private val askPlace = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        val done = located ?: return@registerForActivityResult
+        located = null
+        if (allowed) findPlace(done) else done(null)
+    }
+
+    override fun locate(done: (Point?) -> Unit) {
+        located = done
+        askPlace.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun findPlace(done: (Point?) -> Unit) {
+        val manager = getSystemService(LocationManager::class.java)
+        val provider = listOf("fused", LocationManager.NETWORK_PROVIDER).firstOrNull { name ->
+            name in manager.allProviders && manager.isProviderEnabled(name)
+        } ?: return done(null)
+        LocationManagerCompat.getCurrentLocation(manager, provider, null as CancellationSignal?, mainExecutor) { found ->
+            done(found?.let { Point(it.latitude, it.longitude) })
+        }
+    }
+
+    override fun log(spot: Spot) {
+        val mode = spot.mode.takeIf { it in MODES }
+        draft.value = Draft(call = spot.call, khz = spot.khz, mode = mode, reference = spot.reference.orEmpty())
+    }
 
     override fun closeWritten() {
         writing?.cancel()

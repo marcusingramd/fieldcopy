@@ -1,19 +1,32 @@
 package net.fieldcopy.app.log
 
 import android.content.Context
+import net.fieldcopy.app.shack.Point
 
 /** Tells the country of a callsign, as src/shack/places.ts. */
 class Countries(table: String) {
-    private val prefixes = buildMap {
+    class Country(val name: String, val at: Point)
+
+    private val ids = HashMap<Int, Country>()
+    private val prefixes = HashMap<String, Country>()
+
+    init {
         for (row in table.substringAfter('`').substringBefore('`').lines()) {
             val fields = row.split('|')
-            if (fields.size == 5) for (prefix in fields[4].split(' ')) if (prefix.isNotEmpty()) put(prefix, fields[1])
+            if (fields.size != 5) continue
+            val country = Country(fields[1], Point(fields[2].toDouble(), fields[3].toDouble()))
+            ids[fields[0].toInt()] = country
+            for (prefix in fields[4].split(' ')) if (prefix.isNotEmpty()) prefixes[prefix] = country
         }
     }
 
+    fun of(call: String) = place(call)?.name
+
+    fun byId(id: Int) = ids[id]
+
     /** One with a slash, such as EA8/DL1ABC, is where the shorter part says. */
-    fun of(call: String): String? {
-        val parts = call.split('/')
+    fun place(call: String): Country? {
+        val parts = call.uppercase().split('/')
         // At sea or in the air.
         if ("MM" in parts || "AM" in parts) return null
         val own = parts.filter { it.isNotEmpty() && !HOW.matches(it) }

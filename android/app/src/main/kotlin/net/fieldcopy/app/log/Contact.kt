@@ -104,6 +104,10 @@ fun baseCall(call: String) = call.split('/').reduce { best, part ->
     if (isCallsign(part) && part.length > (if (isCallsign(best)) best.length else 0)) part else best
 }
 
+/** The bands that each station was worked on. */
+fun workedBands(contacts: List<Contact>): Map<String, Set<String>> =
+    contacts.groupBy({ baseCall(it.call) }, { it.band }).mapValues { it.value.toSet() }
+
 /** Megahertz or kilohertz, whichever it must be. */
 fun readFrequency(text: String): Double? {
     val n = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() } ?: return null
