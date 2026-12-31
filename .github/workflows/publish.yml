@@ -1,0 +1,35 @@
+name: Publish
+
+# Publishes the Android app of a build that has passed, by itself.
+on:
+  push:
+    branches: [publish]
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  VERSION: 0.3.0
+  BUILD: 53034454294
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: android
+          path: files
+          run-id: ${{ env.BUILD }}
+          github-token: ${{ github.token }}
+      - run: |
+          file=files/Fieldcopy_${VERSION}_android.apk
+          sha256sum "$file"
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs "$file"
+          commit=$(gh run view "$BUILD" --json headSha -q .headSha)
+          gh release create "app-v$VERSION" "$file" public/licenses.txt --target "$commit" --prerelease --title "Fieldcopy $VERSION for Android" --notes-file tools/app/notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
