@@ -28,11 +28,7 @@ jobs:
           file=files/Fieldcopy_${VERSION}_android.apk
           sha256sum "$file"
           "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs "$file"
-          commit=$(gh run view "$BUILD" --json headSha -q .headSha)
-          git fetch -q --depth 1 origin "$commit"
-          git tag "app-v$VERSION" "$commit"
-          git push origin "app-v$VERSION"
-          gh release create "app-v$VERSION" "$file" public/licenses.txt --verify-tag --prerelease --title "Fieldcopy $VERSION for Android" --notes-file tools/app/notes.md
+          gh release create "app-v$VERSION" "$file" public/licenses.txt --target ad872e0c332e735cb26427a04f1afde089525737 --prerelease --title "Fieldcopy $VERSION for Android" --notes-file tools/app/notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
