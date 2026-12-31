@@ -15,7 +15,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(Bar);
-        AppWindow.SetIcon("Assets/icon.ico");
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "icon.ico"));
         ShowTheme();
         App.Store.Changed += before =>
         {

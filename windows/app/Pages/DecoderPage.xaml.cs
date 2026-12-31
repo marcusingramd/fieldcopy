@@ -17,11 +17,13 @@ public sealed partial class DecoderPage : Page
     private static readonly Input Shared = new(Settings.Shared, "Sound on this computer");
 
     /// <summary>Whether the controls are being set, and not by the user.</summary>
-    private bool filling;
+    private bool filling = true;
 
     public DecoderPage()
     {
+        // Sliders say that they changed as soon as they have a range, before the rest of the page is there.
         InitializeComponent();
+        filling = false;
         foreach (var (mode, label, text) in All)
         {
             var item = new SelectorBarItem { Text = label, Tag = mode, IsSelected = mode == App.Store.Current.Mode };

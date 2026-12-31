@@ -11,7 +11,7 @@ public class DecodeTest
     /// <summary>CQ CQ DE K1ABC K, at 20 WPM.</summary>
     private static string Record(string folder)
     {
-        var keys = string.Concat("-.-. --.-/-.. ./-.- .---- .- -... -.-./-.-".Select(x => x switch { '.' => "10", '-' => "1110", ' ' => "00", _ => "0000" }));
+        var keys = string.Concat("-.-. --.-/-.. ./-.- .---- .- -... -.-./-.-".Select(x => x switch { '.' => "10", '-' => "1110", ' ' => "00", _ => "000000" }));
         var noise = new Random(1);
         var path = Path.Combine(folder, "morse.wav");
         using var file = new BinaryWriter(File.Create(path));

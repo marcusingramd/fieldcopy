@@ -50,6 +50,7 @@ $folder = "$env:LOCALAPPDATA\Programs\Fieldcopy"
 $env:FIELDCOPY_DATA = $data
 $app = Start-Process "$folder\Fieldcopy.exe" -PassThru
 function Fail([string]$why) {
+  if (Test-Path "$data\error.txt") { Get-Content "$data\error.txt" }
   Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction Ignore |
     Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Windows Error Reporting' } | Select-Object -First 4 | ForEach-Object { $_.Message }
   throw $why

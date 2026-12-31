@@ -11,7 +11,30 @@ public partial class App : Application
     /// <summary>Only one copy of the app may use the files.</summary>
     private Mutex? only;
 
-    public App() => InitializeComponent();
+    /// <summary>Where everything is kept. Another folder is for trying things out.</summary>
+    private static readonly string Folder = Environment.GetEnvironmentVariable("FIELDCOPY_DATA")
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Fieldcopy", "Data");
+
+    public App()
+    {
+        // The last error is kept, to find out what went wrong.
+        UnhandledException += (_, e) => Keep($"{e.Message}{Environment.NewLine}{e.Exception}");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Keep($"{e.ExceptionObject}");
+        InitializeComponent();
+    }
+
+    private static void Keep(string error)
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(Path.Combine(Folder, "error.txt"), $"{DateTime.UtcNow:u} {Version}{Environment.NewLine}{error}");
+        }
+        catch (IOException)
+        {
+            // It closes in any case.
+        }
+    }
 
     public static Store Store { get; private set; } = null!;
     public static History History { get; private set; } = null!;
@@ -55,9 +78,6 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        // Another folder is for trying things out.
-        var other = Environment.GetEnvironmentVariable("FIELDCOPY_DATA");
-        var folder = other ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Fieldcopy", "Data");
         only = new Mutex(true, "Fieldcopy", out var first);
         if (!first)
         {
@@ -70,11 +90,11 @@ public partial class App : Application
             Exit();
             return;
         }
-        Directory.CreateDirectory(folder);
-        Store = new Store(folder);
-        History = new History(folder);
-        Log = new Log(folder);
-        Talker = new Talker(folder);
+        Directory.CreateDirectory(Folder);
+        Store = new Store(Folder);
+        History = new History(Folder);
+        Log = new Log(Folder);
+        Talker = new Talker(Folder);
         Listener = new Listener(Store, History, Talker);
         Listener.Load(Store.Current.Mode);
 
