@@ -37,7 +37,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Must match android/core/src/picture.rs. */
+/** Must match src-tauri/decoder/src/picture.rs. */
 const val ROWS = 140
 const val VALUES = ROWS + 1
 private const val STEP = 9600f / 512

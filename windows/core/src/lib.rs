@@ -1,0 +1,141 @@
+//! What the Windows app calls: sound, the decoder, a picture of the sound, and who said what.
+//!
+//! Text goes both ways as JSON in UTF-8. What is returned must be given back to `fc_free`.
+
+mod sound;
+mod talk;
+
+use std::ffi::{CStr, CString, c_char};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+
+use fieldcopy_decoder::{Files, ROWS, Session};
+use sound::Ear;
+
+const SMALL: &[u8] = include_bytes!("../../../src/decoder/letters.onnx");
+const FULL: &[u8] = include_bytes!("../../../src/decoder/deepcw-full.onnx");
+
+pub struct Core {
+    session: Arc<Session>,
+    ear: Arc<Ear>,
+    /// Dropping it closes the sound.
+    open: Mutex<Option<Sender<()>>>,
+    /// Whether silence arrives as nothing at all, as it does from what a computer plays.
+    gaps: AtomicBool,
+}
+
+/// The value that the app holds for a core.
+fn core<'a>(handle: *mut Core) -> &'a Core {
+    // SAFETY: The app only passes what `fc_open` returned, and not after `fc_close`.
+    unsafe { &*handle }
+}
+
+fn text(value: &impl serde::Serialize) -> *mut c_char {
+    let json = serde_json::to_string(value).unwrap_or_default();
+    CString::new(json).map_or(std::ptr::null_mut(), CString::into_raw)
+}
+
+fn string<'a>(value: *const c_char) -> &'a str {
+    // SAFETY: The app passes text that ends in a zero and stays until the call returns.
+    unsafe { CStr::from_ptr(value) }.to_str().unwrap_or_default()
+}
+
+fn parse<T: serde::de::DeserializeOwned>(json: *const c_char) -> Option<T> {
+    serde_json::from_str(string(json)).ok()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_free(text: *mut c_char) {
+    if !text.is_null() {
+        // SAFETY: It came from `text` above.
+        drop(unsafe { CString::from_raw(text) });
+    }
+}
+
+/// Prepares a mode, given its name in quotes. Returns null if that fails.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_open(mode: *const c_char) -> *mut Core {
+    let session = parse(mode).and_then(|mode| Session::new(mode, &Files { small: SMALL, full: FULL }).ok());
+    session.map_or(std::ptr::null_mut(), |session| {
+        let session = Arc::new(session);
+        let ear = Arc::new(Ear::new(session.clone()));
+        Box::into_raw(Box::new(Core { session, ear, open: Mutex::new(None), gaps: AtomicBool::new(false) }))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_close(handle: *mut Core) {
+    // SAFETY: as in `core`. Nothing else uses it any more.
+    drop(unsafe { Box::from_raw(handle) });
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_details(handle: *mut Core) -> *mut c_char {
+    text(&core(handle).session.details())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_set(handle: *mut Core, settings: *const c_char) -> *mut c_char {
+    parse(settings).map_or(std::ptr::null_mut(), |settings| text(&core(handle).session.set(settings)))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_inputs() -> *mut c_char {
+    text(&sound::inputs())
+}
+
+/// Opens an input. Returns null, or why it couldn't be.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_start(handle: *mut Core, input: *const c_char) -> *mut c_char {
+    let core = core(handle);
+    let input = string(input);
+    core.ear.reset();
+    core.gaps.store(input == sound::SHARED && cfg!(windows), Ordering::Relaxed);
+    match sound::open(input, core.ear.clone()) {
+        Ok(open) => {
+            *core.open.lock().unwrap_or_else(|e| e.into_inner()) = Some(open);
+            std::ptr::null_mut()
+        }
+        Err(why) => text(&why),
+    }
+}
+
+/// Closes the input and returns what was still being worked out.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_stop(handle: *mut Core, now: f64) -> *mut c_char {
+    let core = core(handle);
+    core.open.lock().unwrap_or_else(|e| e.into_inner()).take();
+    text(&core.session.end(now))
+}
+
+/// Whether the input is gone.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_lost(handle: *mut Core) -> i32 {
+    core(handle).ear.lost() as i32
+}
+
+/// Decodes what was heard. Returns null if that failed.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_tick(handle: *mut Core, now: f64) -> *mut c_char {
+    let core = core(handle);
+    if core.gaps.load(Ordering::Relaxed) {
+        core.ear.fill();
+    }
+    core.session.tick(now).map_or(std::ptr::null_mut(), |messages| text(&messages))
+}
+
+/// How many values each column of the picture has.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_rows() -> i32 {
+    ROWS as i32
+}
+
+/// Takes the columns of the picture since the last time, and returns how many. `size` is how many values fit.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_picture(handle: *mut Core, out: *mut f32, size: i32) -> i32 {
+    let columns = core(handle).session.picture(size.max(0) as usize / ROWS);
+    // SAFETY: There are at most as many as fit.
+    unsafe { std::ptr::copy_nonoverlapping(columns.as_ptr(), out, columns.len()) };
+    (columns.len() / ROWS) as i32
+}

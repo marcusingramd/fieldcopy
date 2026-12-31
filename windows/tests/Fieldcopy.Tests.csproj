@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Where windows/core was built. -->
+    <NativeFolder Condition="'$(NativeFolder)' == ''">../core/target/quick</NativeFolder>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <ProjectReference Include="../library/Fieldcopy.Core.csproj" />
+    <None Include="$(NativeFolder)/*fieldcopy_core.dll;$(NativeFolder)/libfieldcopy_core.so" CopyToOutputDirectory="PreserveNewest" Visible="false" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

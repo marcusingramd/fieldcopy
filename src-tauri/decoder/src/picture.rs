@@ -3,8 +3,9 @@
 use std::f32::consts::PI;
 use std::sync::Arc;
 
-use fieldcopy_decoder::RATE;
 use realfft::{RealFftPlanner, RealToComplex, num_complex::Complex32};
+
+use crate::RATE;
 
 const SIZE: usize = 512;
 const COLUMN: usize = RATE / 60;
@@ -17,7 +18,7 @@ pub const LOWEST: f64 = FIRST as f64 * STEP;
 /// The loudness of the whole sound, and then of each pitch that is decoded, all in decibels.
 pub const ROWS: usize = 1 + 140;
 
-pub struct Picture {
+pub(crate) struct Picture {
     fft: Arc<dyn RealToComplex<f32>>,
     window: Vec<f32>,
     sound: Vec<f32>,
