@@ -80,6 +80,7 @@ jobs:
 
   windows-try:
     needs: windows
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
