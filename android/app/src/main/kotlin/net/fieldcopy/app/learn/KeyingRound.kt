@@ -27,6 +27,8 @@ class KeyingRound(
     progress: Progress,
     private val settings: () -> KeyingSettings,
     random: Random = Random,
+    /** What is kept of what was keyed freely. */
+    private val most: Int = FREE_LENGTH,
 ) : Keyed {
     val prompts = when (mode) {
         KeyingMode.Characters -> progress.known().let { pool -> List(CHARACTERS) { "${progress.pickReview(pool, random)}" } }
@@ -65,7 +67,7 @@ class KeyingRound(
         if (over) return
         timing = timing.copy(code = code, marks = marks)
         if (mode == KeyingMode.Free) {
-            items = (items + readKeyed(code)).takeLast(FREE_LENGTH)
+            items = (items + readKeyed(code)).takeLast(most)
             return
         }
         val target = target ?: return
@@ -79,7 +81,7 @@ class KeyingRound(
     }
 
     override fun onWord() {
-        if (mode == KeyingMode.Free) items = (items + KeyedItem.Char(' ')).takeLast(FREE_LENGTH)
+        if (mode == KeyingMode.Free) items = (items + KeyedItem.Char(' ')).takeLast(most)
     }
 
     override fun onLength(kind: Length, seconds: Double) {

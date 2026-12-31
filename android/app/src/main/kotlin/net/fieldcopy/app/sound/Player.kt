@@ -55,6 +55,15 @@ private const val LEAD = 0.05
 fun spansOf(text: String, settings: SoundSettings, after: Double = LEAD) =
     spansOf(text, settings.wpm.toDouble(), settings.effectiveWpm.toDouble(), after)
 
+/** When the tones of a signal are on, with dits of a length. */
+private fun spansOf(code: String, dit: Double, after: Double): List<Span> {
+    var t = after
+    return code.map { symbol ->
+        val length = if (symbol == '-') 3 * dit else dit
+        Span((t * RATE).roundToInt(), ((t + length) * RATE).roundToInt()).also { t += length + dit }
+    }
+}
+
 /** When the tones of a text are on, after waiting for [after] seconds. */
 private fun spansOf(text: String, wpm: Double, effective: Double, after: Double): List<Span> {
     val dit = 1.2 / wpm
@@ -109,6 +118,9 @@ interface Player {
 
     fun stop()
 
+    /** One signal, after so many seconds, beside anything already playing. Returns a way to cut it short. */
+    fun signal(code: String, dit: Double, after: Double, settings: SoundSettings): () -> Unit
+
     /** The speaker stays on until it is closed, so that keying is heard at once. */
     fun tone(settings: SoundSettings): Tone
 }
@@ -152,6 +164,13 @@ object Speaker : Player {
             }
         }
         playing.forEach(::start)
+    }
+
+    override fun signal(code: String, dit: Double, after: Double, settings: SoundSettings): () -> Unit {
+        if (settings.silent) return {}
+        val voice = Voice(settings.tone, settings.pitch.toDouble(), settings.loudness, spansOf(code, dit, after))
+        start(voice)
+        return voice::cut
     }
 
     override fun tone(settings: SoundSettings): Tone {

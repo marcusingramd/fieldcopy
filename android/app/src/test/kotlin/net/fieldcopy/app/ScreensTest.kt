@@ -77,6 +77,7 @@ import net.fieldcopy.app.ui.DecoderActions
 import net.fieldcopy.app.ui.DecoderScreen
 import net.fieldcopy.app.ui.Frame
 import net.fieldcopy.app.ui.HistoryScreen
+import net.fieldcopy.app.ui.KeyerScreen
 import net.fieldcopy.app.ui.LogActions
 import net.fieldcopy.app.ui.LogbookScreen
 import net.fieldcopy.app.ui.Page
@@ -495,6 +496,7 @@ class ScreensTest {
             onEnd()
         }
         override fun stop() {}
+        override fun signal(code: String, dit: Double, after: Double, settings: SoundSettings): () -> Unit = {}
         override fun tone(settings: SoundSettings) = object : Tone {
             override fun down(on: Boolean) {}
             override fun pulse(seconds: Double) {}
@@ -517,6 +519,27 @@ class ScreensTest {
                 }
             }
         }
+    }
+
+    private fun keyer() {
+        show(Page.Keyer) { CompositionLocalProvider(LocalPlayer provides silence) { KeyerScreen(study()) {} } }
+    }
+
+    @Test
+    fun keyerKey() {
+        keyer()
+        save("keyer-key")
+    }
+
+    @Test
+    fun keyerTyped() {
+        keyer()
+        rule.onNodeWithText("Keyboard").performClick()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithContentDescription("Text to send").performTextInput("CQ CQ DE K1XYZ K1XYZ BT NAME BOB SK")
+        rule.mainClock.advanceTimeBy(2500)
+        save("keyer-typed")
     }
 
     @Test

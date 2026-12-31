@@ -153,7 +153,7 @@ private fun MistakeNote(round: KeyingRound) {
 
 /** What the last signal was, if it was not a plain character. */
 @Composable
-private fun FreeNote(round: KeyingRound) {
+internal fun FreeNote(round: KeyingRound) {
     when (val last = round.items.lastOrNull { it != KeyedItem.Char(' ') }) {
         is KeyedItem.Prosign -> {
             CodeText(last.code.id)

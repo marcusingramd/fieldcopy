@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.fieldcopy.app.learn.Clock
@@ -123,25 +124,32 @@ private object Silence : Tone {
     override fun close() {}
 }
 
+private class ScopeClock(private val scope: CoroutineScope) : Clock {
+    override val now get() = SystemClock.elapsedRealtimeNanos() / 1e9
+    override fun after(seconds: Double, action: () -> Unit): () -> Unit {
+        val job = scope.launch {
+            delay((seconds * 1000).roundToInt().toLong())
+            action()
+        }
+        return { job.cancel() }
+    }
+}
+
+@Composable
+fun rememberClock(): Clock {
+    val scope = rememberCoroutineScope()
+    return remember { ScopeClock(scope) }
+}
+
 /** Works while [active], and tells [told] what was keyed. */
 @Composable
 fun rememberKey(study: Studying, active: Boolean, told: Keyed): Key {
     val player = LocalPlayer.current
-    val scope = rememberCoroutineScope()
+    val clock = rememberClock()
     val settings by rememberUpdatedState(study.keying)
     val latest by rememberUpdatedState(told)
     val key = remember {
         Key().also { key ->
-            val clock = object : Clock {
-                override val now get() = SystemClock.elapsedRealtimeNanos() / 1e9
-                override fun after(seconds: Double, action: () -> Unit): () -> Unit {
-                    val job = scope.launch {
-                        delay((seconds * 1000).roundToInt().toLong())
-                        action()
-                    }
-                    return { job.cancel() }
-                }
-            }
             key.keyer = Keyer(clock, { settings }, { key.tone ?: Silence }, object : Keyed {
                 override fun onSignal(code: String, on: Boolean) {
                     key.code = code

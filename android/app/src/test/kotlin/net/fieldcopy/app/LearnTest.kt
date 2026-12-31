@@ -32,8 +32,10 @@ import net.fieldcopy.app.learn.Qso
 import net.fieldcopy.app.learn.QsoKind
 import net.fieldcopy.app.learn.ROUND
 import net.fieldcopy.app.learn.SPEED_ROUND
+import net.fieldcopy.app.learn.Sender
 import net.fieldcopy.app.learn.SpeedRound
 import net.fieldcopy.app.learn.Timing
+import net.fieldcopy.app.learn.Token
 import net.fieldcopy.app.learn.Track
 import net.fieldcopy.app.learn.betterSpeed
 import net.fieldcopy.app.learn.buildRound
@@ -45,8 +47,10 @@ import net.fieldcopy.app.learn.encode
 import net.fieldcopy.app.learn.handsOver
 import net.fieldcopy.app.learn.keyedText
 import net.fieldcopy.app.learn.nextSpeed
+import net.fieldcopy.app.learn.prosignsFrom
 import net.fieldcopy.app.learn.readKeyed
 import net.fieldcopy.app.learn.signals
+import net.fieldcopy.app.learn.tokenAt
 import net.fieldcopy.app.learn.worth
 import net.fieldcopy.app.sound.RATE
 import net.fieldcopy.app.sound.SoundSettings
@@ -407,5 +411,47 @@ class LearnTest {
             override fun pulse(seconds: Double) {}
             override fun close() {}
         }
+    }
+
+    @Test
+    fun tokens() {
+        assertEquals(Token(1, "-.-."), tokenAt("cq", 0, false))
+        assertEquals(Token(2, ""), tokenAt("A  B", 1, false))
+        assertEquals(Token(4, "...-.-", true), tokenAt("<sk>", 0, false))
+        // It may become BT, which is one signal.
+        assertNull(tokenAt("B", 0, false))
+        assertEquals(Token(1, "-..."), tokenAt("B", 0, true))
+        assertEquals(Token(2, "-...-", true), tokenAt("BT ", 0, false))
+        assertNull(tokenAt("<A", 0, true))
+        assertEquals(Token(1, null), tokenAt("#", 0, true))
+        assertEquals(listOf(3..4), prosignsFrom("CQ BT AS", 0))
+    }
+
+    @Test
+    fun sending() {
+        val hands = Hands(KeyType.Straight)
+        val sent = mutableListOf<Pair<String, Double>>()
+        val sender = Sender(hands, { hands.keying }) { code, _, after ->
+            sent += code to hands.now + after
+            ({})
+        }
+        sender.type("e")
+        sender.type("et")
+        hands.pass(0.1)
+        // E is on its way, so it stays.
+        assertEquals(false, sender.type("at"))
+        assertEquals("et", sender.text)
+        sender.type("et i")
+        hands.pass(3.0)
+        assertEquals(listOf(".", "-", ".."), sent.map { it.first })
+        // Dits of 0.06 s: a letter gap of 3 after a dit, and a word gap of 7 after a dah.
+        assertEquals(0.24, sent[1].second - sent[0].second, 1e-6)
+        assertEquals(0.60, sent[2].second - sent[1].second, 1e-6)
+        assertEquals("", sender.signal)
+        assertEquals(4, sender.start)
+        sender.pause(true)
+        sender.restart()
+        hands.pass(3.0)
+        assertEquals(6, sent.size)
     }
 }

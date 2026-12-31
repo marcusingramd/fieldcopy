@@ -72,6 +72,7 @@ import net.fieldcopy.app.ui.DecoderScreen
 import net.fieldcopy.app.ui.Draft
 import net.fieldcopy.app.ui.Frame
 import net.fieldcopy.app.ui.HistoryScreen
+import net.fieldcopy.app.ui.KeyerScreen
 import net.fieldcopy.app.ui.LogActions
 import net.fieldcopy.app.ui.LogbookScreen
 import net.fieldcopy.app.ui.Page
@@ -194,6 +195,7 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions, RecordingA
                             val log by Log.log.collectAsStateWithLifecycle()
                             LogbookScreen(log, settings.log, message.value, { message.value = null }, this)
                         }
+                        Page.Keyer -> KeyerScreen(study, ::copy)
                         Page.Practice -> PracticeScreen(
                             study,
                             { track, level -> exercise = Exercise.Level(Lesson(track, level, progress)) },

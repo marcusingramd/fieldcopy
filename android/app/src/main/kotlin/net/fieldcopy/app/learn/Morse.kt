@@ -26,6 +26,11 @@ private val MORE = mapOf(
     ".-..-." to '"', ".--.-." to '@',
 )
 
+private val MORE_CODES = MORE.entries.associate { (code, char) -> char to code }
+
+/** Null if there is no signal for it. */
+fun encodeAny(char: Char) = CODES[char.uppercaseChar()] ?: MORE_CODES[char]
+
 fun decodeAny(code: String) = charOf(code) ?: MORE[code]
 
 /** The signals in a word. `<AR>` is one signal, with its letters run together. */
