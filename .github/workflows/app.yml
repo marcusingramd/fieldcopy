@@ -24,8 +24,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Check that the tag is the version of the app
-        run: test "$GITHUB_REF_NAME" = "app-v$(node -p "require('./src-tauri/tauri.conf.json').version")"
+      - name: Check that the tag is the version of every app
+        run: |
+          version=${GITHUB_REF_NAME#app-v}
+          grep -F "\"version\": \"$version\"" src-tauri/tauri.conf.json
+          grep -F "versionName = \"$version\"" android/app/build.gradle.kts
+          grep -F "<Version>$version</Version>" windows/app/Fieldcopy.csproj
 
   # Built for both kinds of computer on the one that builds fastest.
   windows:
@@ -240,13 +244,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: files
           pattern: '{windows-x64,windows-arm64,raspberry-pi,android}'
           merge-multiple: true
       - run: find files -name '*.png' -delete
-      - run: gh release create "$GITHUB_REF_NAME" files/* --title "Fieldcopy ${GITHUB_REF_NAME#app-v}" --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" files/* --title "Fieldcopy ${GITHUB_REF_NAME#app-v}" --prerelease --notes-file tools/app/notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

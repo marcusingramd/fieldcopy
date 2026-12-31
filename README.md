@@ -43,14 +43,17 @@ Shack's band forecast is the ITU's own implementation of Recommendation P.533, c
 
 ## The app
 
-The decoder and logbook are also an app for Windows, Android and Raspberry Pi, made with [Tauri](https://tauri.app/). It shares its pages with the site. Sound and decoding are native, in `src-tauri`.
+The decoder and logbook are also an app for Windows, Android and Raspberry Pi. All three use the decoder in `src-tauri/decoder`, which is in Rust, reads the same models as the site and gives the same text.
 
-The Android app is being rebuilt in Kotlin with Jetpack Compose, in `android`. It uses the decoder of `src-tauri/decoder` through `android/core`. It needs the Android SDK, the NDK and `rustup target add aarch64-linux-android`. Run `./gradlew testDebugUnitTest` for the tests, which also draw each screen into `app/build/screens`, and `./gradlew assembleRelease` for the app. `tools/android/schemes.py` copies the colors of the site.
+**Android** is in `android`, in Kotlin with Jetpack Compose. It needs the Android SDK, the NDK and `rustup target add aarch64-linux-android`. Run `./gradlew testDebugUnitTest` for the tests, which also draw each screen into `app/build/screens`, and `./gradlew assembleRelease` for the app. `tools/android/schemes.py` copies the colors of the site.
+
+**Windows** is in `windows`, in C# with WinUI 3. `core` is its sound and decoder in Rust, `library` is what doesn't need Windows, and `app` is what is on the screen. Run `cargo build --release` in `core`, then `dotnet publish windows/app -p:Platform=x64`. `setup/setup.iss` makes the installer with Inno Setup.
+
+**Raspberry Pi** has an app made with [Tauri](https://tauri.app/), in `src-tauri`, that shares its pages with the site.
 
 - `src/app` holds what only the app has, and `src/platform` what differs between the two.
-- `src-tauri/decoder` is the decoder in Rust. It reads the same models as the site and gives the same text.
 - `npx tauri dev` runs the app, and `npx tauri build` makes an installer. Both need [Rust and a few system packages](https://tauri.app/start/prerequisites/).
 
-GitHub builds every installer on a push to the `app` branch. A tag such as `app-v1.0.0`, which has to match the version in `src-tauri/tauri.conf.json`, publishes them.
+GitHub builds every installer on a push to the `app` branch. A tag such as `app-v1.0.0`, which has to match the version of each app, publishes them.
 
 Android only installs an update that was signed with the same key as before. The key is in the secrets `ANDROID_KEYSTORE` (a PKCS #12 file as base64) and `ANDROID_KEYSTORE_PASSWORD`.
