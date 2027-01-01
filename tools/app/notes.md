@@ -1,4 +1,14 @@
-This is an early version for trying out. It holds the decoder and the logbook, and works offline.
+An early version of the Fieldcopy app. It turns Morse code into text, and has a logbook. Decoding runs on your device and works offline.
+
+**New on Android**
+
+- **Practice:** the lessons, exercises and reference pages of [fieldcopy.net](https://fieldcopy.net/), with the same scoring. Import a backup from the site to keep your progress.
+- **Keyer:** send with a straight key or paddles and see your timing, or type and have it sent.
+- **Shack:** a map with live DX, POTA and SOTA spots, space weather, and a band forecast that works offline.
+- **Recordings:** record what the decoder hears, play it back and correct the text.
+- **Settings:** back up your log, progress and settings to one file, or delete everything.
+
+Windows and Raspberry Pi have no new features in this version.
 
 | For | File |
 | --- | --- |
@@ -7,10 +17,12 @@ This is an early version for trying out. It holds the decoder and the logbook, a
 | Windows 11 on ARM | `_windows_arm64.exe` |
 | Raspberry Pi 4 or 5, 64-bit | `_arm64.deb` |
 
-**Android:** open the file on the phone. Android asks you to allow your browser to install apps the first time.
+**Android:** open the file on the phone. The first time, Android asks you to allow your browser to install apps. Allow it, then go back and choose Install. It installs over 0.3.0 and keeps your log and settings. Correcting and summarizing text with Gemini Nano only works on some newer phones, such as the Pixel 9 and later, and is off until you turn it on.
 
 **Windows:** the installer isn't signed yet, so Windows shows "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
 **Raspberry Pi:** run `sudo apt install ./` followed by the name of the file. The Accurate and Conversation modes can be too slow on a Pi 4.
 
-Logs only move between devices with Export and Import in the logbook.
+The Android and Windows apps tell you in Settings when there is a new version. Logs only move between devices with Export and Import.
+
+As this is an early version, please report problems under [Issues](https://github.com/marcusingramd/fieldcopy/issues).
