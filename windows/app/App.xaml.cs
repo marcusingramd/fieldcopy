@@ -42,6 +42,7 @@ public partial class App : Application
     public static Talker Talker { get; private set; } = null!;
     public static Recordings Recordings { get; private set; } = null!;
     public static Listener Listener { get; private set; } = null!;
+    internal static Assistant Assistant { get; private set; } = null!;
 
     /// <summary>What the user has learned.</summary>
     public static Study Study { get; private set; } = null!;
@@ -106,6 +107,7 @@ public partial class App : Application
         Listener = new Listener(Store, History, Talker, Recordings);
         Listener.Load(Store.Current.Mode);
 
+        Assistant = new Assistant(Folder);
         Study = new Study(Folder);
         Feeds = new Feeds(Folder);
         var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
@@ -126,6 +128,7 @@ public partial class App : Application
     private static void End()
     {
         Clock.Dispose();
+        Assistant.Dispose();
         Listener.Dispose();
         Talker.Dispose();
         Recordings.Dispose();

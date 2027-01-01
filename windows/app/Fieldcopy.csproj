@@ -29,6 +29,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AI.Foundry.Local" Version="2.5.0" />
     <ProjectReference Include="../library/Fieldcopy.Core.csproj" />
     <Content Include="Assets/**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NativeFolder)/fieldcopy_core.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" Link="fieldcopy_core.dll" />

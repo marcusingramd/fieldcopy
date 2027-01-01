@@ -65,10 +65,15 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="3*" MinHeight="72" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="2*" MinHeight="72" MaxHeight="320" />
                     </Grid.RowDefinitions>
                     <controls:CopyView x:Name="Copy" />
-                    <Grid Grid.Row="1" ColumnSpacing="12">
+                    <StackPanel x:Name="Assistant" Grid.Row="1" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                        <Button Click="OnCorrect" Content="Correct" ToolTipService.ToolTip="Fixes letters and spaces with the language model on this computer" />
+                        <Button Click="OnSummarize" Content="Summarize" ToolTipService.ToolTip="Sums up the contact with the language model on this computer" />
+                    </StackPanel>
+                    <Grid Grid.Row="2" ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
@@ -91,7 +96,7 @@
                             </AppBarToggleButton>
                         </CommandBar>
                     </Grid>
-                    <controls:Waterfall x:Name="Sound" Grid.Row="2" />
+                    <controls:Waterfall x:Name="Sound" Grid.Row="3" />
                 </Grid>
             </Grid>
 
