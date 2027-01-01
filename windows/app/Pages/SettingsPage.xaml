@@ -49,9 +49,9 @@
 
             <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Privacy" />
             <Grid Padding="16" Style="{StaticResource Card}">
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Sound is decoded on this computer and never uploaded. Decoded text, your log, progress and settings stay here. There is no account. Fieldcopy asks GitHub for new versions once a day. GitHub can see your IP address, as any site can." />
+                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Sound is decoded on this computer and never uploaded. Decoded text, recordings, your log, progress and settings stay here. There is no account. Fieldcopy asks GitHub for new versions once a day. GitHub can see your IP address, as any site can." />
             </Grid>
-            <controls:SettingRow Header="Delete everything" Hint="Your log, progress, scores, settings and decoded text.">
+            <controls:SettingRow Header="Delete everything" Hint="Your log, progress, scores, settings, decoded text and recordings.">
                 <Button Click="OnDeleteAll" Content="Delete everything" />
             </controls:SettingRow>
 

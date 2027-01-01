@@ -10,7 +10,8 @@ namespace Fieldcopy.Core;
 [JsonDerivedType(typeof(Measured), "stats")]
 internal abstract record Message
 {
-    public sealed record Result(Copy Copy, Copy Pending, double? Hz, double? Wpm) : Message;
+    /// <summary>`Ago` is how many seconds ago the last letter was sent.</summary>
+    public sealed record Result(Copy Copy, Copy Pending, double? Hz, double? Wpm, double Ago = 0) : Message;
 
     /// <summary>For the conversation. Only native code reads them.</summary>
     [method: JsonConstructor]

@@ -7,6 +7,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Fieldcopy.Tests" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <EmbeddedResource Include="../../src/shack/entities.ts" LogicalName="entities" />
     <EmbeddedResource Include="../../src/shack/city-table.ts" LogicalName="cities" />

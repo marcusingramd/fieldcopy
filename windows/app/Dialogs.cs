@@ -32,7 +32,21 @@ internal static class Dialogs
     }
 
     /// <summary>Returns whether it was saved, or null if the user chose not to.</summary>
-    public static async Task<bool?> Save(string name, string text, string kind)
+    public static Task<bool?> Save(string name, string text, string kind) => Save(name, kind, path =>
+    {
+        try
+        {
+            File.WriteAllText(path, text);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    });
+
+    /// <summary>`write` gets the path, and returns whether it worked.</summary>
+    public static async Task<bool?> Save(string name, string kind, Func<string, bool> write)
     {
         var picker = new FileSavePicker(App.Window.AppWindow.Id)
         {
@@ -41,16 +55,7 @@ internal static class Dialogs
             DefaultFileExtension = Path.GetExtension(name),
         };
         picker.FileTypeChoices.Add(kind, [Path.GetExtension(name)]);
-        if (await picker.PickSaveFileAsync() is not { } file) return null;
-        try
-        {
-            await File.WriteAllTextAsync(file.Path, text);
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+        return await picker.PickSaveFileAsync() is { } file ? await Task.Run(() => write(file.Path)) : null;
     }
 
     public static void Copy(string text)

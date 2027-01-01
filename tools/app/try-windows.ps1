@@ -112,7 +112,9 @@ function Picture([string]$name) {
 Start-Sleep 2
 Picture '1-start'
 Press 'Start listening'
-Start-Sleep 75
+Start-Sleep 2
+Press 'Record'
+Start-Sleep 73
 Picture '2-conversation'
 Press 'Tuning'
 Picture '3-tuning'
@@ -134,6 +136,14 @@ foreach ($call in 'DL1ABC', 'VK7WW', 'W1ABC') { if ($narrow) { Press 'New contac
 Picture '8-logged'
 Press 'History'
 Picture '9-history'
+Press 'Recordings'
+Press 'Play'
+Start-Sleep 3
+Picture '9a-recordings'
+Press 'Correct text'
+Start-Sleep 1
+Picture '9b-correct'
+Press 'Back to recordings'
 Press 'Settings'
 Press 'Check for updates'
 Start-Sleep 4

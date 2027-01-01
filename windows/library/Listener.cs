@@ -43,6 +43,7 @@ public sealed class Listener : IDisposable
     private readonly Store store;
     private readonly History history;
     private readonly Talker talker;
+    private readonly Recordings recordings;
 
     /// <summary>Guards the decoder, so that it isn't closed while the picture is taken.</summary>
     private readonly Lock gate = new();
@@ -51,9 +52,9 @@ public sealed class Listener : IDisposable
     private int failures;
     private History.Session? session;
 
-    public Listener(Store store, History history, Talker talker)
+    public Listener(Store store, History history, Talker talker, Recordings recordings)
     {
-        (this.store, this.history, this.talker) = (store, history, talker);
+        (this.store, this.history, this.talker, this.recordings) = (store, history, talker, recordings);
         store.Changed += before =>
         {
             var now = store.Current;
@@ -140,6 +141,35 @@ public sealed class Listener : IDisposable
         Update(Current with { Copy = Copy.Empty, Pending = Copy.Empty });
     });
 
+    /// <summary>A second of sound, which is more than comes between two looks at it.</summary>
+    private readonly short[] sound = new short[9600];
+
+    /// <summary>Keeps the sound that comes in, until listening ends or `EndRecording`.</summary>
+    public void Record() => worker.Run(() =>
+    {
+        if (Current.Status == Status.Listening) decoder!.Keep(recordings.Start(mode, store.Current.Input == Settings.Shared, store.Current.Decoder));
+    });
+
+    public void EndRecording() => worker.Run(StopRecording);
+
+    private void StopRecording()
+    {
+        if (recordings.Seconds == null) return;
+        KeepSound();
+        decoder?.Keep(false);
+        recordings.Stop(Current.Pending.Text, mode == Mode.Conversation ? talker.Current : null);
+    }
+
+    private void KeepSound()
+    {
+        if (recordings.Seconds == null) return;
+        for (var count = sound.Length; count == sound.Length;)
+        {
+            count = decoder!.Kept(sound);
+            recordings.Hear(sound.AsSpan(0, count));
+        }
+    }
+
     /// <summary>Fills in the latest columns of the picture of the sound and returns how many there are.</summary>
     public int Picture(float[] values)
     {
@@ -149,7 +179,9 @@ public sealed class Listener : IDisposable
     private void Finish(string? problem)
     {
         if (Current.Status != Status.Listening) return;
+        KeepSound();
         Take(decoder!.Stop());
+        StopRecording();
         // What comes after the next start is not part of the same word.
         var all = Current.Copy + Current.Pending;
         Update(Current with
@@ -169,6 +201,8 @@ public sealed class Listener : IDisposable
     private bool Tick()
     {
         if (Current.Status != Status.Listening) return false;
+        KeepSound();
+        if (recordings.Full) StopRecording();
         if (decoder!.Lost) Finish(Problems["missing"]);
         else if (decoder.Tick() is { } found)
         {
@@ -185,6 +219,7 @@ public sealed class Listener : IDisposable
         {
             if (message is Message.Letters letters) talker.Hear(letters.All);
             if (message is not Message.Result x) continue;
+            recordings.Note(x);
             session?.Add(x.Copy.Text, x.Pending.Text);
             Update(Current with
             {

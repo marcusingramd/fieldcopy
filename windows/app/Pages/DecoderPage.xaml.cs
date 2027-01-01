@@ -40,6 +40,7 @@ public sealed partial class DecoderPage : Page
         var refresh = new Refresh(DispatcherQueue, Show);
         App.Listener.Changed += refresh.Ask;
         App.Talker.Changed += refresh.Ask;
+        App.Recordings.Changed += refresh.Ask;
         App.Store.Changed += _ =>
         {
             ShowTuning();
@@ -65,7 +66,15 @@ public sealed partial class DecoderPage : Page
         Problem.IsOpen = now.Problem != null;
         Problem.Message = now.Problem ?? "";
         Problem.Visibility = Problem.IsOpen ? Visibility.Visible : Visibility.Collapsed;
-        Slow.IsOpen = now.Slow;
+        var recorded = App.Recordings.Seconds;
+        Record.Visibility = listening ? Visibility.Visible : Visibility.Collapsed;
+        RecordIcon.Glyph = recorded == null ? "\uE7C8" : "\uE71A";
+        RecordText.Text = recorded is { } seconds ? $"Recording {seconds / 60}:{seconds % 60:00}" : "Record";
+        AutomationProperties.SetName(Record, recorded == null ? "Record" : "Stop recording");
+        ToolTipService.SetToolTip(Record, recorded == null ? "Record" : "Stop recording");
+        NotSaved.IsOpen = App.Recordings.Failed;
+        NotSaved.Visibility = NotSaved.IsOpen ? Visibility.Visible : Visibility.Collapsed;
+        Slow.IsOpen = now.Slow && !NotSaved.IsOpen;
         Slow.Visibility = Slow.IsOpen ? Visibility.Visible : Visibility.Collapsed;
         Slow.Message = $"{App.Store.Current.Mode} mode is slow on this computer, so the text may fall behind.";
         CopyButton.IsEnabled = ClearButton.IsEnabled = now.Text.Length > 0 || (Talking && App.Talker.Current.Messages.Count > 0);
@@ -106,7 +115,8 @@ public sealed partial class DecoderPage : Page
         Grid.SetColumnSpan(Panel, beside ? 1 : 2);
         Grid.SetRow(Panel, Talking && !wide ? 1 : 0);
         Grid.SetRowSpan(Panel, Talking && !wide ? 1 : 2);
-        Inputs.Width = ActualWidth >= 760 ? 230 : 130;
+        Inputs.Width = ActualWidth >= 860 ? 230 : 130;
+        RecordText.Visibility = ActualWidth >= 860 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnMode(SelectorBar sender, SelectorBarSelectionChangedEventArgs e)
@@ -118,6 +128,12 @@ public sealed partial class DecoderPage : Page
     {
         if (App.Listener.Current.Status == Status.Listening) App.Listener.Stop();
         else App.Listener.Start();
+    }
+
+    private void OnRecord(object sender, RoutedEventArgs e)
+    {
+        if (App.Recordings.Seconds == null) App.Listener.Record();
+        else App.Listener.EndRecording();
     }
 
     private void ShowInputs(IReadOnlyList<Input> found)

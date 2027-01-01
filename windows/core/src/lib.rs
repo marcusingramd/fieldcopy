@@ -141,6 +141,22 @@ pub extern "C" fn fc_picture(handle: *mut Core, out: *mut f32, size: i32) -> i32
     (columns.len() / ROWS) as i32
 }
 
+/// Starts or ends keeping the sound for a recording.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_keep(handle: *mut Core, on: i32) {
+    core(handle).ear.keep(on != 0);
+}
+
+/// Takes the sound that was kept since the last time, at 9600 samples a second, and returns how many samples there are.
+/// `size` is how many fit.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_kept(handle: *mut Core, out: *mut i16, size: i32) -> i32 {
+    let sound = core(handle).ear.take(size.max(0) as usize);
+    // SAFETY: There are at most as many as fit.
+    unsafe { std::ptr::copy_nonoverlapping(sound.as_ptr(), out, sound.len()) };
+    sound.len() as i32
+}
+
 /// Starts tones together. Returns the number of the first, or 0 if they can't be read.
 #[unsafe(no_mangle)]
 pub extern "C" fn fc_play(plans: *const c_char) -> u64 {

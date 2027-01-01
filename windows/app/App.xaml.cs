@@ -40,6 +40,7 @@ public partial class App : Application
     public static History History { get; private set; } = null!;
     public static Log Log { get; private set; } = null!;
     public static Talker Talker { get; private set; } = null!;
+    public static Recordings Recordings { get; private set; } = null!;
     public static Listener Listener { get; private set; } = null!;
 
     /// <summary>What the user has learned.</summary>
@@ -101,7 +102,8 @@ public partial class App : Application
         History = new History(Folder);
         Log = new Log(Folder);
         Talker = new Talker(Folder);
-        Listener = new Listener(Store, History, Talker);
+        Recordings = new Recordings(Path.Combine(Folder, "recordings"));
+        Listener = new Listener(Store, History, Talker, Recordings);
         Listener.Load(Store.Current.Mode);
 
         Study = new Study(Folder);
@@ -126,6 +128,7 @@ public partial class App : Application
         Clock.Dispose();
         Listener.Dispose();
         Talker.Dispose();
+        Recordings.Dispose();
         History.Dispose();
         Log.Dispose();
     }
@@ -135,7 +138,7 @@ public partial class App : Application
     {
         End();
         Database.Release();
-        foreach (var file in Directory.GetFiles(Folder))
+        foreach (var file in Directory.GetFiles(Folder, "*", SearchOption.AllDirectories))
         {
             try
             {

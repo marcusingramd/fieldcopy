@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Fieldcopy.Core;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Fieldcopy.Pages;
@@ -23,15 +24,27 @@ public sealed class EntryRow(Entry entry)
 public sealed partial class HistoryPage : Page
 {
     private readonly ObservableCollection<EntryRow> rows = [];
+    private readonly Controls.RecordingsView recordings = new();
 
     public HistoryPage()
     {
         InitializeComponent();
         List.ItemsSource = rows;
+        Recorded.Content = recordings;
         App.History.Changed += new Refresh(DispatcherQueue, Show).Ask;
         App.Store.Changed += _ => Show();
         Show();
     }
+
+    private void OnPart(SelectorBar sender, SelectorBarSelectionChangedEventArgs e)
+    {
+        var text = Parts.SelectedItem == Parts.Items[0];
+        List.Visibility = Empty.Visibility = Search.Visibility = text ? Visibility.Visible : Visibility.Collapsed;
+        Recorded.Visibility = text ? Visibility.Collapsed : Visibility.Visible;
+        recordings.Pause();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e) => recordings.Pause();
 
     private void OnSearch(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e) => Show();
 

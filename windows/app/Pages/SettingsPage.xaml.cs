@@ -72,7 +72,7 @@ public sealed partial class SettingsPage : Page
     private async void OnDeleteAll(object sender, RoutedEventArgs e)
     {
         if (await Dialogs.Ask(this, "Delete everything?",
-                "This deletes your log, progress, scores, settings and decoded text from this computer, and closes Fieldcopy. You can't undo this. To keep a copy, first export a backup.",
+                "This deletes your log, progress, scores, settings, decoded text and recordings from this computer, and closes Fieldcopy. You can't undo this. To keep a copy, first export a backup and save your recordings.",
                 "Delete everything"))
             App.DeleteEverything();
     }

@@ -18,6 +18,8 @@ internal static partial class Native
     [LibraryImport(Library)] private static partial int fc_lost(IntPtr handle);
     [LibraryImport(Library)] private static partial IntPtr fc_tick(IntPtr handle, double now);
     [LibraryImport(Library)] private static partial int fc_rows();
+    [LibraryImport(Library)] private static partial void fc_keep(IntPtr handle, int on);
+    [LibraryImport(Library)] private static unsafe partial int fc_kept(IntPtr handle, short* values, int size);
     [LibraryImport(Library)] private static unsafe partial int fc_picture(IntPtr handle, float* values, int size);
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)] private static partial IntPtr fc_talk_open(string memory);
     [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)] private static partial IntPtr fc_talk_hear(IntPtr handle, string letters);
@@ -96,6 +98,15 @@ internal static partial class Native
         public unsafe int Picture(float[] values)
         {
             fixed (float* first = values) return fc_picture(handle, first, values.Length);
+        }
+
+        /// <summary>Whether the sound is kept, for a recording.</summary>
+        public void Keep(bool on) => fc_keep(handle, on ? 1 : 0);
+
+        /// <summary>Takes the sound that was kept since the last time, and returns how many samples there are.</summary>
+        public unsafe int Kept(short[] values)
+        {
+            fixed (short* first = values) return fc_kept(handle, first, values.Length);
         }
 
         public void Dispose() => fc_close(handle);

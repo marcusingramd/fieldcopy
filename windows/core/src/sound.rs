@@ -31,11 +31,18 @@ pub struct Ear {
     lost: AtomicBool,
     /// When sound last came, and at what rate.
     last: Mutex<(Instant, u32)>,
+    /// What came since it was last taken, as the decoder gets it, while it is recorded.
+    kept: Mutex<Option<Vec<i16>>>,
 }
 
 impl Ear {
     pub fn new(session: Arc<Session>) -> Self {
-        Ear { session, lost: AtomicBool::new(false), last: Mutex::new((Instant::now(), 48_000)) }
+        Ear {
+            session,
+            lost: AtomicBool::new(false),
+            last: Mutex::new((Instant::now(), 48_000)),
+            kept: Mutex::new(None),
+        }
     }
 
     pub fn reset(&self) {
@@ -49,7 +56,20 @@ impl Ear {
 
     fn hear(&self, samples: impl Iterator<Item = f32>, rate: u32) {
         *self.last.lock().unwrap_or_else(|e| e.into_inner()) = (Instant::now(), rate);
-        self.session.hear(samples, rate);
+        let sound = self.session.hear(samples, rate);
+        if let Some(kept) = self.kept.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            kept.extend(sound.iter().map(|x| (x * 32768.0).round() as i16));
+        }
+    }
+
+    pub fn keep(&self, on: bool) {
+        *self.kept.lock().unwrap_or_else(|e| e.into_inner()) = on.then(Vec::new);
+    }
+
+    /// Takes what was kept, at most so many samples.
+    pub fn take(&self, most: usize) -> Vec<i16> {
+        let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        kept.as_mut().map_or(vec![], |kept| kept.drain(..most.min(kept.len())).collect())
     }
 
     /// Makes up for silence that never arrived.
