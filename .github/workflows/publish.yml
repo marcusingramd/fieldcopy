@@ -10,10 +10,10 @@ permissions:
   actions: read
 
 env:
-  VERSION: 0.4.0
-  BUILD: 53062925338
+  VERSION: 0.5.0
+  BUILD: 53080480922
   # The commit of the main branch to tag.
-  MAIN: ad872e0c332e735cb26427a04f1afde089525737
+  MAIN: f5323133c53d1810955a4bcf0867a4ee70d3a987
 
 jobs:
   publish:
