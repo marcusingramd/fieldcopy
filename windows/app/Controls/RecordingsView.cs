@@ -116,7 +116,7 @@ internal sealed partial class RecordingsView : UserControl
 
     private static string Time(Recording x) => $"{Utc.ShowDay(x.Id)}, {Utc.Clock(x.Id)} UTC";
 
-    private static void Name(Button button, string glyph, string name)
+    private static void Sign(Button button, string glyph, string name)
     {
         var icon = (FontIcon)button.Content;
         if (icon.Glyph == glyph) return;
@@ -148,7 +148,7 @@ internal sealed partial class RecordingsView : UserControl
         {
             var own = loaded == x.Id;
             row.Visibility = own ? Visibility.Visible : Visibility.Collapsed;
-            Name(play, own && playing ? PauseSign : PlaySign, own && playing ? "Pause" : "Play");
+            Sign(play, own && playing ? PauseSign : PlaySign, own && playing ? "Pause" : "Play");
             if (!own) return;
             moving = true;
             place.Value = At;
@@ -213,7 +213,7 @@ internal sealed partial class RecordingsView : UserControl
             if (playing && line == i) Pause();
             else PlayLine(i);
         });
-        follow.Add(() => Name(play, playing && line == i ? StopSign : PlaySign, playing && line == i ? $"Stop {at}" : $"Play {at}"));
+        follow.Add(() => Sign(play, playing && line == i ? StopSign : PlaySign, playing && line == i ? $"Stop {at}" : $"Play {at}"));
         var right = new CheckBox { Content = "Correct", IsChecked = passage.Checked, MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(right, $"Correct {at}");
         var box = new TextBox
