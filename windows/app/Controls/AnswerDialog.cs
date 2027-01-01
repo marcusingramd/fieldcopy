@@ -60,7 +60,7 @@ internal static class AnswerDialog
                     var before = all.Length == 0 ? "" : $"{all} ";
                     await foreach (var answer in App.Assistant.Ask(model, prompt, correcting ? 400 : 250, stop.Token))
                     {
-                        all = before + answer;
+                        all = before + (correcting ? Writing.Corrected(answer) : answer);
                         Write();
                     }
                 }

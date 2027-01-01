@@ -94,6 +94,9 @@ public static partial class Writing
         return all;
     }
 
+    /// <summary>The corrected text alone, as some models go on to explain it.</summary>
+    public static string Corrected(string answer) => answer.Trim().Split('\n')[0].Trim();
+
     public static string Correcting(string text) => $"""
         You fix text that a computer decoded from Morse code on amateur radio. Weak signals leave wrong letters, missing letters and spaces in the wrong place.
         Rules:

@@ -27,6 +27,7 @@ public class WritingTest
     public void CutsBetweenWords()
     {
         Assert.Equal(["AAA BBB", "CCC"], Writing.Pieces("AAA BBB  CCC ", 7));
+        Assert.Equal("CQ DE K1ABC", Writing.Corrected(" CQ DE K1ABC \n\nThe spaces were fixed."));
         Assert.Empty(Writing.Pieces(" ", 7));
         Assert.EndsWith("Text: CQ\nFixed:", Writing.Correcting("CQ").ReplaceLineEndings("\n"));
     }
