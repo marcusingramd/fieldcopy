@@ -1,0 +1,30 @@
+name: Try Windows
+
+# Takes the pictures with installers that were built before.
+on:
+  push:
+    branches: [try-windows]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  try:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: windows-latest }
+          - { arch: arm64, os: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-${{ matrix.arch }}
+          path: files
+          run-id: 53067238527
+          github-token: ${{ github.token }}
+      - run: ./tools/app/try-windows.ps1 -Setup (Get-Item files/*.exe).FullName -Out screens
+        shell: powershell
