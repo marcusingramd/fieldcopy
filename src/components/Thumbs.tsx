@@ -121,6 +121,19 @@ export const LogbookThumb = () => (
   </Thumb>
 )
 
+export const AppsThumb = () => (
+  <Thumb tone="secondary">
+    <g fill="none" stroke="currentColor" strokeWidth="2.5">
+      <rect x="16" y="14" width="44" height="29" rx="4" />
+      <rect x="66" y="18" width="18" height="34" rx="4" />
+    </g>
+    <path d="M28 51h20" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    <circle cx="27" cy="28.5" r="2.5" />
+    <rect x="33" y="26" width="16" height="5" rx="2.5" />
+    <rect x="72" y="45" width="6" height="2" rx="1" />
+  </Thumb>
+)
+
 export const ContactsThumb = () => (
   <Thumb tone="primary">
     <path d="M18 12h34a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5H30l-8 7v-7h-4a5 5 0 0 1-5-5V17a5 5 0 0 1 5-5z" opacity="0.6" />

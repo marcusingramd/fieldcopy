@@ -59,6 +59,9 @@ const TITLES: Record<string, string | undefined> = {
   contacts: 'Contacts',
 }
 
+/** Windows too low for the whole list at the side. */
+const SHORT = '@media (min-width: 600px) and (max-height: 760px)'
+
 const useStyles = makeStyles({
   root: {
     display: 'grid',
@@ -79,12 +82,13 @@ const useStyles = makeStyles({
     gap: '4px',
     height: 'calc(100dvh - var(--bannerHeight, 0px))',
     padding: '20px 0 12px env(safe-area-inset-left)',
+    [SHORT]: { paddingTop: '12px' },
     overflowY: 'auto',
     scrollbarWidth: 'none',
     backgroundColor: color.surfaceContainer,
     [COMPACT]: { display: 'none' },
   },
-  logo: { display: 'flex', marginBottom: '20px', borderRadius: '12px' },
+  logo: { display: 'flex', marginBottom: '20px', borderRadius: '12px', [SHORT]: { display: 'none' } },
   space: { flex: 1 },
   item: {
     display: 'flex',
@@ -102,6 +106,7 @@ const useStyles = makeStyles({
     fontWeight: 600,
     textDecorationLine: 'none',
     cursor: 'pointer',
+    [SHORT]: { padding: '2px 0' },
     '@media (max-width: 359px)': { fontSize: '11px' },
     '&:focus-visible': { outlineOffset: '-3px', borderRadius: '16px' },
     '&[aria-current]': { color: color.secondary },
@@ -326,6 +331,7 @@ export function App() {
               {settings.silent ? 'Silent' : 'Sound'}
             </button>
             {link('options', 'Settings', 'settings', 'settings_fill')}
+            {link('about', 'About', 'info', 'info_fill')}
           </div>
           <header className={s.header}>
             <a href="#home" className={mergeClasses('text title-large', s.brand)} aria-label="Fieldcopy, home">
@@ -340,6 +346,14 @@ export function App() {
               aria-current={page === 'options' ? 'page' : undefined}
             >
               <Icon name={page === 'options' ? 'settings_fill' : 'settings'} />
+            </a>
+            <a
+              href="#about"
+              className="icon-button state"
+              aria-label="About"
+              aria-current={page === 'about' ? 'page' : undefined}
+            >
+              <Icon name={page === 'about' ? 'info_fill' : 'info'} />
             </a>
           </header>
           <div className={s.content}>
@@ -382,9 +396,6 @@ export function App() {
               </ErrorBoundary>
             </main>
             <footer className={mergeClasses(s.footer, running && page !== 'decoder' && s.raised)}>
-              <div>
-                <Link href="#about">About, downloads and privacy</Link>
-              </div>
               <Link href="https://github.com/marcusingramd/fieldcopy" external>
                 marcusingramd/fieldcopy
               </Link>{' '}

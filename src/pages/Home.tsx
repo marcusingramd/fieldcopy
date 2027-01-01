@@ -1,7 +1,7 @@
 import { Icon, Link, Text, color, makeStyles } from '../ui'
 import { Activities, DECODER, KEYER, LOGBOOK, SHACK, type Activity } from '../components/Activities'
 import { Hero } from '../components/Hero'
-import { FallingThumb, LearnThumb, ReferenceThumb } from '../components/Thumbs'
+import { AppsThumb, FallingThumb, LearnThumb, ReferenceThumb } from '../components/Thumbs'
 
 const REFERENCE: Activity = {
   href: '#reference',
@@ -22,6 +22,13 @@ const LEARN: Activity = {
   name: 'Learn',
   text: 'Learn Morse a few characters at a time, then prosigns, Q\u2060-\u2060codes and abbreviations.',
   thumb: <LearnThumb />,
+}
+
+const ABOUT: Activity = {
+  href: '#about',
+  name: 'Apps and about',
+  text: 'Download Fieldcopy for Windows, Android or Raspberry Pi, and read how it works and what it stores.',
+  thumb: <AppsThumb />,
 }
 
 const useStyles = makeStyles({
@@ -47,6 +54,12 @@ export function Home() {
           Practice and learn
         </Text>
         <Activities items={[PRACTICE, LEARN]} />
+      </section>
+      <section className={s.section}>
+        <Text as="h2" className={s.heading} type="title-large">
+          About
+        </Text>
+        <Activities items={[ABOUT]} />
       </section>
       <div className={s.local}>
         <Icon name="lock" size={20} />

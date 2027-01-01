@@ -5,7 +5,7 @@ const useStyles = makeStyles({
   root: {
     display: 'flex',
     alignItems: 'center',
-    gap: '12px',
+    gap: '8px',
     minHeight: '56px',
     boxSizing: 'border-box',
     padding: '6px 24px',
@@ -16,15 +16,15 @@ const useStyles = makeStyles({
   text: { marginRight: 'auto' },
 })
 
-/** Offers to install the app, where the browser can, until it is dismissed. */
+/** Offers the app, from the browser or as a download, until it is dismissed. */
 export function InstallBanner() {
   const s = useStyles()
-  const { install, showInstall } = useDevice()
+  const { install, hasDownload, showInstall } = useDevice()
   if (!showInstall) return null
   return (
     <aside className={s.root} aria-label="Install">
       <Text className={s.text}>
-        <Text type="title-small">Install this app locally</Text>
+        <Text type="title-small">Get the app</Text>
         {install === 'ios' && (
           <>
             <br />
@@ -33,8 +33,13 @@ export function InstallBanner() {
         )}
       </Text>
       {install === 'prompt' && (
-        <Button variant="filled" onClick={() => void promptInstall()}>
+        <Button variant={hasDownload ? 'tonal' : 'filled'} onClick={() => void promptInstall()}>
           Install
+        </Button>
+      )}
+      {hasDownload && (
+        <Button variant="filled" href="#about">
+          Downloads
         </Button>
       )}
       <IconButton icon="close" label="Dismiss" onClick={dismissInstall} />

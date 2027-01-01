@@ -63,7 +63,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 })
 window.addEventListener('appinstalled', () => {
   installEvent = null
-  notify()
+  dismissInstall()
 })
 
 const isIOS =
@@ -72,6 +72,8 @@ const isIOS =
 const isStandalone =
   window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 const isFramed = window.self !== window.top
+/** Whether there is an app to download for this device. Chromebooks can only install from the browser. */
+const hasDownload = /Windows|Android|Linux/.test(navigator.userAgent) && !isStandalone && !isFramed
 
 function answers() {
   const { chars, codes } = getData().progress
@@ -91,7 +93,8 @@ export function useDevice() {
     practice: device.practice,
     decoderChosen: device.decoderChosen,
     install: install as 'prompt' | 'ios' | null,
-    showInstall: install !== null && !device.installDismissed,
+    hasDownload,
+    showInstall: (install !== null || hasDownload) && !device.installDismissed,
     showBackup: answers() - device.backedUpAt >= REMIND_ANSWERS && Date.now() >= device.remindAfter,
   }
 }
