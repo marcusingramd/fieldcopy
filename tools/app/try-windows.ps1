@@ -81,6 +81,21 @@ function Close-Dialog {
   $found = $window.FindFirst('Descendants', $is)
   if ($found) { $found.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1 }
 }
+# The main button of a dialog. Something else can have the same name.
+function Confirm-Dialog {
+  $is = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), 'PrimaryButton'
+  for ($i = 0; $i -lt 40; $i++) {
+    $found = $window.FindFirst('Descendants', $is)
+    $pattern = $null
+    if ($found -and $found.Current.IsEnabled -and $found.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+      $pattern.Invoke()
+      Start-Sleep 1
+      return
+    }
+    Start-Sleep -Milliseconds 250
+  }
+  Fail 'The dialog has no button to press'
+}
 function Press([string]$name) {
   "Press $name, $(Get-Date -Format 'mm:ss')"
   $found = Find $name
@@ -201,7 +216,7 @@ Part 'Shack' {
   Type-Place 'london'
   Start-Sleep 2
   Picture '27-station'
-  Press 'Save'
+  Confirm-Dialog
   Start-Sleep 20
   Picture '28-shack'
   Press 'Find a place'
@@ -209,7 +224,7 @@ Part 'Shack' {
   # The dialog starts in its box.
   Type-Place 'tokyo'
   Start-Sleep 2
-  Press 'Find'
+  Confirm-Dialog
   foreach ($i in 1..3) { Press 'Zoom in' }
   Start-Sleep 4
   Picture '29-place'
@@ -281,6 +296,30 @@ Part 'Contacts' {
   Press 'Check log'
   Picture '26-result'
   Press 'Back to Practice'
+}
+Part 'Language model' {
+  Press 'Settings'
+  Press 'Download'
+  Picture '31-downloading'
+  [void](Find 'Delete' 240)
+  Picture '32-model'
+  Press 'Decoder'
+  # Copy can be pressed when the answer is complete.
+  foreach ($what in 'Correct', 'Summarize') {
+    Press $what
+    $copy = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), 'PrimaryButton'
+    for ($i = 0; $i -lt 180; $i++) {
+      Start-Sleep 1
+      $found = $window.FindFirst('Descendants', $copy)
+      if ($found -and $found.Current.IsEnabled) { break }
+    }
+    Picture "33-$what"
+    if ($i -eq 180) { Fail "No answer: $what" }
+    Close-Dialog
+  }
+  Press 'Settings'
+  Press 'Delete'
+  [void](Find 'Download' 30)
 }
 $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
 if (-not $app.WaitForExit(15000)) { Fail "It didn't close" }
