@@ -135,7 +135,7 @@ fun LogbookScreen(log: Logbook, settings: LogSettings, message: String?, onMessa
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("Logbook") },
+                    title = { Title("Logbook") },
                     actions = {
                         TextButton({ sheet = Sheet.OwnCall }) {
                             if (settings.call.isEmpty()) Text("Your callsign") else Text(settings.call, fontFamily = mono)

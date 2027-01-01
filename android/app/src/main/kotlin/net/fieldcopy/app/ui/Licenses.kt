@@ -30,7 +30,7 @@ private val WRAPPED = Regex("(?<=[^\n]{55})([^\\s])\n(?=[^\\s=])")
 fun Licenses(load: () -> String, onClose: () -> Unit) = Column(Modifier.fillMaxSize()) {
     BackHandler(onBack = onClose)
     TopAppBar(
-        title = { Text("Licenses") },
+        title = { Title("Licenses") },
         navigationIcon = { IconButton(onClose) { Symbol(R.drawable.ic_arrow_back, "Back") } },
     )
     val parts by produceState(emptyList<String>()) {

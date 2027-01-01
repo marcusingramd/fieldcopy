@@ -54,6 +54,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -114,9 +116,11 @@ fun DecoderScreen(
     val change = { patch: (DecoderSettings) -> DecoderSettings ->
         actions.change { it.copy(decoder = patch(it.decoder)) }
     }
+    // The menu for the mode is next to the title, and the navigation bar has the name of the page too.
+    val room = LocalConfiguration.current.screenWidthDp >= 195 + 163 * LocalDensity.current.fontScale
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Decoder") },
+            title = { if (room) Title("Decoder") },
             actions = {
                 ModeMenu(settings.mode) { mode -> actions.change { it.copy(mode = mode) } }
                 IconButton({ tuning = true }) { Symbol(R.drawable.ic_tune, "Decoder settings") }
@@ -299,7 +303,7 @@ private fun Signal(decoding: Decoding, listening: Boolean, sound: Sound) {
             decoding.wpm?.let { "${it.roundToInt()} WPM" },
         ).joinToString("   ")
     }
-    Row(Modifier.fillMaxWidth().height(24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Box(Modifier.size(12.dp).clip(CircleShape).background(if (found) colors.primary else colors.outlineVariant))
         Text(text, style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.weight(1f))
@@ -315,18 +319,18 @@ private fun Signal(decoding: Decoding, listening: Boolean, sound: Sound) {
 private fun Controls(decoding: Decoding, hasTalk: Boolean, recorded: Int?, actions: DecoderActions) =
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         val large = Modifier.weight(1f).height(56.dp)
+        val narrow = PaddingValues(horizontal = 12.dp)
         if (decoding.status == Status.Listening) {
-            OutlinedButton(actions::stop, large) {
+            OutlinedButton(actions::stop, large, contentPadding = narrow) {
                 Symbol(R.drawable.ic_stop_fill)
                 Spacer(Modifier.width(8.dp))
-                Text("Stop", style = MaterialTheme.typography.titleMedium)
+                Line("Stop", MaterialTheme.typography.titleMedium)
             }
             val colors = MaterialTheme.colorScheme
-            val narrow = PaddingValues(horizontal = 16.dp)
             if (recorded == null) OutlinedButton(actions::record, large, contentPadding = narrow) {
                 Symbol(R.drawable.ic_fiber_manual_record)
                 Spacer(Modifier.width(8.dp))
-                Text("Record", style = MaterialTheme.typography.titleMedium)
+                Line("Record", MaterialTheme.typography.titleMedium)
             } else Button(
                 actions::endRecording,
                 large.semantics { contentDescription = "Stop recording" },
@@ -335,20 +339,25 @@ private fun Controls(decoding: Decoding, hasTalk: Boolean, recorded: Int?, actio
             ) {
                 Symbol(R.drawable.ic_fiber_manual_record_fill)
                 Spacer(Modifier.width(8.dp))
-                Text(clock(recorded), style = MaterialTheme.typography.titleMedium)
+                Line(clock(recorded), MaterialTheme.typography.titleMedium)
             }
         } else {
             Button(actions::start, large, enabled = decoding.status == Status.Ready) {
                 Symbol(R.drawable.ic_mic)
                 Spacer(Modifier.width(8.dp))
-                Text("Start listening", style = MaterialTheme.typography.titleMedium)
+                Line("Start listening", MaterialTheme.typography.titleMedium)
             }
         }
         val empty = !hasTalk && (decoding.copy.text + decoding.pending.text).isBlank()
-        OutlinedButton(actions::clear, Modifier.height(56.dp), enabled = !empty) {
+        OutlinedButton(
+            actions::clear,
+            if (decoding.status == Status.Listening) large else Modifier.height(56.dp),
+            enabled = !empty,
+            contentPadding = if (decoding.status == Status.Listening) narrow else ButtonDefaults.ContentPadding,
+        ) {
             Symbol(R.drawable.ic_delete)
             Spacer(Modifier.width(8.dp))
-            Text("Clear", style = MaterialTheme.typography.titleMedium)
+            Line("Clear", MaterialTheme.typography.titleMedium)
         }
     }
 

@@ -16,6 +16,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -477,6 +482,34 @@ class ScreensTest {
         assertEquals(listOf("https://example.com/a.apk"), called)
         save("settings-update")
         assertEquals(1, rule.onAllNodesWithText("Model: nano-v3").fetchSemanticsNodes().size)
+    }
+
+    /** Titles stay on one line on a small phone and with large text. */
+    @Test
+    fun titleFits() {
+        rule.mainClock.autoAdvance = false
+        var scale by mutableStateOf(1f)
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
+                FieldcopyTheme(Theme.Light, Settings().seed) {
+                    Frame(Page.Decoder, {}) { Decoder(listening, mode = Mode.Conversation) }
+                }
+            }
+        }
+        for (x in listOf(1f, 1.15f, 1.3f, 1.5f, 2f)) {
+            scale = x
+            rule.mainClock.advanceTimeBy(500)
+            val names = Page.entries.map { it.label } + listOf("Stop", "Record", "Clear")
+            for (node in names.flatMap { rule.onAllNodesWithText(it, useUnmergedTree = true).fetchSemanticsNodes() }) {
+                val found = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!(found)
+                assertEquals("${node.config[SemanticsProperties.Text]} at $x", 1, found.single().lineCount)
+                // Rounding can take up to a pixel.
+                assertTrue("${node.config[SemanticsProperties.Text]} at $x: ${found.single().getLineRight(0)} of ${node.size.width}", found.single().getLineRight(0) <= node.size.width + 1)
+            }
+            save("decoder-text-$x")
+        }
     }
 
     @Test

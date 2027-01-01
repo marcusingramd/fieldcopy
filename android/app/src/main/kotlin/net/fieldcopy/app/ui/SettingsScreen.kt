@@ -100,7 +100,7 @@ private fun Options(
     data: DataActions,
     onLicenses: () -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
-    TopAppBar(title = { Text("Settings") }, navigationIcon = { BackButton() })
+    TopAppBar(title = { Title("Settings") }, navigationIcon = { BackButton() })
     Column(
         Modifier.verticalScroll(rememberScrollState()).widthIn(max = 640.dp).padding(16.dp, 8.dp, 16.dp, 88.dp),
         Arrangement.spacedBy(32.dp),
