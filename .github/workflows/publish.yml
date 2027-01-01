@@ -1,6 +1,6 @@
 name: Publish
 
-# Adds the Windows and Raspberry Pi files of a build that has passed to the release.
+# Publishes the files of a build that has passed.
 on:
   push:
     branches: [publish]
@@ -10,28 +10,30 @@ permissions:
   actions: read
 
 env:
-  VERSION: 0.3.0
-  BUILD: 53039885968
+  VERSION: 0.4.0
+  BUILD: 53062925338
+  # The commit of the main branch to tag.
+  MAIN: ad872e0c332e735cb26427a04f1afde089525737
 
 jobs:
-  add:
+  publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          pattern: '{windows-x64,windows-arm64,raspberry-pi}'
+          pattern: '{windows-x64,windows-arm64,raspberry-pi,android}'
           merge-multiple: true
           path: files
           run-id: ${{ env.BUILD }}
           github-token: ${{ github.token }}
       - run: |
           test "$(gh run view "$BUILD" --json conclusion -q .conclusion)" = success
-          find files -type f ! -name '*.exe' ! -name '*.deb' -delete
+          find files -type f ! -name '*.exe' ! -name '*.deb' ! -name '*.apk' -delete
           find files -type f -exec sha256sum {} +
-          test "$(find files -type f | wc -l)" = 3
-          find files -type f -exec gh release upload "app-v$VERSION" {} +
-          gh release edit "app-v$VERSION" --title "Fieldcopy $VERSION" --notes-file tools/app/notes.md
+          test "$(find files -type f | grep -cF "$VERSION")" = 4
+          test "$(find files -type f | wc -l)" = 4
+          find files -type f -exec gh release create "app-v$VERSION" tools/app/licenses.txt --target "$MAIN" --prerelease --title "Fieldcopy $VERSION" --notes-file tools/app/notes.md {} +
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
