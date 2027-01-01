@@ -12,6 +12,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.min
@@ -308,6 +309,43 @@ object Recordings {
     fun delete(id: Long) {
         state.update { all -> all?.filter { it.id != id } }
         worker.execute { for (end in listOf("wav", "json", "notes")) File(folder!!, "$id.$end").delete() }
+    }
+
+    internal fun encode(passages: List<Passage>) = json.encodeToString(passages)
+
+    /** Those that were just added, which can get their corrections. */
+    private val added = HashSet<Long>()
+
+    /** Adds one from a backup, unless it is here already. Waits until it is saved. */
+    internal fun add(id: Long, content: InputStream) = wait {
+        val file = File(folder!!, "$id.wav")
+        if (file.exists()) return@wait
+        val part = File(folder!!, "$id.part")
+        try {
+            part.outputStream().use { content.copyTo(it) }
+            val seconds = read(part).first / 2.0 / RATE
+            if (!part.renameTo(file)) throw IOException("Not saved")
+            added += id
+            state.update { all -> (all.orEmpty() + Recording(id, seconds, file)).sortedByDescending(Recording::id) }
+        } finally {
+            part.delete()
+        }
+    }
+
+    /** The corrections of one that was just added. Damaged ones are left out. */
+    internal fun addPassages(id: Long, text: String) = wait {
+        if (!added.remove(id)) return@wait
+        val passages = runCatching { json.decodeFromString<List<Passage>>(text) }.getOrNull() ?: return@wait
+        corrections(id).writeText(encode(passages))
+        change(id) { it.copy(passages = passages) }
+    }
+
+    private fun wait(action: () -> Unit) {
+        try {
+            worker.submit(action).get()
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
     }
 
     /** Writes the file with the text that was checked. */

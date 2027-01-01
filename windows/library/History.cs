@@ -58,6 +58,15 @@ public sealed partial class History : IDisposable
         Show([entry, .. Entries!.Where(x => x.Id != entry.Id)]);
     });
 
+    /// <summary>Adds those that are not here yet.</summary>
+    public void Add(IReadOnlyList<Entry> entries) => worker.Run(() =>
+    {
+        var known = Entries!.Select(x => x.Id).ToHashSet();
+        var fresh = entries.Where(x => known.Add(x.Id)).ToList();
+        foreach (var x in fresh) Save(db => db.Run("INSERT INTO sessions VALUES ($id, $text)", ("$id", x.Id), ("$text", x.Text)));
+        Show([.. Entries!.Concat(fresh).OrderByDescending(x => x.Id)]);
+    });
+
     public void Delete(long id) => worker.Run(() =>
     {
         Save(db => db.Run("DELETE FROM sessions WHERE id = $id", ("$id", id)));

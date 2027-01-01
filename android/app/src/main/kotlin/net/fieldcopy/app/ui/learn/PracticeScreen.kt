@@ -61,6 +61,7 @@ import net.fieldcopy.app.ui.Hint
 import net.fieldcopy.app.ui.Page
 import net.fieldcopy.app.ui.PageButton
 import net.fieldcopy.app.ui.Symbol
+import net.fieldcopy.app.ui.Title
 import net.fieldcopy.app.ui.theme.success
 
 /** What Practice has. */
@@ -93,7 +94,7 @@ fun PracticeScreen(
     onImport: () -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
     TopAppBar(
-        title = { Text("Practice") },
+        title = { Title("Practice") },
         actions = {
             SilentButton(study)
             PageButton(Page.Settings)

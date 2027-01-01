@@ -4,11 +4,14 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -17,7 +20,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import net.fieldcopy.app.R
 
 /** Those with a filled icon are in the navigation bar. The others open from the top of a page. */
@@ -43,6 +49,28 @@ fun PageButton(page: Page) {
     IconButton({ navigation.open(page) }) {
         BadgedBox({ if (update) Badge() }) { Symbol(page.icon, if (update) "Settings, update available" else page.label) }
     }
+}
+
+/** One line of text, smaller where there is little room. */
+@Composable
+fun Line(text: String, style: TextStyle) = Text(
+    text,
+    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
+    maxLines = 1,
+    softWrap = false,
+    style = style,
+)
+
+/** The name of a page. */
+@Composable
+fun Title(text: String) = Line(text, MaterialTheme.typography.titleLarge)
+
+/** A name in the navigation bar, which gets no larger than there is room for. */
+@Composable
+private fun Label(text: String) {
+    val style = LocalTextStyle.current
+    val most = 1.4f / LocalDensity.current.fontScale
+    Text(text, fontSize = style.fontSize * minOf(1f, most), maxLines = 1, softWrap = false)
 }
 
 /** Goes back to the page that this one was opened from. */
@@ -71,7 +99,7 @@ fun Frame(
                 selected = x == main,
                 onClick = { onPage(x) },
                 icon = { Symbol((if (x == main) x.selected else x.icon) ?: x.icon) },
-                label = { Text(x.label) },
+                label = { Label(x.label) },
             )
         }
     },

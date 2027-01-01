@@ -16,6 +16,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -93,7 +98,10 @@ import net.fieldcopy.app.ui.HistoryScreen
 import net.fieldcopy.app.ui.KeyerScreen
 import net.fieldcopy.app.ui.LogActions
 import net.fieldcopy.app.ui.LogbookScreen
+import net.fieldcopy.app.data.Part as Kept
 import net.fieldcopy.app.ui.Page
+import net.fieldcopy.app.ui.PartsDialog
+import net.fieldcopy.app.ui.PartsList
 import net.fieldcopy.app.ui.RecordingActions
 import net.fieldcopy.app.ui.SettingsScreen
 import net.fieldcopy.app.ui.Sound
@@ -462,6 +470,22 @@ class ScreensTest {
     }
 
     @Test
+    fun parts() {
+        val parts = mapOf(Kept.Progress to null, Kept.Log to "42 contacts", Kept.Settings to null, Kept.Texts to "7 sessions", Kept.Recordings to "3 recordings, 12 MB")
+        var chosen: Set<Kept>? = null
+        rule.setContent { FieldcopyTheme(Theme.Light, Settings().seed) { PartsDialog(parts, true, {}) { chosen = it } } }
+        rule.onNodeWithText("Recordings").performClick()
+        rule.onNodeWithText("Import").performClick()
+        assertEquals(parts.keys - Kept.Recordings, chosen)
+    }
+
+    @Test
+    fun partsList() {
+        sheet { Box(Modifier.padding(24.dp)) { PartsList(mapOf(Kept.Progress to null, Kept.Log to "42 contacts", Kept.Recordings to "3 recordings, 12 MB"), setOf(Kept.Progress, Kept.Log), true) {} } }
+        save("import")
+    }
+
+    @Test
     fun history() {
         val entries = listOf(Entry(1_798_632_840_000, text.trim()), Entry(1_798_546_500_000, "CQ POTA DE K4XYZ K4XYZ K"))
         show(Page.History) { HistoryScreen(entries, true, recordings, keeping, {}, {}) }
@@ -477,6 +501,34 @@ class ScreensTest {
         assertEquals(listOf("https://example.com/a.apk"), called)
         save("settings-update")
         assertEquals(1, rule.onAllNodesWithText("Model: nano-v3").fetchSemanticsNodes().size)
+    }
+
+    /** Titles stay on one line on a small phone and with large text. */
+    @Test
+    fun titleFits() {
+        rule.mainClock.autoAdvance = false
+        var scale by mutableStateOf(1f)
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
+                FieldcopyTheme(Theme.Light, Settings().seed) {
+                    Frame(Page.Decoder, {}) { Decoder(listening, mode = Mode.Conversation) }
+                }
+            }
+        }
+        for (x in listOf(1f, 1.15f, 1.3f, 1.5f, 2f)) {
+            scale = x
+            rule.mainClock.advanceTimeBy(500)
+            val names = Page.entries.map { it.label } + listOf("Stop", "Record", "Clear")
+            for (node in names.flatMap { rule.onAllNodesWithText(it, useUnmergedTree = true).fetchSemanticsNodes() }) {
+                val found = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!(found)
+                assertEquals("${node.config[SemanticsProperties.Text]} at $x", 1, found.single().lineCount)
+                // Rounding can take up to a pixel.
+                assertTrue("${node.config[SemanticsProperties.Text]} at $x: ${found.single().getLineRight(0)} of ${node.size.width}", found.single().getLineRight(0) <= node.size.width + 1)
+            }
+            save("decoder-text-$x")
+        }
     }
 
     @Test

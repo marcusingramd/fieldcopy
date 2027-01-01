@@ -1,57 +1,168 @@
+using System.IO.Compression;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Fieldcopy.Core;
 
-/// <summary>What a backup held.</summary>
-public sealed record Restored(Progress Progress, Func<Settings, Settings> Settings, IReadOnlyList<Contact> Contacts, IReadOnlyList<Activation> Activations);
+/// <summary>What a backup can have.</summary>
+public enum BackupPart { Progress, Log, Settings, Texts, Recordings }
 
-/// <summary>Progress, settings and the log in one file, in the shape of the website's, so that each can read the other's.</summary>
+/// <summary>What a backup held. What was left out of it is null.</summary>
+public sealed record Restored(Progress? Progress, Func<Settings, Settings>? Settings, Logbook? Log, IReadOnlyList<Entry>? Texts);
+
+/// <summary>A file that was opened, and not taken over yet.</summary>
+public sealed record Opened(string Path, Restored Restored, IReadOnlyList<long> Recordings)
+{
+    public IReadOnlyList<BackupPart> Parts => [.. Enum.GetValues<BackupPart>().Where(x => x switch
+    {
+        BackupPart.Progress => Restored.Progress != null,
+        BackupPart.Log => Restored.Log != null,
+        BackupPart.Settings => Restored.Settings != null,
+        BackupPart.Texts => Restored.Texts != null,
+        _ => Recordings.Count > 0,
+    })];
+}
+
+/// <summary>
+/// Progress, settings and the log in one file, in the shape of the website's, so that each can read the other's. With
+/// recordings it is a ZIP file, which has that file and the sound and corrections of each recording.
+/// </summary>
 public static class Backup
 {
+    private const string Data = "fieldcopy.json";
+
+    private static string Sound(long id) => $"recordings/{id}.wav";
+
+    private static string Passages(long id) => $"recordings/{id}.json";
+
+    /// <summary>Returns whether it was written.</summary>
+    public static bool Write(string path, string text, IReadOnlyList<Recording>? recordings)
+    {
+        try
+        {
+            if (recordings == null)
+            {
+                File.WriteAllText(path, text);
+                return true;
+            }
+            using var zip = new ZipArchive(File.Create(path), ZipArchiveMode.Create);
+            // Sound hardly gets smaller.
+            void Add(string name, Action<Stream> write)
+            {
+                using var entry = zip.CreateEntry(name, CompressionLevel.NoCompression).Open();
+                write(entry);
+            }
+            Add(Data, x => x.Write(Encoding.UTF8.GetBytes(text)));
+            foreach (var recording in recordings)
+            {
+                Add(Sound(recording.Id), x => Recordings.Write(recording, x));
+                if (recording.Passages is { } passages) Add(Passages(recording.Id), x => x.Write(Encoding.UTF8.GetBytes(Json.Write(passages))));
+            }
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Returns null if it is not a backup.</summary>
+    public static Opened? Open(string path)
+    {
+        try
+        {
+            using var file = File.OpenRead(path);
+            if (file.ReadByte() != 'P' || file.ReadByte() != 'K') return Read(File.ReadAllText(path)) is { } read ? new(path, read, []) : null;
+            file.Position = 0;
+            using var zip = new ZipArchive(file);
+            if (zip.GetEntry(Data) is not { } data) return null;
+            using var text = new StreamReader(data.Open());
+            var ids = zip.Entries
+                .Select(x => x.Name.EndsWith(".wav") && long.TryParse(x.Name[..^4], out var id) && x.FullName == Sound(id) ? id : 0)
+                .Where(x => x > 0).ToList();
+            var restored = Read(text.ReadToEnd()) ?? (ids.Count > 0 ? new(null, null, null, null) : null);
+            return restored == null ? null : new(path, restored, ids);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Adds the recordings that are not here yet. Returns whether that worked.</summary>
+    public static bool AddRecordings(Opened from, Recordings recordings)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(from.Path);
+            var all = true;
+            foreach (var id in from.Recordings)
+            {
+                using var sound = zip.GetEntry(Sound(id))!.Open();
+                string? passages = null;
+                if (zip.GetEntry(Passages(id)) is { } entry)
+                {
+                    using var reader = new StreamReader(entry.Open());
+                    passages = reader.ReadToEnd();
+                }
+                all &= recordings.Add(id, sound, passages);
+            }
+            return all;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return false;
+        }
+    }
+
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private static string Id<T>(T option) where T : struct, Enum => option.ToString().ToLowerInvariant();
 
     private static JsonNode? Node<T>(T value) => JsonNode.Parse(Json.Write(value));
 
-    public static string Write(Settings s, Progress progress, Logbook log) => new JsonObject
+    /// <summary>What is null is left out.</summary>
+    public static string Write(Settings? settings, Progress? progress, Logbook? log, IReadOnlyList<Entry>? texts)
     {
-        ["version"] = 1,
-        ["name"] = "",
-        ["settings"] = new JsonObject
+        var all = new JsonObject { ["version"] = 1, ["name"] = "" };
+        if (settings != null) all["settings"] = Node(settings);
+        if (progress != null) all["progress"] = Node(progress);
+        if (log != null) all["log"] = new JsonObject { ["contacts"] = Node(log.Contacts), ["activations"] = Node(log.Activations) };
+        if (texts != null) all["texts"] = Node(texts);
+        return all.ToJsonString(Indented);
+    }
+
+    private static JsonObject Node(Settings s) => new()
+    {
+        ["wpm"] = s.Sound.Wpm,
+        ["effectiveWpm"] = s.Sound.EffectiveWpm,
+        ["pitch"] = s.Sound.Pitch,
+        ["volume"] = s.Sound.Volume,
+        ["tone"] = Id(s.Sound.Tone),
+        ["silent"] = s.Sound.Silent,
+        // Keyboards name their keys in another way here.
+        ["keying"] = new JsonObject
         {
-            ["wpm"] = s.Sound.Wpm,
-            ["effectiveWpm"] = s.Sound.EffectiveWpm,
-            ["pitch"] = s.Sound.Pitch,
-            ["volume"] = s.Sound.Volume,
-            ["tone"] = Id(s.Sound.Tone),
-            ["silent"] = s.Sound.Silent,
-            // Keyboards name their keys in another way here.
-            ["keying"] = new JsonObject
-            {
-                ["configured"] = false,
-                ["type"] = Id(s.Keying.Type),
-                ["wpm"] = s.Keying.Wpm,
-                ["dahLength"] = s.Keying.DahLength,
-            },
-            ["decoder"] = new JsonObject
-            {
-                ["mode"] = Id(s.Mode),
-                ["sensitivity"] = s.Decoder.Sensitivity,
-                ["noise"] = Id(s.Decoder.Noise),
-                ["hz"] = s.Decoder.Hz,
-                ["within"] = s.Decoder.Within,
-                ["plain"] = s.Plain,
-            },
-            ["shack"] = Node(s.Shack),
-            ["log"] = Node(s.Log),
-            ["theme"] = Id(s.Theme),
+            ["configured"] = false,
+            ["type"] = Id(s.Keying.Type),
+            ["wpm"] = s.Keying.Wpm,
+            ["dahLength"] = s.Keying.DahLength,
         },
-        ["progress"] = Node(progress),
-        ["log"] = new JsonObject { ["contacts"] = Node(log.Contacts), ["activations"] = Node(log.Activations) },
-    }.ToJsonString(Indented);
+        ["decoder"] = new JsonObject
+        {
+            ["mode"] = Id(s.Mode),
+            ["sensitivity"] = s.Decoder.Sensitivity,
+            ["noise"] = Id(s.Decoder.Noise),
+            ["hz"] = s.Decoder.Hz,
+            ["within"] = s.Decoder.Within,
+            ["plain"] = s.Plain,
+        },
+        ["shack"] = Node(s.Shack),
+        ["log"] = Node(s.Log),
+        ["theme"] = Id(s.Theme),
+    };
 
     private static JsonNode? At(JsonNode? from, string key) => (from as JsonObject)?[key];
 
@@ -78,23 +189,32 @@ public static class Backup
         try
         {
             var file = JsonNode.Parse(source);
-            if (Number(At(file, "version")) != 1 || At(file, "progress") is not JsonObject raw) return null;
-            // A part that can't be read is left out.
-            var parts = raw.Where(x => Json.Try<Progress>(new JsonObject { [x.Key] = x.Value?.DeepClone() }.ToJsonString()) != null);
-            var progress = Json.Read<Progress>(new JsonObject(parts.Select(x => KeyValuePair.Create(x.Key, x.Value?.DeepClone()))).ToJsonString()).Cleaned();
-            // Saved before the question was added.
-            if (!raw.ContainsKey("experience") && progress.Chars.Count + progress.Codes.Count > 0) progress = progress with { Experience = Experience.New };
-            var log = At(file, "log");
+            if (Number(At(file, "version")) != 1) return null;
+            var (progress, settings, log, texts) = (At(file, "progress") as JsonObject, At(file, "settings") as JsonObject, At(file, "log") as JsonObject, At(file, "texts") as JsonArray);
+            if (progress == null && settings == null && log == null && texts == null) return null;
             return new Restored(
-                progress,
-                Settings(At(file, "settings")),
-                [.. All<Contact>(At(log, "contacts")).Where(x => !string.IsNullOrEmpty(x.Id) && !string.IsNullOrWhiteSpace(x.Call))],
-                [.. All<Activation>(At(log, "activations")).Where(x => !string.IsNullOrEmpty(x.Id) && x.References is { Count: > 0 })]);
+                progress == null ? null : ReadProgress(progress),
+                settings == null ? null : Settings(settings),
+                log == null ? null : new Logbook
+                {
+                    Contacts = [.. All<Contact>(At(log, "contacts")).Where(x => !string.IsNullOrEmpty(x.Id) && !string.IsNullOrWhiteSpace(x.Call))],
+                    Activations = [.. All<Activation>(At(log, "activations")).Where(x => !string.IsNullOrEmpty(x.Id) && x.References is { Count: > 0 })],
+                },
+                texts == null ? null : [.. All<Entry>(texts).Where(x => x.Id > 0 && !string.IsNullOrWhiteSpace(x.Text))]);
         }
         catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
         {
             return null;
         }
+    }
+
+    private static Progress ReadProgress(JsonObject raw)
+    {
+        // A part that can't be read is left out.
+        var parts = raw.Where(x => Json.Try<Progress>(new JsonObject { [x.Key] = x.Value?.DeepClone() }.ToJsonString()) != null);
+        var progress = Json.Read<Progress>(new JsonObject(parts.Select(x => KeyValuePair.Create(x.Key, x.Value?.DeepClone()))).ToJsonString()).Cleaned();
+        // Saved before the question was added.
+        return !raw.ContainsKey("experience") && progress.Chars.Count + progress.Codes.Count > 0 ? progress with { Experience = Experience.New } : progress;
     }
 
     /// <summary>Puts its settings in place of those here. What only this app has stays.</summary>

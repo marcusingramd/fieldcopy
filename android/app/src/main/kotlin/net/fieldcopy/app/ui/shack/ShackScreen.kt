@@ -136,6 +136,7 @@ import net.fieldcopy.app.ui.Choice
 import net.fieldcopy.app.ui.Select
 import net.fieldcopy.app.ui.SwitchRow
 import net.fieldcopy.app.ui.Symbol
+import net.fieldcopy.app.ui.Title
 import net.fieldcopy.app.ui.ValueSlider
 import net.fieldcopy.app.ui.theme.mono
 
@@ -306,7 +307,7 @@ fun ShackScreen(settings: ShackSettings, data: ShackData, countries: Countries, 
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Shack") },
+            title = { Title("Shack") },
             actions = {
                 TextButton({ asked = Asked.Station }) {
                     if (settings.station.isEmpty()) Text("Your station") else Text(settings.station, fontFamily = mono)

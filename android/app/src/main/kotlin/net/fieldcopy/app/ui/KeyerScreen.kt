@@ -88,7 +88,7 @@ fun KeyerScreen(study: Studying, onCopy: (String) -> Unit) = Column(Modifier.fil
     var typing by rememberSaveable { mutableStateOf(false) }
     var tuning by remember { mutableStateOf(false) }
     TopAppBar(
-        title = { Text("Keyer") },
+        title = { Title("Keyer") },
         actions = {
             SilentButton(study)
             IconButton({ tuning = true }) { Symbol(R.drawable.ic_tune, "Keyer settings") }

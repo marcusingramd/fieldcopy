@@ -9,7 +9,12 @@ import net.fieldcopy.app.data.Mode
 import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.data.Theme
 import net.fieldcopy.app.data.backup
+import net.fieldcopy.app.data.Entry
+import net.fieldcopy.app.data.LogPart
+import net.fieldcopy.app.data.Part
+import net.fieldcopy.app.data.openBackup
 import net.fieldcopy.app.data.readBackup
+import net.fieldcopy.app.data.writeArchive
 import net.fieldcopy.app.decoder.Copy
 import net.fieldcopy.app.decoder.Heard
 import net.fieldcopy.app.decoder.Message
@@ -77,6 +82,23 @@ class KeepingTest {
         assertTrue(end, end.startsWith("fcpy") && "\"text\":\"CQ KN\"" in end && "\"source\":\"microphone\"" in end)
         file.inputStream().use { File("build/recording.wav").writeBytes(it.readBytes()) }
 
+        // Into a backup and out of it again.
+        val zip = ByteArrayOutputStream()
+        writeArchive(zip, backup(null, null, null, null), Recordings.all.value!!)
+        File("build/backup.zip").writeBytes(zip.toByteArray())
+        val opened = openBackup { zip.toByteArray().inputStream() }!!
+        assertEquals(listOf(Part.Recordings), opened.parts)
+        assertEquals(2, opened.recordings)
+        val before = Recordings.all.value!!
+        Recordings.delete(made.id)
+        opened.addRecordings()
+        assertEquals(before, Recordings.all.value)
+        assertNull(openBackup { "PK no".byteInputStream() })
+        // One that the site made.
+        File("build/site.zip").takeIf(File::exists)?.let { site ->
+            assertEquals(listOf(Part.Progress, Part.Log, Part.Settings, Part.Recordings), openBackup { site.inputStream() }!!.parts)
+        }
+
         Recordings.delete(made.id)
         until { folder.list()!!.toList() == listOf("1000.wav") }
     }
@@ -101,13 +123,15 @@ class KeepingTest {
 
     @Test
     fun backups() {
-        val text = backup(settings, progress, listOf(contact), listOf(activation))
+        val text = backup(settings, progress, LogPart(listOf(contact), listOf(activation)), listOf(Entry(5, "CQ")))
         File("build/backup.json").writeText(text)
         val read = readBackup(text)!!
-        assertEquals(settings.copy(history = true), read.settings(Settings(history = true)))
+        assertEquals(settings.copy(history = true), read.settings!!(Settings(history = true)))
         assertEquals(progress, read.progress)
-        assertEquals(listOf(contact), read.contacts)
-        assertEquals(listOf(activation), read.activations)
+        assertEquals(LogPart(listOf(contact), listOf(activation)), read.log)
+        assertEquals(listOf(Entry(5, "CQ")), read.texts)
+        val some = readBackup(backup(null, null, null, listOf(Entry(5, "CQ"))))!!
+        assertEquals(listOf(null, null, null), listOf(some.progress, some.settings, some.log))
     }
 
     @Test
@@ -118,8 +142,8 @@ class KeepingTest {
             """{"version":1,"settings":{"wpm":900,"tone":"loud","decoder":{"mode":7}},"log":{"contacts":[{"id":"x"},4]},
             "progress":{"mode":"other","chars":{"E":{"seen":-1,"correct":3,"recent":"1x"},"EE":{"seen":1}}}}""",
         )!!
-        assertEquals(Settings(sound = SoundSettings(wpm = 40)), read.settings(Settings()))
+        assertEquals(Settings(sound = SoundSettings(wpm = 40)), read.settings!!(Settings()))
         assertEquals(Progress(Experience.New, chars = mapOf("E" to Stats(0, 0, "1"))), read.progress)
-        assertTrue(read.contacts.isEmpty())
+        assertTrue(read.log!!.contacts.isEmpty())
     }
 }

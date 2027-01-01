@@ -8,8 +8,11 @@ import android.database.sqlite.SQLiteOpenHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.Serializable
 
 /** What was decoded between starting and stopping. */
+@Serializable
 data class Entry(
     /** When it started, in milliseconds since 1970. */
     val id: Long,
@@ -53,6 +56,14 @@ object History {
         }
         database.writableDatabase.insertWithOnConflict("sessions", null, values, SQLiteDatabase.CONFLICT_REPLACE)
         state.value = state.value?.let { all -> listOf(entry) + all.filter { it.id != entry.id } }
+    }
+
+    /** Adds those that are not here yet. */
+    @Synchronized
+    fun add(entries: List<Entry>) {
+        val known = state.value.orEmpty().mapTo(HashSet(), Entry::id)
+        for (entry in entries) if (known.add(entry.id)) put(entry)
+        state.update { all -> all?.sortedByDescending(Entry::id) }
     }
 
     @Synchronized

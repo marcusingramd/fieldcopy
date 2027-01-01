@@ -58,7 +58,7 @@ fun HistoryScreen(
     recordings.firstOrNull { it.id == correcting }?.let { return Corrections(it, actions) { correcting = null } }
     Column(Modifier.fillMaxSize()) {
         var recorded by rememberSaveable { mutableStateOf(false) }
-        TopAppBar(title = { Text("History") }, navigationIcon = { BackButton() })
+        TopAppBar(title = { Title("History") }, navigationIcon = { BackButton() })
         PrimaryTabRow(if (recorded) 1 else 0) {
             Tab(!recorded, { recorded = false }, text = { Text("Text") })
             Tab(recorded, { recorded = true }, text = { Text("Recordings") })
