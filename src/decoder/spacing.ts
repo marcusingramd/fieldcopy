@@ -34,6 +34,10 @@ const ALONE = new Set('AEKRU')
 
 /** Comes before a name, so what follows need not be a known word. */
 const DEAR = 'DR'
+/** These do too. What they introduce in one piece is not cut at the words inside it, as TAKES HI. */
+const INTRODUCES = new Set(['NAME', 'OP', 'QTH'])
+const BETWEEN = new Set(['IS', 'HR', 'NR', 'ST', 'SAN'])
+const INTRODUCED = 7
 
 export interface Spaced {
   letters: Letter[]
@@ -70,12 +74,13 @@ const endsKnown = (text: string, heard: Map<string, number>) =>
 function costOf(
   text: string,
   heard: Map<string, number>,
+  given: Set<string>,
   alone: boolean,
   split: boolean,
 ): { cost: number; strange: boolean } {
   const know = (cost: number) => ({ cost, strange: false })
   // These end the word before them.
-  if (text.length > 1 && /[?.,]$/.test(text)) return costOf(text.slice(0, -1), heard, alone, split)
+  if (text.length > 1 && /[?.,]$/.test(text)) return costOf(text.slice(0, -1), heard, given, alone, split)
   if (alone && ALONE.has(text)) return know(1.5)
   // Any other English word is less likely than those of the hobby.
   if (!ABBREVIATIONS.has(text) && !VOCABULARY.has(text) && isWord(text)) return know(split ? 2 + JOINED : 2)
@@ -83,6 +88,7 @@ function costOf(
   if (REPORT.test(text)) return know(1.5)
   if (CALL.test(text.replace(/\/[A-Z0-9]{1,3}$/, '').replace(/^[A-Z0-9]{1,3}\//, ''))) return know(2)
   if (NUMBER.test(text)) return know(2.5)
+  if (!split && given.has(text)) return know(INTRODUCED)
   const times = heard.get(text) ?? 0
   if (text.length > 3 && times > 1) return know(10)
   // In one piece elsewhere, so the spaces inside it are likely wrong here.
@@ -95,11 +101,15 @@ function costOf(
  */
 export function respace(letters: Letter[], readings: Reading[]): Spaced {
   const heard = new Map<string, number>()
+  const given = new Set<string>()
+  let introduced = false
   let word = ''
   for (const { char } of [...letters, { char: ' ' }]) {
     if (char !== ' ') word += char
     else {
       if (word) heard.set(word, (heard.get(word) ?? 0) + 1)
+      if (introduced && /^[A-Z]{4,12}$/.test(word)) given.add(word)
+      introduced = INTRODUCES.has(word) || (introduced && (!word || BETWEEN.has(word)))
       word = ''
     }
   }
@@ -129,6 +139,7 @@ export function respace(letters: Letter[], readings: Reading[]): Spaced {
         const { cost, strange } = costOf(
           piece,
           heard,
+          given,
           (!start || spaced[start]) && (end === at.length || spaced[end]),
           dropped > 0,
         )
