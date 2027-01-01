@@ -3,7 +3,7 @@ import { DELETED, deleteEverything } from '../lib/forget'
 import { Button, COMPACT, Confirm, Link, Message, Text, color, makeStyles, shape } from '../ui'
 
 /** The latest release of the apps, for which tools/app/notes.md has the same list. */
-const RELEASE = '0.5.0'
+const RELEASE = '0.5.1'
 const APPS = [
   { name: 'Windows', needs: 'Windows 10 or 11, Intel or AMD', file: 'windows_x64.exe', size: 110 },
   {
