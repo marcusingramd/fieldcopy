@@ -1,20 +1,11 @@
 An early version of the Fieldcopy app. It turns Morse code into text, and has a logbook. Decoding runs on your device and works offline.
 
-**New on Windows**
+**Fixed in Conversation mode, on all devices**
 
-- **Practice:** the lessons, exercises and reference pages of [fieldcopy.net](https://fieldcopy.net/), with the same scoring.
-- **Keyer:** send with a straight key or paddles and see your timing, or type and have it sent.
-- **Shack:** a map with live DX, POTA and SOTA spots, space weather, and a band forecast that works offline.
-- **Recordings:** record what the decoder hears, play it back and correct the text.
-- **Language models:** download a small AI model in Settings to correct decoded text or sum up a conversation. It runs on your computer, needs 3 to 5 GB of memory and can make mistakes. The app runs it with Microsoft's Foundry Local, which connects to Microsoft for its list of models and may report that it is running. Your text is not sent.
+- Stations get the right name and place more often. "DINNER IS RDY" no longer names a station Rdy, and "OP KEN KEN TOKYO TOKYO" gives Ken in Tokyo.
+- US states are recognized as places, as in "IN WI WI".
 
-**New on Windows and Android**
-
-- **Backups:** choose what to export and import: progress, logbook, settings, decoded text and recordings. The files also work on [fieldcopy.net](https://fieldcopy.net/). Version 0.4.0 can't open files that have recordings or leave out your progress.
-
-**Fixed on Android:** the title and the buttons of the decoder stay on one line with larger text.
-
-Raspberry Pi has no new features in this version.
+See [version 0.5.0](https://github.com/marcusingramd/fieldcopy/releases/tag/app-v0.5.0) for the practice pages, keyer, Shack, recordings and language models on Windows, and for the new backups on Windows and Android.
 
 | For | File |
 | --- | --- |
