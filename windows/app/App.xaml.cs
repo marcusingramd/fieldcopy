@@ -42,6 +42,11 @@ public partial class App : Application
     public static Talker Talker { get; private set; } = null!;
     public static Listener Listener { get; private set; } = null!;
 
+    /// <summary>What the user has learned.</summary>
+    public static Study Study { get; private set; } = null!;
+    public static Speaker Speaker { get; private set; } = null!;
+    public static Clock Clock { get; private set; } = null!;
+
     /// <summary>A new version, once one was found.</summary>
     public static Update? Update { get; private set; }
 
@@ -98,6 +103,11 @@ public partial class App : Application
         Listener = new Listener(Store, History, Talker);
         Listener.Load(Store.Current.Mode);
 
+        Study = new Study(Folder);
+        var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        Speaker = new Speaker(x => queue.TryEnqueue(() => x()));
+        Clock = new Clock(x => queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.High, () => x()));
+
         Window = new MainWindow();
         // The computer stays awake while it listens.
         var awake = new Refresh(Window.DispatcherQueue, () =>
@@ -105,6 +115,7 @@ public partial class App : Application
         Listener.Changed += awake.Ask;
         Window.Closed += (_, _) =>
         {
+            Clock.Dispose();
             Listener.Dispose();
             Talker.Dispose();
             History.Dispose();

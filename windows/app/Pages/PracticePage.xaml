@@ -1,0 +1,26 @@
+<Page
+    x:Class="Fieldcopy.Pages.PracticePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required">
+    <Grid Padding="{StaticResource PagePadding}">
+        <Grid x:Name="Home" RowSpacing="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource TitleTextBlockStyle}" Text="Practice" />
+                <SelectorBar x:Name="Parts" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" SelectionChanged="OnPart" />
+                <ToggleButton x:Name="Silent" Grid.Column="2" VerticalAlignment="Center" Click="OnSilent" Content="Silent mode" ToolTipService.ToolTip="Shows signals instead of playing them" />
+            </Grid>
+            <ScrollViewer x:Name="View" Grid.Row="1" Margin="0,0,-16,0" Padding="0,0,16,0" />
+        </Grid>
+        <ContentControl x:Name="Host" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsTabStop="False" />
+    </Grid>
+</Page>

@@ -70,6 +70,8 @@ public sealed partial class MainWindow : Window
         var page = e.IsSettingsSelected ? typeof(SettingsPage) : ((NavigationViewItem)e.SelectedItem).Tag switch
         {
             "Logbook" => typeof(LogbookPage),
+            "Keyer" => typeof(KeyerPage),
+            "Practice" => typeof(PracticePage),
             "History" => typeof(HistoryPage),
             _ => typeof(DecoderPage),
         };

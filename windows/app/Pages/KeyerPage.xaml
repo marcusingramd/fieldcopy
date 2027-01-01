@@ -1,0 +1,90 @@
+<Page
+    x:Class="Fieldcopy.Pages.KeyerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="True"
+    NavigationCacheMode="Required"
+    UseSystemFocusVisuals="False">
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" Style="{StaticResource TitleTextBlockStyle}" Text="Keyer" />
+            <SelectorBar x:Name="Modes" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" SelectionChanged="OnMode">
+                <SelectorBarItem Text="Key" />
+                <SelectorBarItem Text="Keyboard" />
+            </SelectorBar>
+            <ToggleButton x:Name="Silent" Grid.Column="2" VerticalAlignment="Center" AllowFocusOnInteraction="False" Click="OnSilent" Content="Silent mode" />
+            <ToggleButton x:Name="Tune" Grid.Column="3" VerticalAlignment="Center" AllowFocusOnInteraction="False" Click="OnTune" Content="Key settings" />
+        </Grid>
+        <Grid Grid.Row="1" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="Keying" RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" MinHeight="72" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="20" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid Style="{StaticResource Card}">
+                    <ScrollViewer x:Name="View" Padding="16" AutomationProperties.Name="Keyed text" />
+                </Grid>
+                <Grid Grid.Row="1" MinHeight="36">
+                    <ContentControl x:Name="Note" IsTabStop="False" />
+                    <Button x:Name="CopyButton" HorizontalAlignment="Right" AllowFocusOnInteraction="False" Click="OnCopy" Content="Copy" />
+                </Grid>
+                <ContentControl x:Name="Timing" Grid.Row="2" HorizontalAlignment="Center" IsTabStop="False" />
+                <ContentControl x:Name="Signal" Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" IsTabStop="False" />
+                <ContentControl x:Name="Pads" Grid.Row="4" HorizontalContentAlignment="Stretch" IsTabStop="False" />
+            </Grid>
+            <Grid x:Name="Typing" RowSpacing="12" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="72" />
+                    <RowDefinition Height="20" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource Small}" Text="You can change anything that has not been sent yet." />
+                <RichEditBox
+                    x:Name="Box"
+                    Grid.Row="1"
+                    AcceptsReturn="True"
+                    AutomationProperties.Name="Text to send"
+                    CharacterCasing="Upper"
+                    DisabledFormattingAccelerators="All"
+                    FontFamily="{StaticResource CopyFont}"
+                    FontSize="20"
+                    IsSpellCheckEnabled="False"
+                    IsTextPredictionEnabled="False"
+                    Paste="OnPaste"
+                    PlaceholderText="Type here"
+                    TextChanging="OnText" />
+                <ContentControl x:Name="Sending" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" IsTabStop="False" />
+                <ContentControl x:Name="Prosigns" Grid.Row="3" HorizontalContentAlignment="Stretch" IsTabStop="False" />
+                <Grid Grid.Row="4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="Pause" MinWidth="96" Click="OnPause" />
+                        <Button x:Name="Again" Click="OnAgain" Content="Send again" />
+                    </StackPanel>
+                    <Button x:Name="Clear" HorizontalAlignment="Right" Click="OnClear" Content="Clear" />
+                </Grid>
+            </Grid>
+            <Grid x:Name="Tuning" Grid.Column="1" Width="300" Style="{StaticResource Card}" Visibility="Collapsed">
+                <ScrollViewer x:Name="Options" Padding="16" />
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>
