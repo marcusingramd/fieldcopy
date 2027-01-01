@@ -62,6 +62,8 @@ interface ButtonProps extends NativeButton {
   /** Makes it a link. */
   href?: string
   download?: string
+  /** What screen readers say of a link. */
+  label?: string
 }
 
 export function Button({
@@ -72,6 +74,7 @@ export function Button({
   submit,
   href,
   download,
+  label,
   className,
   onClick,
   children,
@@ -86,7 +89,7 @@ export function Button({
   )
   if (href !== undefined || download !== undefined)
     return (
-      <a className={classes} href={href} download={download}>
+      <a className={classes} href={href} download={download} aria-label={label}>
         {content}
       </a>
     )

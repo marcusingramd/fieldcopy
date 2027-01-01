@@ -2,6 +2,21 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { DELETED, deleteEverything } from '../lib/forget'
 import { Button, COMPACT, Confirm, Link, Message, Text, color, makeStyles, shape } from '../ui'
 
+/** The latest release of the apps, for which tools/app/notes.md has the same list. */
+const RELEASE = '0.4.0'
+const APPS = [
+  { name: 'Windows', needs: 'Windows 10 or 11, Intel or AMD', file: 'windows_x64.exe', size: 79 },
+  {
+    name: 'Windows on ARM',
+    needs: 'Windows 11, such as Snapdragon',
+    file: 'windows_arm64.exe',
+    size: 74,
+  },
+  { name: 'Android', needs: 'Android 8 or later, 64-bit', file: 'android.apk', size: 56 },
+  { name: 'Raspberry Pi', needs: 'Pi 4 or 5, 64-bit', file: 'arm64.deb', size: 29 },
+]
+const GITHUB = 'https://github.com/marcusingramd/fieldcopy'
+
 const useStyles = makeStyles({
   root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' },
   section: {
@@ -19,6 +34,20 @@ const useStyles = makeStyles({
     '& p': { margin: 0, textAlign: 'justify', hyphens: 'none', [COMPACT]: { textAlign: 'left' } },
   },
   heading: { margin: 0 },
+  apps: { display: 'grid', gap: '4px', listStyleType: 'none', margin: 0, padding: 0 },
+  app: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '16px',
+    padding: '12px 16px',
+    borderRadius: shape.extraSmall,
+    backgroundColor: color.surfaceContainerHighest,
+    ':first-child': { borderTopLeftRadius: shape.large, borderTopRightRadius: shape.large },
+    ':last-child': { borderBottomLeftRadius: shape.large, borderBottomRightRadius: shape.large },
+  },
+  name: { display: 'grid', minWidth: 0 },
+  needs: { color: color.onSurfaceVariant },
 })
 
 function Part({ title, children }: { title?: string; children: ReactNode }) {
@@ -46,6 +75,31 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </Text>
       {children}
     </section>
+  )
+}
+
+function Downloads() {
+  const s = useStyles()
+  return (
+    <ul className={s.apps}>
+      {APPS.map((x) => (
+        <li key={x.name} className={s.app}>
+          <div className={s.name}>
+            <Text type="title-medium">{x.name}</Text>
+            <Text className={s.needs}>
+              {x.needs}, {x.size} MB
+            </Text>
+          </div>
+          <Button
+            icon="download"
+            href={`${GITHUB}/releases/download/app-v${RELEASE}/Fieldcopy_${RELEASE}_${x.file}`}
+            label={`Download for ${x.name}`}
+          >
+            Download
+          </Button>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -100,6 +154,31 @@ export function About() {
           Fieldcopy decodes, sends and teaches Morse code, and shows what is on the air. It is free and has no account
           and no ads. It runs in your browser, and you can install it as an app from{' '}
           <Link href="#options">Settings</Link>.
+        </Part>
+      </Section>
+
+      <Section title="Download the app">
+        <Part>
+          Version {RELEASE} is an early version. The Android app has all of Fieldcopy. The Windows and Raspberry Pi apps
+          have the decoder and the logbook so far. To move your log, export it from the logbook here and import it in
+          the app.
+        </Part>
+        <Downloads />
+        <Part title="Windows">
+          The installer isn't signed yet, so Windows shows "Windows protected your PC". Choose More info, then Run
+          anyway.
+        </Part>
+        <Part title="Android">
+          Open the file on your phone. The first time, Android asks you to allow your browser to install apps. Allow it,
+          then go back and choose Install.
+        </Part>
+        <Part title="Raspberry Pi">
+          Run <code>sudo apt install ./Fieldcopy_{RELEASE}_arm64.deb</code> in the folder with the file.
+        </Part>
+        <Part>
+          <Link href={`${GITHUB}/releases/tag/app-v${RELEASE}`} external>
+            What's new and all files
+          </Link>
         </Part>
       </Section>
 
@@ -169,6 +248,10 @@ export function About() {
           gets the band you choose. Your station, location and callsign are not sent. The rest of the app doesn't
           contact other sites.
         </Part>
+        <Part title="Downloaded apps">
+          The apps for Android and Windows keep everything on your device too. They ask GitHub once a day if there is a
+          newer version, so GitHub can see your IP address. Nothing about you is sent.
+        </Part>
         <Part title="Hosting">
           The app is hosted on GitHub Pages. GitHub can log the IP addresses of visitors for security, as its{' '}
           <Link
@@ -203,7 +286,7 @@ export function About() {
             licenses
           </Link>
           . The code is on{' '}
-          <Link href="https://github.com/marcusingramd/fieldcopy" external>
+          <Link href={GITHUB} external>
             GitHub
           </Link>
           .

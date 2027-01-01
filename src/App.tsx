@@ -383,7 +383,7 @@ export function App() {
             </main>
             <footer className={mergeClasses(s.footer, running && page !== 'decoder' && s.raised)}>
               <div>
-                <Link href="#about">About and privacy</Link>
+                <Link href="#about">About, downloads and privacy</Link>
               </div>
               <Link href="https://github.com/marcusingramd/fieldcopy" external>
                 marcusingramd/fieldcopy
