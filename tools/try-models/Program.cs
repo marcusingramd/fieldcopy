@@ -21,7 +21,7 @@ string[] heard =
     "VK7ABC DE VK7XYZ R R SOLI D COPY MIKE ALL OK HR BE EN PAINTING THE SHED TODAY ES TOO HO T NW 31 C HI HI THE NEW PADD LE WRKS FB BUT MY SPEE D IS SLOW ABT 14 WPM SRI QR M FM THE SOLAR INVERTE R MUST GO DINNER IS RDY 73 73 VK7ABC DE VK7XYZ SK",
     "JA1ABC DE K7XYZ UR 59 9 59 9 OR OR OP SA M SAM HW CPY? KN K7XYZ DE JA1ABC R TU SAM UR 449 44 9 QRN OP KE N KEN TOKYO TOK YO PSE QSL VIA BUR O BURO 73 K7XYZ DE JA1ABC SK",
 ];
-var prompts = heard.SelectMany(x => new[] { ("correct", Writing.Correcting(x)), ("summarize", Writing.Summarizing(x)) }).ToArray();
+var prompts = heard.Select(x => ("correct", x, Writing.Correcting(x))).Concat(Directory.GetFiles("told").Select(File.ReadAllText).Select(x => ("summarize", x, Writing.Summarizing(x)))).ToArray();
 if (args is not ["list"])
     foreach (var alias in args)
     {
@@ -36,13 +36,13 @@ if (args is not ["list"])
             Console.WriteLine($"loaded in {watch.Elapsed.TotalSeconds:0.0} s");
             var chat = await model.GetChatClientAsync();
             (chat.Settings.Temperature, chat.Settings.MaxTokens) = (0, 500);
-            foreach (var (name, prompt) in prompts)
+            foreach (var (name, source, prompt) in prompts)
             {
                 watch.Restart();
                 var text = "";
                 await foreach (var part in chat.CompleteChatStreamingAsync([ChatMessage.FromUser(alias.StartsWith("phi") || alias.StartsWith("mini") ? prompt : "/no_think\n" + prompt)], CancellationToken.None))
                     text += part.Choices?.FirstOrDefault()?.Message?.Content;
-                Console.WriteLine($"-- {name}, {watch.Elapsed.TotalSeconds:0.0} s, {Process.GetCurrentProcess().WorkingSet64 / 1_000_000} MB\n{text}");
+                Console.WriteLine($"-- {name}, {watch.Elapsed.TotalSeconds:0.0} s, {Process.GetCurrentProcess().WorkingSet64 / 1_000_000} MB\n{text.Trim()}{(name == "correct" ? $"\nTAKEN {Writing.Corrected(source, text)}" : "")}");
             }
             await model.UnloadAsync();
             await model.RemoveFromCacheAsync();

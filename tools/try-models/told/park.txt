@@ -1,0 +1,9 @@
+Stations:
+- N0ABC, is received with a signal report of 559
+- WB9XYZ, operator Jim, in Wi, is received with a signal report of 579
+
+Messages:
+N0ABC: Calling any station POTA calling any station POTA this is N0ABC over
+WB9XYZ: N0ABC this is WB9XYZ good afternoon your 559 in Wi back to you
+N0ABC: Back to you thank you Jim your 579 co co back to you
+WB9XYZ: Back to you confirmed thanks for park best regards this is WB9XYZ bye

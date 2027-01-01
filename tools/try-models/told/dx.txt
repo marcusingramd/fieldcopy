@@ -1,0 +1,7 @@
+Stations:
+- EA5XYZ, operator Maria, in Valencia, is received with a signal report of 589
+- G4ABC, operator Peter, in Leeds, is received with a signal report of 539
+
+Messages:
+EA5XYZ: G4ABC this is EA5XYZ good evening dear old friend and thanks for the call your signal report is 539 fading my name is Maria my location is Valencia how do you copy? G4ABC this is EA5XYZ over to you
+G4ABC: EA5XYZ this is G4ABC received good evening Maria your signal report is 589 my name is Peter my location is Leeds power 100W antenna dipole weather rain 9C so how do you copy? EA5XYZ this is G4ABC over to you
