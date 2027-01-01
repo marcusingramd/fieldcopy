@@ -103,6 +103,16 @@ function Type-Keys([string]$text) {
   Start-Sleep -Milliseconds 300
   [Windows.Forms.SendKeys]::SendWait($text)
 }
+# Keys don't arrive on every kind of Windows, so the text is then put in.
+function Type-Place([string]$text) {
+  Type-Keys $text
+  $is = New-Object Windows.Automation.AndCondition (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::Edit)),
+    (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Town, coordinates, locator or callsign')
+  $box = $window.FindFirst('Descendants', $is)
+  if (-not $box) { 'The box was not found'; return }
+  $value = $box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+  if (-not $value.Current.Value) { 'Put in without keys'; $value.SetValue($text) }
+}
 function Type-In([string]$name, [string]$text) {
   (Find $name).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text)
 }
@@ -185,7 +195,7 @@ Part 'Shack' {
   Press 'Enter your station'
   Start-Sleep 1
   # The dialog starts in its box.
-  Type-Keys ('london')
+  Type-Place 'london'
   Start-Sleep 2
   Picture '27-station'
   Press 'Save'
@@ -194,7 +204,7 @@ Part 'Shack' {
   Press 'Find a place'
   Start-Sleep 1
   # The dialog starts in its box.
-  Type-Keys ('tokyo')
+  Type-Place 'tokyo'
   Start-Sleep 2
   Press 'Find'
   foreach ($i in 1..3) { Press 'Zoom in' }
