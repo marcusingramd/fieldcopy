@@ -1,6 +1,7 @@
 using Fieldcopy.Core;
 using Fieldcopy.Practice;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Fieldcopy.Pages;
@@ -39,6 +40,7 @@ public sealed partial class SettingsPage : Page
         Writer.Hint = problem ?? "Runs on this computer, also offline. It can make mistakes.";
         Writers.IsEnabled = Assistant.Chosen == null && downloading == null;
         Download.Content = downloading != null ? "Cancel" : Assistant.Chosen != null ? "Delete" : "Download";
+        AutomationProperties.SetName(Download, $"{Download.Content} model");
     }
 
     private async void OnDownload(object sender, RoutedEventArgs e)

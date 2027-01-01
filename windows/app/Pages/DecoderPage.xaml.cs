@@ -79,7 +79,9 @@ public sealed partial class DecoderPage : Page
         Slow.Visibility = Slow.IsOpen ? Visibility.Visible : Visibility.Collapsed;
         Slow.Message = $"{App.Store.Current.Mode} mode is slow on this computer, so the text may fall behind.";
         CopyButton.IsEnabled = ClearButton.IsEnabled = now.Text.Length > 0 || (Talking && App.Talker.Current.Messages.Count > 0);
-        Assistant.Visibility = Fieldcopy.Assistant.Chosen != null && now.Text.Trim().Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var writes = Assistant.Chosen != null && (Talking ? App.Talker.Current.Messages.Count > 0 : now.Text.Length > 0);
+        Write.Visibility = writes ? Visibility.Visible : Visibility.Collapsed;
+        if (writes) Write.Content = Talking ? "Summarize" : "Correct";
         Sound.Show(listening, App.Store.Current.Decoder.Hz ?? (now.Hz is { } hz ? (int)Math.Round(hz) : null));
         ShowSignal();
     }
@@ -164,13 +166,10 @@ public sealed partial class DecoderPage : Page
         Dialogs.Copy(Talking && talk.Messages.Count > 0 ? $"{talk.AsText()}{Environment.NewLine}{Environment.NewLine}Decoded text: {text}" : text);
     }
 
-    private void OnCorrect(object sender, RoutedEventArgs e) => Write(true);
-
-    private void OnSummarize(object sender, RoutedEventArgs e) => Write(false);
-
-    private async void Write(bool correcting)
+    private async void OnWrite(object sender, RoutedEventArgs e)
     {
-        if (Fieldcopy.Assistant.Chosen is { } model) await AnswerDialog.Show(this, model, App.Listener.Current.Text, correcting);
+        if (Assistant.Chosen is { } model)
+            await AnswerDialog.Show(this, model, Talking ? Writing.Told(App.Talker.Current) : App.Listener.Current.Text, !Talking);
     }
 
     private void OnClear(object sender, RoutedEventArgs e) => App.Listener.Clear();

@@ -13,7 +13,7 @@ internal static class AnswerDialog
 {
     public static async Task Show(FrameworkElement over, Model model, string decoded, bool correcting)
     {
-        var text = Writing.Latest(decoded);
+        var text = correcting ? Writing.Latest(decoded) : decoded;
         var all = "";
         var line = new Paragraph();
         var block = new RichTextBlock { Blocks = { line }, MinHeight = 96, FontSize = correcting ? 18 : 15, LineHeight = correcting ? 28 : 22 };
@@ -27,7 +27,7 @@ internal static class AnswerDialog
             TextWrapping = TextWrapping.Wrap,
             Text = correcting
                 ? $"Written by {model.Name}. Marked words differ from the decoded text."
-                : $"Written by {model.Name}. Check it against the decoded text. Marked words are not in it.",
+                : $"Written by {model.Name}. Check it against the conversation. Marked words are not in it.",
         };
         var content = new StackPanel { Width = 480, Spacing = 12, Children = { busy, problem, new ScrollViewer { Content = block, MaxHeight = 320 }, hint } };
         var dialog = Dialogs.Make(over, correcting ? "Corrected" : "Summary", content);
@@ -54,15 +54,16 @@ internal static class AnswerDialog
         {
             try
             {
-                var prompts = correcting ? Writing.Pieces(text).Select(Writing.Correcting) : [Writing.Summarizing(text)];
-                foreach (var prompt in prompts)
+                foreach (var piece in correcting ? Writing.Pieces(text) : [text])
                 {
                     var before = all.Length == 0 ? "" : $"{all} ";
-                    await foreach (var answer in App.Assistant.Ask(model, prompt, correcting ? 400 : 250, stop.Token))
+                    await foreach (var answer in App.Assistant.Ask(model, correcting ? Writing.Correcting(piece) : Writing.Summarizing(piece), correcting ? 400 : 250, stop.Token))
                     {
-                        all = before + (correcting ? Writing.Corrected(answer) : answer);
+                        all = before + answer.Replace("**", "");
                         Write();
                     }
+                    if (correcting) all = before + Writing.Corrected(piece, all[before.Length..]);
+                    Write();
                 }
                 dialog.IsPrimaryButtonEnabled = all.Length > 0;
             }

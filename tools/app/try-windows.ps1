@@ -299,13 +299,14 @@ Part 'Contacts' {
 }
 Part 'Language model' {
   Press 'Settings'
-  Press 'Download'
+  Press 'Download model'
   Picture '31-downloading'
-  [void](Find 'Delete' 240)
+  [void](Find 'Delete model' 300)
   Picture '32-model'
   Press 'Decoder'
   # Copy can be pressed when the answer is complete.
   foreach ($what in 'Correct', 'Summarize') {
+    if ($what -eq 'Summarize') { Press 'Conversation' }
     Press $what
     $copy = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), 'PrimaryButton'
     for ($i = 0; $i -lt 180; $i++) {
@@ -318,8 +319,8 @@ Part 'Language model' {
     Close-Dialog
   }
   Press 'Settings'
-  Press 'Delete'
-  [void](Find 'Download' 30)
+  Press 'Delete model'
+  [void](Find 'Download model' 30)
 }
 $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
 if (-not $app.WaitForExit(15000)) { Fail "It didn't close" }

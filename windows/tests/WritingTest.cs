@@ -27,8 +27,18 @@ public class WritingTest
     public void CutsBetweenWords()
     {
         Assert.Equal(["AAA BBB", "CCC"], Writing.Pieces("AAA BBB  CCC ", 7));
-        Assert.Equal("CQ DE K1ABC", Writing.Corrected(" CQ DE K1ABC \n\nThe spaces were fixed."));
         Assert.Empty(Writing.Pieces(" ", 7));
         Assert.EndsWith("Text: CQ\nFixed:", Writing.Correcting("CQ").ReplaceLineEndings("\n"));
     }
+
+    [Theory]
+    [InlineData("TNX FE R CAL L DE N0A BC", "TNX FER CALL DE N0ABC\n\nThe spaces were fixed.", "TNX FER CALL DE N0ABC")]
+    [InlineData("QTH BOSTPN BOSTON", "QTH BOSTON BOSTON", "QTH BOSTON BOSTON")]
+    // It left out a part, made up another, and changed a report and an abbreviation.
+    [InlineData("QTH LEED S PWR 100 W ANT DIPOL E HW?", "QTH LEEDS HW?", "QTH LEED S PWR 100 W ANT DIPOL E HW?")]
+    [InlineData("DE K1ABC K", "DE K1ABC K NAME IS BOB", "DE K1ABC K")]
+    [InlineData("UR 559 ES SRI QR M", "UR 599 ES SRM QRM", "UR 559 ES SRI QR M")]
+    [InlineData("HW? K7X CQ", "HW? K7XY CQ", "HW? K7X CQ")]
+    [InlineData("CQ CQ", "", "CQ CQ")]
+    public void TakesOnlySmallCorrections(string decoded, string answer, string expected) => Assert.Equal(expected, Writing.Corrected(decoded, answer));
 }

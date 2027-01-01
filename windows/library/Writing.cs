@@ -54,11 +54,7 @@ public static partial class Writing
         var before = Words(decoded).Select(Plain).ToArray();
         var after = Words(corrected);
         var now = after.Select(Plain).ToArray();
-        // The longest run of words that both have, in the same order.
-        var common = new int[before.Length + 1, now.Length + 1];
-        for (var a = before.Length - 1; a >= 0; a--)
-            for (var b = now.Length - 1; b >= 0; b--)
-                common[a, b] = before[a] == now[b] ? common[a + 1, b + 1] + 1 : Math.Max(common[a + 1, b], common[a, b + 1]);
+        var common = Common(before, now);
         var kept = now.Select(x => x.Length == 0).ToArray();
         var (i, j) = (0, 0);
         while (i < before.Length && j < now.Length)
@@ -94,8 +90,72 @@ public static partial class Writing
         return all;
     }
 
-    /// <summary>The corrected text alone, as some models go on to explain it.</summary>
-    public static string Corrected(string answer) => answer.Trim().Split('\n')[0].Trim();
+    /// <summary>Abbreviations that a model may not take for mistakes. Single letters can be what is left of a word.</summary>
+    private static readonly HashSet<string> Known = ["SRI", "FM", .. CodeGroup.Codes.Select(x => x.Id).Where(x => x.Length > 1 && x[0] != '<')];
+
+    /// <summary>How many letters have to be changed, added or left out to get from one text to the other.</summary>
+    private static int Distance(string from, string to)
+    {
+        var line = Enumerable.Range(0, to.Length + 1).ToArray();
+        for (var i = 1; i <= from.Length; i++)
+        {
+            var last = line[0]++;
+            for (var j = 1; j <= to.Length; j++)
+                (last, line[j]) = (line[j], Math.Min(Math.Min(line[j], line[j - 1]) + 1, last + (from[i - 1] == to[j - 1] ? 0 : 1)));
+        }
+        return line[^1];
+    }
+
+    private static bool Allowed(string[] before, string[] after)
+    {
+        var (from, to) = (string.Concat(before), string.Concat(after));
+        // Of callsigns and numbers only the spaces may move.
+        if (from.Concat(to).Any(char.IsDigit)) return from == to;
+        return Distance(from, to) <= Math.Max(1, from.Length / 5)
+            && before.Where(Known.Contains).All(x => after.Count(y => y == x) >= before.Count(y => y == x));
+    }
+
+    /// <summary>
+    /// What to take from a model's answer: moved spaces and single letters. Where it left out, added or rewrote more,
+    /// or changed a number, the text stays as it was decoded.
+    /// </summary>
+    public static string Corrected(string decoded, string answer)
+    {
+        var before = Words(decoded);
+        // Some go on to explain it.
+        var after = Words(answer.Trim().Split('\n')[0].ToUpperInvariant());
+        var common = Common(before, after);
+        var all = new List<string>();
+        var (i, j) = (0, 0);
+        while (i < before.Length || j < after.Length)
+        {
+            var (a, b) = (i, j);
+            while ((i < before.Length || j < after.Length) && !(i < before.Length && j < after.Length && before[i] == after[j]))
+            {
+                // One word in place of another, rather than of the next that happens to be the same.
+                if (i < before.Length && j < after.Length && common[i + 1, j + 1] == common[i, j]) (i, j) = (i + 1, j + 1);
+                else if (j == after.Length || (i < before.Length && common[i + 1, j] >= common[i, j + 1])) i++;
+                else j++;
+            }
+            all.AddRange(Allowed(before[a..i], after[b..j]) ? after[b..j] : before[a..i]);
+            if (i < before.Length)
+            {
+                all.Add(before[i]);
+                (i, j) = (i + 1, j + 1);
+            }
+        }
+        return string.Join(' ', all);
+    }
+
+    /// <summary>The most words that both have in the same order, from each place in them on.</summary>
+    private static int[,] Common(string[] before, string[] after)
+    {
+        var common = new int[before.Length + 1, after.Length + 1];
+        for (var a = before.Length - 1; a >= 0; a--)
+            for (var b = after.Length - 1; b >= 0; b--)
+                common[a, b] = before[a] == after[b] ? common[a + 1, b + 1] + 1 : Math.Max(common[a + 1, b], common[a, b + 1]);
+        return common;
+    }
 
     public static string Correcting(string text) => $"""
         You fix text that a computer decoded from Morse code on amateur radio. Weak signals leave wrong letters, missing letters and spaces in the wrong place.
@@ -116,12 +176,24 @@ public static partial class Writing
         Fixed:
         """;
 
-    public static string Summarizing(string text) => $"""
-        Below is a contact on amateur radio, decoded from Morse code. It may have mistakes. "A DE B" means that B is sending to A. After RST comes a signal report, after NAME or OP a name, after QTH a place. 5NN means 599.
-        Write a summary in plain English, in at most four short sentences: which stations talk, their names and places, the reports, and what they talk about.
-        Only write what the text says. Leave out what it doesn't say, and don't guess.
+    /// <summary>A conversation as a model reads it: who the stations are, and what each of them sent, written out.</summary>
+    public static string Told(Conversation talk)
+    {
+        var stations = talk.Stations.Where(x => talk.Messages.Any(y => y.Station == x.Id)).Select(x => $"- {x.Label}" + string.Concat(
+            x.Name is { } name ? $", operator {Conversation.Title(name)}" : "",
+            x.Place is { } place ? $", in {Conversation.Title(place)}" : "",
+            x.Report is { } report ? $", is received with a signal report of {report.Replace('N', '9').Replace('T', '0')}" : ""));
+        var messages = talk.Messages.Select((x, at) => $"{talk.Stations[x.Station].Label}: {string.Join(' ', talk.Plain[at].Select(y => y.Text))}");
+        return $"Stations:\n{string.Join('\n', stations)}\n\nMessages:\n{Latest(string.Join('\n', messages))}";
+    }
 
-        Text: {text}
+    public static string Summarizing(string told) => $"""
+        Below is a conversation between amateur radio stations, received in Morse code. It may have mistakes.
+
+        {told}
+
+        Write a summary in plain English, in at most four short sentences: who talks with whom, where they are, and what they talk about.
+        Only write what is there. Leave out what is missing or unclear, and don't guess. Write plain sentences, without a list or a heading.
 
         Summary:
         """;
