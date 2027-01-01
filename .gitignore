@@ -11,3 +11,4 @@ bin
 obj
 windows/publish
 windows/out
+windows/app/Assets/licenses.txt

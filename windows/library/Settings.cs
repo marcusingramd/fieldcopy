@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Fieldcopy.Core;
 
 public enum Mode { Fast, Conversation, Accurate }
@@ -25,6 +27,37 @@ public sealed record LogSettings
     public string Mode { get; init; } = "CW";
 }
 
+public enum Units { Km, Miles }
+
+/// <summary>Where spots come from: DX clusters, or those who activate parks or summits.</summary>
+public enum Source { Dx, Pota, Sota }
+
+public enum ForecastMode { Morse, Voice, Ft8 }
+
+/// <summary>Saved in backups as on the site.</summary>
+public sealed record ShackSettings
+{
+    /// <summary>A locator or callsign, or empty until it is entered.</summary>
+    public string Station { get; init; } = "";
+    public Units Units { get; init; } = RegionInfo.CurrentRegion.TwoLetterISORegionName is "US" or "GB" or "LR" or "MM" ? Units.Miles : Units.Km;
+    public Source Source { get; init; }
+
+    /// <summary>Such as 40 m, or empty for all of them.</summary>
+    public string Band { get; init; } = "";
+
+    /// <summary>Leaves out spots in other modes.</summary>
+    public bool Morse { get; init; } = true;
+
+    /// <summary>Whether the map shows how far a band reaches, and which.</summary>
+    public bool Reach { get; init; } = true;
+    public string ReachBand { get; init; } = "20 m";
+    public ForecastMode Mode { get; init; }
+    public int Watts { get; init; } = 100;
+
+    /// <summary>The antenna's gain in dBi.</summary>
+    public int Gain { get; init; } = 2;
+}
+
 public sealed record Settings
 {
     /// <summary>The input that is what the computer plays.</summary>
@@ -40,6 +73,7 @@ public sealed record Settings
     /// <summary>How Morse is played in Practice.</summary>
     public SoundSettings Sound { get; init; } = new();
     public KeyingSettings Keying { get; init; } = new();
+    public ShackSettings Shack { get; init; } = new();
 
     /// <summary>Empty for the default microphone.</summary>
     public string Input { get; init; } = "";
