@@ -112,7 +112,7 @@ export const snoozeBackup = () => update({ remindAfter: Date.now() + WEEK })
 export const markBackedUp = () => update({ backedUpAt: answers(), remindAfter: Date.now() + WEEK })
 
 /** Saves a file. iOS home screen apps cannot download, so iOS uses the share sheet. False if it was cancelled there. */
-export async function saveFile(content: string, name: string, type: string): Promise<boolean> {
+export async function saveFile(content: string | Blob, name: string, type: string): Promise<boolean> {
   const file = new File([content], name, { type })
   if (isIOS && navigator.canShare?.({ files: [file] })) {
     try {

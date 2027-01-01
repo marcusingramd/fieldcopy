@@ -115,11 +115,21 @@ function detailsPart(details: Details) {
 
 const HEADER = 44
 
+const nameOf = (from: number) =>
+  `Fieldcopy ${new Date(from).toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '')}.wav`
+
 async function readDetails(file: Blob): Promise<{ sound: number; details: Details }> {
   const numberAt = async (at: number) => new DataView(await file.slice(at, at + 4).arrayBuffer()).getUint32(0, true)
   const sound = HEADER + (await numberAt(HEADER - 4))
   const length = await numberAt(sound + 4)
   return { sound, details: JSON.parse(await file.slice(sound + 8, sound + 8 + length).text()) }
+}
+
+/** A recording from a file that this made. Throws if it is another. */
+export async function readRecording(id: number, content: Blob): Promise<Recording> {
+  const { sound } = await readDetails(content)
+  const file = new File([content], nameOf(id), { type: 'audio/wav' })
+  return { id, from: id, seconds: (sound - HEADER) / 2 / RATE, file }
 }
 
 /** The recording in passages, as decoded. */
@@ -166,10 +176,7 @@ function toRecording({ from, settings, blocks, heard }: Take, pending: string, c
   header.setUint16(34, 16, true)
   label(36, 'data')
   header.setUint32(40, size, true)
-  const stamp = new Date(from).toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '')
-  const file = new File([header, ...(blocks as BlobPart[]), end], `Fieldcopy ${stamp}.wav`, {
-    type: 'audio/wav',
-  })
+  const file = new File([header, ...(blocks as BlobPart[]), end], nameOf(from), { type: 'audio/wav' })
   return { id: from, from, seconds: count / RATE, file }
 }
 

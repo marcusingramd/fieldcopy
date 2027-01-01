@@ -3,11 +3,14 @@ import { plain } from '../src/decoder/plain'
 import { UNREAD } from '../src/decoder/reader'
 import { respace } from '../src/decoder/spacing'
 import { getData, importData } from '../src/lib/store'
+import { readZip, writeZip } from '../src/lib/zip'
 import { buildRound, buildSpeedRound } from '../src/lib/words'
 
 test('a damaged or old backup is repaired', () => {
   importData(
-    '{"version":1,"settings":{"decoder":{"mode":"odd","sensitivity":"x"}},"progress":{"chars":{"K":{"seen":"?"}}}}',
+    JSON.parse(
+      '{"version":1,"settings":{"decoder":{"mode":"odd","sensitivity":"x"}},"progress":{"chars":{"K":{"seen":"?"}}}}',
+    ),
   )
   const { settings, progress } = getData()
   expect(['fast', 'accurate', 'conversation']).toContain(settings.decoder.mode)
@@ -16,12 +19,36 @@ test('a damaged or old backup is repaired', () => {
 })
 
 test('text that is not a backup is refused', () => {
-  expect(() => importData('not json')).toThrow()
+  expect(() => importData({ version: 2 })).toThrow()
+})
+
+test('a backup can have only some parts', () => {
+  const before = getData()
+  importData({ version: 1, settings: { ...before.settings, wpm: 33 } })
+  expect(getData().settings.wpm).toBe(33)
+  expect(getData().progress).toBe(before.progress)
+  importData({ version: 1, progress: { experience: 'alphabet' } })
+  expect(getData().progress.experience).toBe('alphabet')
+  expect(getData().settings.wpm).toBe(33)
+})
+
+test('files come back out of a ZIP file', async () => {
+  const sound = new Uint8Array(70_000).map((_, i) => i % 251)
+  const zip = await writeZip([
+    { name: 'a.json', blob: new Blob(['{"é":1}']) },
+    { name: 'b/c.wav', blob: new Blob([sound]) },
+  ])
+  const files = await readZip(zip)
+  expect(await files.get('a.json')?.text()).toBe('{"é":1}')
+  expect(new Uint8Array(await files.get('b/c.wav')!.arrayBuffer())).toEqual(sound)
+  await expect(readZip(new Blob(['no']))).rejects.toThrow()
 })
 
 test('rounds are full even with two known characters', () => {
   importData(
-    '{"version":1,"progress":{"experience":"new","chars":{"K":{"seen":5,"correct":5},"5":{"seen":5,"correct":5}}}}',
+    JSON.parse(
+      '{"version":1,"progress":{"experience":"new","chars":{"K":{"seen":5,"correct":5},"5":{"seen":5,"correct":5}}}}',
+    ),
   )
   const { progress } = getData()
   expect(buildRound(progress, 'callsigns')).toHaveLength(10)

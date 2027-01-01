@@ -422,6 +422,50 @@
     transform: scale(1);
   }
 
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 56px;
+    color: var(--onSurface);
+    cursor: pointer;
+  }
+  .check-row > span {
+    display: grid;
+  }
+  .check-row > span > :nth-child(2) {
+    color: var(--onSurfaceVariant);
+  }
+  .check {
+    appearance: none;
+    flex-shrink: 0;
+    display: grid;
+    width: 18px;
+    height: 18px;
+    margin: 0 3px;
+    border: 2px solid var(--onSurfaceVariant);
+    border-radius: 2px;
+    place-items: center;
+    cursor: pointer;
+  }
+  .check:checked {
+    border-color: var(--primary);
+    background: var(--primary);
+  }
+  .check::before {
+    content: '';
+    width: 5px;
+    height: 10px;
+    margin-top: -3px;
+    border: solid var(--onPrimary);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    visibility: hidden;
+  }
+  .check:checked::before {
+    visibility: visible;
+  }
+
   /* Slider: a real range input that can't be seen, on top of what is drawn */
   .slider {
     --at: calc(2px + var(--share) * (100% - 4px));

@@ -234,6 +234,25 @@ export function Radio({ name, checked, onChange, className, children }: RadioPro
   )
 }
 
+interface CheckboxProps {
+  label: string
+  hint?: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}
+
+export function Checkbox({ label, hint, checked, onChange }: CheckboxProps) {
+  return (
+    <label className="check-row">
+      <input type="checkbox" className="check" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        <Text type="body-large">{label}</Text>
+        {hint && <Text>{hint}</Text>}
+      </span>
+    </label>
+  )
+}
+
 interface SliderProps {
   label: string
   /** The value in words. */
@@ -449,12 +468,15 @@ interface ConfirmProps {
   title: string
   children: ReactNode
   action: string
+  variant?: 'error' | 'filled'
+  /** Whether the action can't be used now. */
+  idle?: boolean
   onConfirm: () => void
   onClose: () => void
 }
 
-/** Asks before something that can't be undone. */
-export function Confirm({ open, title, children, action, onConfirm, onClose }: ConfirmProps) {
+/** Asks before something that can't be undone, or needs a choice. */
+export function Confirm({ open, title, children, action, variant = 'error', idle, onConfirm, onClose }: ConfirmProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useEffect(() => {
@@ -484,7 +506,8 @@ export function Confirm({ open, title, children, action, onConfirm, onClose }: C
           Cancel
         </Button>
         <Button
-          variant="error"
+          variant={variant}
+          idle={idle}
           onClick={() => {
             onConfirm()
             onClose()

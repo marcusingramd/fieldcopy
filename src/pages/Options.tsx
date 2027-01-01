@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Button,
   ButtonGroup,
@@ -21,7 +21,7 @@ import { SpeedSettings } from '../components/SpeedSettings'
 import { ValueSlider } from '../components/ValueSlider'
 import { setSilent } from '../components/SilentToggle'
 import { markBackedUp, promptInstall, useDevice } from '../lib/device'
-import { backup, restore } from '../log/backup'
+import { Backup } from '../components/Backup'
 import { DEFAULT_SETTINGS, resetProgress, updateProgress, updateSettings, useData, type Settings } from '../lib/store'
 
 const useStyles = makeStyles({
@@ -66,22 +66,10 @@ export function Options() {
   const { settings, progress } = useData()
   const isDefault = Object.entries(DEFAULT_SOUND).every(([key, value]) => settings[key as keyof Settings] === value)
   const { install } = useDevice()
-  const file = useRef<HTMLInputElement>(null)
   const [asking, setAsking] = useState(false)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => stop, [])
-
-  const onFile = async (f: File | undefined) => {
-    if (!f) return
-    try {
-      await restore(await f.text())
-      markBackedUp()
-      setMessage({ tone: 'success', text: 'Backup imported' })
-    } catch {
-      setMessage({ tone: 'error', text: 'Not a valid backup file' })
-    }
-  }
 
   return (
     <div className={s.root}>
@@ -201,19 +189,8 @@ export function Options() {
           Progress
         </Text>
         <Text>Stored only on this device.</Text>
+        <Backup />
         <div className={s.buttons}>
-          <Button onClick={() => void backup()}>Export backup</Button>
-          <Button onClick={() => file.current?.click()}>Import backup</Button>
-          <input
-            ref={file}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={(e) => {
-              void onFile(e.target.files?.[0])
-              e.target.value = ''
-            }}
-          />
           <Button onClick={() => setAsking(true)}>Reset progress</Button>
           <Confirm
             open={asking}

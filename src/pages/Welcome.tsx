@@ -1,8 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Button, Icon, Link, Text, color, makeStyles, shape } from '../ui'
 import { LearnThumb, SpeedThumb } from '../components/Thumbs'
-import { markBackedUp } from '../lib/device'
-import { importData, updateProgress, type Experience } from '../lib/store'
+import { updateProgress, type Experience } from '../lib/store'
+import { openBackup, restore } from '../log/backup'
 
 const useStyles = makeStyles({
   root: {
@@ -45,8 +45,8 @@ export function Welcome({ onDone }: { onDone: (experience: Experience) => void }
   const onFile = async (f: File | undefined) => {
     if (!f) return
     try {
-      importData(await f.text())
-      markBackedUp()
+      const opened = await openBackup(f)
+      await restore(opened, opened.parts)
       // An empty backup has no answer in it.
       updateProgress((p) => ({ ...p, experience: p.experience ?? 'skipped' }))
     } catch {
@@ -89,7 +89,7 @@ export function Welcome({ onDone }: { onDone: (experience: Experience) => void }
       <input
         ref={file}
         type="file"
-        accept="application/json,.json"
+        accept="application/json,application/zip,.json,.zip"
         hidden
         onChange={(e) => {
           void onFile(e.target.files?.[0])

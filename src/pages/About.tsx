@@ -139,7 +139,7 @@ function DeleteEverything() {
         }}
       >
         This deletes your log, progress, scores, settings, station, decoded text and recordings from this browser. You
-        can't undo this. To keep a copy, first export a backup in Settings and save your recordings.
+        can't undo this. To keep a copy, first export a backup in Settings.
       </Confirm>
     </>
   )

@@ -360,7 +360,11 @@ export const updateProgress = (fn: (p: Progress) => Progress) => set({ ...data, 
 
 export const resetProgress = () => set({ ...data, progress: emptyProgress() })
 
-export const importData = (json: string) => set(parse(JSON.parse(json)))
+/** Takes over the progress and the settings of a backup, or the one that it has. */
+export const importData = (raw: Record<string, unknown>) => {
+  const { progress, settings } = parse({ ...raw, progress: raw.progress ?? {} })
+  set({ ...data, progress: raw.progress ? progress : data.progress, settings: raw.settings ? settings : data.settings })
+}
 
 /** Saves the points of a round if they are the best so far. */
 export const recordPoints = (id: Scored, points: number) =>
