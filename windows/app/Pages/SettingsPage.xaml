@@ -16,6 +16,27 @@
                 <Button Click="OnDelete" Content="Delete" />
             </controls:SettingRow>
 
+            <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Practice" />
+            <Expander x:Name="Sounds" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Sound" />
+            <Expander x:Name="Keys" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Your key" />
+            <controls:SettingRow Header="Experience" Hint="If you're new, Practice only uses characters you have met. If you know the alphabet, all levels are open.">
+                <ComboBox x:Name="Knows" MinWidth="200" AutomationProperties.Name="Experience" SelectionChanged="OnKnows">
+                    <x:String>New to Morse code</x:String>
+                    <x:String>I know the alphabet</x:String>
+                </ComboBox>
+            </controls:SettingRow>
+            <controls:SettingRow Header="Progress" Hint="Your levels, mastery and scores.">
+                <Button Click="OnReset" Content="Reset progress" />
+            </controls:SettingRow>
+
+            <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Backup" />
+            <controls:SettingRow x:Name="Copies" Header="Backup" Hint="Your log, progress, scores and settings in one file. The website can read it too.">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Click="OnExport" Content="Export backup" />
+                    <Button Click="OnImport" Content="Import backup" />
+                </StackPanel>
+            </controls:SettingRow>
+
             <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Appearance" />
             <controls:SettingRow Header="Theme" Hint="The color is the accent color of Windows.">
                 <ComboBox x:Name="Theme" MinWidth="140" AutomationProperties.Name="Theme" SelectionChanged="OnTheme" />
@@ -28,13 +49,17 @@
 
             <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Privacy" />
             <Grid Padding="16" Style="{StaticResource Card}">
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Sound is decoded on this computer and never uploaded. Decoded text, contacts and settings stay here. There is no account. Fieldcopy asks GitHub for new versions once a day. GitHub can see your IP address, as any site can." />
+                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Sound is decoded on this computer and never uploaded. Decoded text, your log, progress and settings stay here. There is no account. Fieldcopy asks GitHub for new versions once a day. GitHub can see your IP address, as any site can." />
             </Grid>
+            <controls:SettingRow Header="Delete everything" Hint="Your log, progress, scores, settings and decoded text.">
+                <Button Click="OnDeleteAll" Content="Delete everything" />
+            </controls:SettingRow>
 
             <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="About" />
             <controls:SettingRow Header="Fieldcopy on the web">
                 <StackPanel Orientation="Horizontal">
                     <HyperlinkButton Content="Website" NavigateUri="https://fieldcopy.net/" />
+                    <HyperlinkButton x:Name="Licenses" Click="OnLicenses" Content="Licenses" />
                     <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/marcusingramd/fieldcopy" />
                 </StackPanel>
             </controls:SettingRow>

@@ -213,7 +213,7 @@ public sealed partial class LogbookPage : Page
 
     private async void OnImport(object sender, RoutedEventArgs e)
     {
-        if (await Dialogs.Open() is not { } path) return;
+        if (await Dialogs.Open(".adi", ".adif") is not { } path) return;
         Added? added = null;
         try
         {
@@ -231,7 +231,7 @@ public sealed partial class LogbookPage : Page
 
     private async void Save(string name, string text)
     {
-        var saved = await Dialogs.Save(name, text);
+        var saved = await Dialogs.Save(name, text, "ADIF");
         if (saved == true) Say("File saved.");
         else if (saved == false) Say("The file couldn't be saved.", InfoBarSeverity.Error);
     }

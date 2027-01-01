@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 namespace Fieldcopy.Core;
 
 /// <summary>A file with tables of one key and one value each.</summary>
-internal sealed class Database : IDisposable
+public sealed class Database : IDisposable
 {
     private readonly SqliteConnection connection;
 
@@ -13,6 +13,9 @@ internal sealed class Database : IDisposable
         connection.Open();
         Run(create);
     }
+
+    /// <summary>Lets go of files that were closed, which are kept open for a while.</summary>
+    public static void Release() => SqliteConnection.ClearAllPools();
 
     public void Run(string sql, params (string, object)[] values)
     {

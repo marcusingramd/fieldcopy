@@ -23,24 +23,24 @@ internal static class Dialogs
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
-    /// <summary>Returns the path of an ADIF file, or null.</summary>
-    public static async Task<string?> Open()
+    /// <summary>Returns the path of a file, or null.</summary>
+    public static async Task<string?> Open(params string[] kinds)
     {
         var picker = new FileOpenPicker(App.Window.AppWindow.Id) { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
-        foreach (var kind in new[] { ".adi", ".adif" }) picker.FileTypeFilter.Add(kind);
+        foreach (var kind in kinds) picker.FileTypeFilter.Add(kind);
         return (await picker.PickSingleFileAsync())?.Path;
     }
 
     /// <summary>Returns whether it was saved, or null if the user chose not to.</summary>
-    public static async Task<bool?> Save(string name, string text)
+    public static async Task<bool?> Save(string name, string text, string kind)
     {
         var picker = new FileSavePicker(App.Window.AppWindow.Id)
         {
             SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
             SuggestedFileName = Path.GetFileNameWithoutExtension(name),
-            DefaultFileExtension = ".adi",
+            DefaultFileExtension = Path.GetExtension(name),
         };
-        picker.FileTypeChoices.Add("ADIF", [".adi"]);
+        picker.FileTypeChoices.Add(kind, [Path.GetExtension(name)]);
         if (await picker.PickSaveFileAsync() is not { } file) return null;
         try
         {

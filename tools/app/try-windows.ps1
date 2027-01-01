@@ -138,6 +138,60 @@ Press 'Settings'
 Press 'Check for updates'
 Start-Sleep 4
 Picture '10-settings'
+Press 'Licenses'
+Picture '11-licenses'
+Press 'Close'
+Press 'Keyer'
+foreach ($i in 1..3) { Press 'Key'; Start-Sleep -Milliseconds 300 }
+Picture '12-keyer'
+Press 'Keyboard'
+(Find 'Text to send').SetFocus()
+[Windows.Forms.SendKeys]::SendWait('CQ TEST BT K1XYZ')
+Start-Sleep 5
+Picture '13-keyboard'
+Press 'Practice'
+Picture '14-welcome'
+Press 'I know the alphabet'
+Picture '15-practice'
+Press 'Learn'
+Picture '16-learn'
+Press 'Start level 1'
+Picture '17-teach'
+Press 'Next'
+Press 'Next'
+Press 'E'
+Picture '18-lesson'
+Press 'Back to Practice'
+Press 'Reference'
+Picture '19-reference'
+# The first with this name is the page.
+$parts = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), 'Practice'
+@($window.FindAll('Descendants', $parts) | Where-Object { $_.GetSupportedPatterns().ProgrammaticName -contains 'SelectionItemPatternIdentifiers.Pattern' })[-1].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Start-Sleep 1
+Press 'Falling signals'
+Picture '20-falling-start'
+Press 'Start'
+Start-Sleep 6
+Picture '21-falling'
+Press 'Back to Practice'
+Press 'Word copy'
+Press 'Start'
+foreach ($key in 'C', 'A', 'T', 'Enter') { Press $key }
+Picture '22-words'
+Press 'Back to Practice'
+Press 'Keying'
+Press 'Start'
+foreach ($i in 1..4) { Press 'Key' }
+Picture '23-keying'
+Press 'Back to Practice'
+Press 'Contacts'
+Picture '24-contacts-start'
+Press 'Start'
+Start-Sleep 20
+Picture '25-contacts'
+Press 'Check log'
+Picture '26-result'
+Press 'Back to Practice'
 $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
 if (-not $app.WaitForExit(15000)) { Fail "It didn't close" }
 "Closed with $($app.ExitCode)"

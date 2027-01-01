@@ -113,16 +113,38 @@ public partial class App : Application
         var awake = new Refresh(Window.DispatcherQueue, () =>
             SetThreadExecutionState(Listener.Current.Status == Status.Listening ? Continuous | KeepAwake : Continuous));
         Listener.Changed += awake.Ask;
-        Window.Closed += (_, _) =>
-        {
-            Clock.Dispose();
-            Listener.Dispose();
-            Talker.Dispose();
-            History.Dispose();
-            Log.Dispose();
-        };
+        Window.Closed += (_, _) => End();
         Window.Activate();
         _ = CheckDaily();
+    }
+
+    /// <summary>Waits until all is saved.</summary>
+    private static void End()
+    {
+        Clock.Dispose();
+        Listener.Dispose();
+        Talker.Dispose();
+        History.Dispose();
+        Log.Dispose();
+    }
+
+    /// <summary>Deletes all that the app keeps, and closes it.</summary>
+    public static void DeleteEverything()
+    {
+        End();
+        Database.Release();
+        foreach (var file in Directory.GetFiles(Folder))
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (IOException)
+            {
+                // Something else has it open.
+            }
+        }
+        Environment.Exit(0);
     }
 
     [LibraryImport("kernel32.dll")]
