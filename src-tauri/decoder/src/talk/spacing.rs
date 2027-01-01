@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::reading::Reading;
 use super::words::{ABBREVIATIONS, VOCABULARY, is_plain_call, is_word, starts_call, without_additions};
@@ -28,6 +28,10 @@ const SIGNS: f64 = 10.0;
 const BROKEN: f64 = 4.0;
 /// Comes before a name, so what follows need not be a known word.
 const DEAR: &str = "DR";
+/// These do too. What they introduce in one piece is not cut at the words inside it, as TAKES HI.
+const INTRODUCES: [&str; 3] = ["NAME", "OP", "QTH"];
+const BETWEEN: [&str; 6] = ["", "IS", "HR", "NR", "ST", "SAN"];
+const INTRODUCED: f64 = 7.0;
 const CLOSING: &str = "TU";
 
 pub struct Spaced {
@@ -88,12 +92,12 @@ fn ends_known(text: &str, heard: &Heard) -> bool {
 
 /// How unlikely a word is, with those heard on their own elsewhere in the conversation more likely, and whether it is
 /// not known.
-fn cost_of(text: &str, heard: &Heard, alone: bool, split: bool) -> (f64, bool) {
+fn cost_of(text: &str, heard: &Heard, given: &HashSet<String>, alone: bool, split: bool) -> (f64, bool) {
     // These end the word before them.
     if text.len() > 1
         && let Some(word) = text.strip_suffix(['?', '.', ','])
     {
-        return cost_of(word, heard, alone, split);
+        return cost_of(word, heard, given, alone, split);
     }
     // Often sent as a word of their own.
     if alone && matches!(text, "A" | "E" | "K" | "R" | "U") {
@@ -121,6 +125,9 @@ fn cost_of(text: &str, heard: &Heard, alone: bool, split: bool) -> (f64, bool) {
     if is_number(text) {
         return (2.5, false);
     }
+    if !split && given.contains(text) {
+        return (INTRODUCED, false);
+    }
     let times = heard.get(text).copied().unwrap_or(0);
     if text.len() > 3 && times > 1 {
         return (10.0, false);
@@ -135,6 +142,7 @@ fn cost_of(text: &str, heard: &Heard, alone: bool, split: bool) -> (f64, bool) {
 struct Spacing<'a> {
     letters: &'a [Letter],
     heard: Heard,
+    given: HashSet<String>,
     out: Spaced,
 }
 
@@ -146,7 +154,7 @@ impl Spacing<'_> {
 
     /// Puts the spaces into one stretch, given where its letters are.
     fn settle(&mut self, at: &[usize]) {
-        let (letters, heard) = (self.letters, &self.heard);
+        let (letters, heard, given) = (self.letters, &self.heard, &self.given);
         let len = at.len();
         let text: String = at.iter().map(|&i| letters[i].char).collect();
         let spaced: Vec<bool> = at.iter().enumerate().map(|(k, &i)| k > 0 && letters[i - 1].char == ' ').collect();
@@ -168,7 +176,7 @@ impl Spacing<'_> {
                 let (piece, rest) = (&text[start..end], &text[end..]);
                 let apart = end < len && spaced[end];
                 let alone = (start == 0 || spaced[start]) && (end == len || spaced[end]);
-                let (cost, strange) = cost_of(piece, heard, alone, dropped > 0.0);
+                let (cost, strange) = cost_of(piece, heard, given, alone, dropped > 0.0);
                 let cut = if runs_on(piece, rest, apart) || closes(piece, heard) { RUN_ON } else { 0.0 };
                 let signs =
                     piece == "DE" && added(start) && known(rest, heard).is_some() && !ends_known(&text[..end], heard);
@@ -220,11 +228,20 @@ impl Spacing<'_> {
 /// Many operators run words together or leave gaps inside them. This moves the spaces to where they make words.
 pub fn respace(letters: &[Letter], readings: &[Reading]) -> Spaced {
     let mut heard = Heard::new();
-    for word in letters.split(|l| l.char == ' ').filter(|word| !word.is_empty()) {
-        *heard.entry(word.iter().map(|l| l.char).collect()).or_default() += 1;
+    let mut given = HashSet::new();
+    let mut introduced = false;
+    for word in letters.split(|l| l.char == ' ') {
+        let word: String = word.iter().map(|l| l.char).collect();
+        if introduced && (4..=12).contains(&word.len()) && word.bytes().all(|c| c.is_ascii_uppercase()) {
+            given.insert(word.clone());
+        }
+        introduced = INTRODUCES.contains(&&*word) || (introduced && BETWEEN.contains(&&*word));
+        if !word.is_empty() {
+            *heard.entry(word).or_default() += 1;
+        }
     }
     let out = Spaced { letters: Vec::with_capacity(letters.len()), from: Vec::with_capacity(letters.len()) };
-    let mut spacing = Spacing { letters, heard, out };
+    let mut spacing = Spacing { letters, heard, given, out };
     let mut stretch: Vec<usize> = Vec::new();
     for (i, l) in letters.iter().enumerate() {
         if l.char == ' ' {

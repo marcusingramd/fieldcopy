@@ -7,7 +7,7 @@ use super::middle;
 use super::reading::{Label, Reading, VOICE};
 use super::repeats::{copies_of, distance, likeliest, similar};
 use super::spacing::Spaced;
-use super::words::{ABBREVIATIONS, ORDINARY, Words, is_call, morse, words};
+use super::words::{ABBREVIATIONS, ORDINARY, Words, is_call, is_word, morse, words};
 use crate::{Copy, Letter};
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -114,97 +114,254 @@ fn agreed<'a>(values: impl IntoIterator<Item = &'a String>) -> Option<&'a str> {
 }
 
 /// Never a name or place, whatever the model makes of them.
-static PLAIN: Words = words!("NAME OP QTH RST UR HR IS HW BT AR SK KN BK DE ES FB TU TNX R K RIG ANT WX PWR");
+static PLAIN: Words = words!("NAME OP QTH RST UR HR IS HW BT AR SK KN BK DE ES FB TU TNX R K RIG ANT WX PWR NR");
 /// Words that come right before someone's own name.
 static CUES: Words = words!("NAME OP NM HANDLE");
 /// Words that are followed by a thing, not by someone's name.
 static LINKS: Words =
     words!("A AN THE ON IN AT OF INTO WITH BY MY UR YOUR OUR HIS HER THIS THAT NO ANY SOME I WE N S E W");
 static SPOTS: Words = words!("PLACE TOWN VILLAGE CITY SUBURB");
+/// What comes between QTH and a place.
+static NEARBY: Words = words!("IS HR NR NEAR IN");
+/// What can be a name or a place when it comes before IS. Of anything else, as in DINNER IS RDY, it says what it is like.
+static SUBJECTS: Words = words!("NAME OP NM HANDLE HR QTH THIS IT");
+/// Ordinary words that are also in the names of places, at the end and at the start.
+static PARTS: Words = words!("TOWN CITY LAKE HILL HILLS RIVER PARK BEACH ISLAND VALLEY SPRINGS FALLS");
+static FIRST: Words = words!("ST SAN SANTA NEW OLD FORT PORT LOS LAS LA EL CAPE LAKE MOUNT MT NORTH SOUTH EAST WEST");
+/// Parts of the United States, as in PORTLAND OR, and those that are more often something else when sent twice.
+static STATES: Words = words!(
+    "AL AK AZ AR CA CO CT DE FL GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY"
+);
+static UNLIKELY: Words = words!("AL AR DE GA HI IN LA ME NM OH OK");
 /// How far a place is from one that is better known, as in 15 KM N OF LAUNCESTON.
 static WAYS: Words = words!("KM KMS MI MILES N S E W NE NW SE SW NORTH SOUTH EAST WEST");
 /// Words that come before someone's own name.
 static INTRODUCES: Words = words!("NAME OP NM HANDLE IS HR AM");
 static SIGNS: Words = words!("DE CQ TEST");
 
+/// The text of the words, by their place.
+struct Texts(Vec<String>);
+
+impl Texts {
+    fn at(&self, i: usize) -> &str {
+        self.0.get(i).map_or("", |t| t.as_str())
+    }
+
+    /// The word so many places before another.
+    fn back(&self, i: usize, count: usize) -> &str {
+        i.checked_sub(count).map_or("", |i| self.at(i))
+    }
+
+    /// The place of the word before, or before that when a name is sent several times.
+    fn before(&self, i: usize) -> Option<usize> {
+        let first = (0..i).rev().take_while(|&k| self.0[k] == self.0[i]).last().unwrap_or(i);
+        first.checked_sub(1)
+    }
+
+    fn text_before(&self, i: usize) -> &str {
+        self.before(i).map_or("", |k| self.at(k))
+    }
+
+    fn is_cued(&self, i: usize) -> bool {
+        is_named(self.text_before(i))
+    }
+
+    /// Whether IS says what something else is like, as in DINNER IS RDY.
+    fn is_like(&self, i: usize) -> bool {
+        let subject = match self.before(i) {
+            Some(k) if self.at(k) == "IS" => self.back(k, 1),
+            _ => "",
+        };
+        subject.len() > 1
+            && !SUBJECTS.contains(subject)
+            && !is_named(subject)
+            && (is_known(subject) || is_word(subject))
+    }
+
+    /// How many words are sent and then sent again, as names and places often are.
+    fn twice(&self, from: usize) -> usize {
+        let again =
+            |n: usize| from + 2 * n <= self.0.len() && (from..from + n).all(|k| is_alike(self.at(k), self.at(k + n)));
+        [3, 2, 1].into_iter().find(|&n| again(n)).unwrap_or(0)
+    }
+
+    fn can_be_place(&self, i: usize) -> bool {
+        let text = self.at(i);
+        text.len() > 2 && text.bytes().all(|c| c.is_ascii_uppercase()) && !is_known(text)
+    }
+
+    fn in_two(&self, i: usize) -> bool {
+        FIRST.contains(self.at(i)) && self.can_be_place(i + 1)
+    }
+
+    fn starts_place(&self, i: usize) -> bool {
+        self.can_be_place(i) || self.in_two(i)
+    }
+
+    /// The words that belong to the place that starts here.
+    fn place_from(&self, i: usize) -> Range<usize> {
+        let count = match self.twice(i) {
+            0 if self.in_two(i) => 2 + usize::from(PARTS.contains(self.at(i + 2))),
+            0 => 1,
+            n => n * 2,
+        };
+        i..(i + count).min(self.0.len())
+    }
+}
+
+fn is_named(word: &str) -> bool {
+    CUES.contains(word) || (word.len() > 2 && !ORDINARY.contains(word) && distance(word, "NAME") < 2)
+}
+
+fn is_known(text: &str) -> bool {
+    ORDINARY.contains(text) || ABBREVIATIONS.contains(text) || PLAIN.contains(text)
+}
+
+fn is_alike(a: &str, b: &str) -> bool {
+    a == b || (a.len().min(b.len()) > 3 && distance(a, b) < 2)
+}
+
 /// The model sometimes takes an ordinary word for a name or a place. Those go back to being ordinary, unless they
 /// follow a word such as NAME or were given as a name elsewhere in the conversation.
 fn check_labels(letters: &[Letter], read: &[Reading]) -> Vec<Reading> {
-    let mut words: Vec<Word> = Vec::new();
+    let mut texts = Texts(Vec::new());
+    let mut labels: Vec<Label> = Vec::new();
     let mut ranges: Vec<Range<usize>> = Vec::new();
     let mut i = 0;
     while i < letters.len() {
         let end = letters[i..].iter().position(|l| l.char == ' ').map_or(letters.len(), |n| i + n);
-        if end > i {
-            words.extend(to_words(&letters[i..end], &read[i..end]));
+        for word in to_words(&letters[i..end], &read[i..end]) {
+            texts.0.push(word.text);
+            labels.push(word.label);
             ranges.push(i..end);
         }
         i = end + 1;
     }
-    // The word before, or before that when a name is sent several times.
-    let before: Vec<Option<usize>> = (0..words.len())
-        .map(|i| {
-            let first = (0..i).rev().take_while(|&k| words[k].text == words[i].text).last().unwrap_or(i);
-            first.checked_sub(1)
-        })
-        .collect();
-    let text_before = |words: &[Word], i: usize| before[i].map_or(String::new(), |k| words[k].text.clone());
-    let cued = |words: &[Word], i: usize| {
-        let word = text_before(words, i);
-        CUES.contains(word.as_str())
-            || (word.len() > 2 && !ORDINARY.contains(word.as_str()) && distance(&word, "NAME") < 2)
+    let len = labels.len();
+    let mut checked = read.to_vec();
+    let mut set = |labels: &mut [Label], words: Range<usize>, label: Label| {
+        for i in words {
+            labels[i] = label;
+            for reading in &mut checked[ranges[i].clone()] {
+                reading.label = label;
+            }
+        }
     };
-    let given: HashSet<String> = (0..words.len())
+
+    for i in 0..len {
+        let text = texts.at(i);
+        if text == "QTH" {
+            let mut at = i + 1;
+            while NEARBY.contains(texts.at(at)) {
+                at += 1;
+            }
+            if texts.starts_place(at) || STATES.contains(texts.at(at)) {
+                set(&mut labels, texts.place_from(at), Label::Place);
+            }
+        }
+        if STATES.contains(text) && !matches!(labels[i], Label::Name | Label::Place) {
+            let pair = texts.at(i + 1) == text && !UNLIKELY.contains(text);
+            if pair || (texts.back(i, 1) == "IN" && text != "DE") {
+                set(&mut labels, texts.place_from(i), Label::Place);
+            }
+        }
+        // A place can follow a name with nothing in between, as in NAME KEN KEN TOKYO TOKYO.
+        let mut cue = texts.before(i);
+        while let Some(k) = cue.filter(|&k| matches!(texts.at(k), "IS" | "HR")) {
+            cue = k.checked_sub(1);
+        }
+        let next = texts.at(i + 1);
+        if !cue.is_some_and(|k| is_named(texts.at(k)))
+            || labels[i] != Label::Name
+            || next == text
+            || !texts.starts_place(i + 1)
+            || distance(text, next) < 2
+        {
+            continue;
+        }
+        let again = is_alike(texts.back(i, 1), text);
+        let is_new = if labels[i + 1] == Label::Name {
+            next[..next.len().min(2)] != text[..text.len().min(2)]
+        } else {
+            !is_word(next)
+        };
+        if texts.twice(i + 1) > 0 || texts.in_two(i + 1) || (again && is_new) {
+            set(&mut labels, texts.place_from(i + 1), Label::Place);
+        }
+    }
+
+    let given: HashSet<&str> = (0..len)
         .filter(|&i| {
-            let text = words[i].text.as_str();
-            let introduced = || matches!(text_before(&words, i).as_str(), "IS" | "HR") && !ORDINARY.contains(text);
-            words[i].label == Label::Name && (cued(&words, i) || introduced())
+            let introduced =
+                || matches!(texts.text_before(i), "IS" | "HR") && !ORDINARY.contains(texts.at(i)) && !texts.is_like(i);
+            labels[i] == Label::Name && (texts.is_cued(i) || introduced())
         })
-        .map(|i| words[i].text.clone())
+        .map(|i| texts.at(i))
         .collect();
     let is_given = |text: &str| {
         given.contains(text)
             || (text.len() > 3 && !ORDINARY.contains(text) && given.iter().any(|n| distance(n, text) < 2))
     };
 
-    let mut checked = read.to_vec();
-    let mut set = |words: &mut [Word], i: usize, label: Label| {
-        words[i].label = label;
-        for reading in &mut checked[ranges[i].clone()] {
-            reading.label = label;
-        }
-    };
-    for i in 0..words.len() {
-        let text = words[i].text.as_str();
-        if words[i].label != Label::Name || cued(&words, i) || is_given(text) {
-            continue;
-        }
-        if ORDINARY.contains(text) || ABBREVIATIONS.contains(text) || LINKS.contains(text_before(&words, i).as_str()) {
-            set(&mut words, i, Label::Other);
+    for i in 0..len {
+        let text = texts.at(i);
+        let is_marked = matches!(labels[i], Label::Name | Label::Place);
+        // As in HR SNOWING NW.
+        let is_news = || {
+            let before = texts.before(i).filter(|&k| texts.at(k) == "HR");
+            labels[i] == Label::Place && before.is_some_and(|k| texts.back(k, 1) != "QTH") && is_word(text)
+        };
+        let is_ordinary = || {
+            labels[i] == Label::Name
+                && !texts.is_cued(i)
+                && !is_given(text)
+                && (is_known(text) || LINKS.contains(texts.text_before(i)))
+        };
+        if (is_marked && texts.is_like(i) && !given.contains(text)) || is_news() || is_ordinary() {
+            set(&mut labels, i..i + 1, Label::Other);
         }
     }
+
     let mut i = 0;
-    while i < words.len() {
-        let end = (i..words.len()).find(|&k| words[k].label != Label::Place).unwrap_or(words.len());
-        if words[i..end].iter().all(|w| ORDINARY.contains(w.text.as_str())) {
-            for k in i..end {
-                set(&mut words, k, Label::Other);
-            }
+    while i < len {
+        let mut end = (i..len).find(|&k| labels[k] != Label::Place).unwrap_or(len);
+        // As in KANSAS CITY.
+        if end > i
+            && end < len
+            && labels[end] == Label::Other
+            && PARTS.contains(texts.at(end))
+            && texts.at(end + 1) != "IS"
+        {
+            set(&mut labels, end..end + 1, Label::Place);
+            end += 1;
+        }
+        // What follows a place that was sent twice is something else, and so are ordinary words after it.
+        let count = texts.twice(i) * 2;
+        let after = i + count;
+        let another = texts.twice(after) > 0 && (texts.starts_place(after) || STATES.contains(texts.at(after)));
+        if count > 0 && after < end && !another {
+            set(&mut labels, after..end, Label::Other);
+            end = after;
+        }
+        let is_extra = |word: &str| is_known(word) && !STATES.contains(word) && !PARTS.contains(word);
+        while end > i + 1 && (is_extra(texts.at(end - 1)) || texts.at(end) == "IS") {
+            end -= 1;
+            set(&mut labels, end..end + 1, Label::Other);
+        }
+        // As in GRASS IS WET.
+        let before = texts.back(i, 1);
+        let is_subject = end == i + 1
+            && texts.at(end) == "IS"
+            && is_word(texts.at(i))
+            && !NEARBY.contains(before)
+            && before != "QTH";
+        if is_subject || (i..end).all(|k| ORDINARY.contains(texts.at(k)) && !STATES.contains(texts.at(k))) {
+            set(&mut labels, i..end, Label::Other);
         }
         // A name that follows is a place, and is often sent twice.
-        let follows = words[i].text == "CALLED"
-            && i > 0
-            && SPOTS.contains(words[i - 1].text.as_str())
-            && words.get(i + 1).is_some_and(|w| w.label == Label::Other);
-        if follows {
-            let next = |from: usize, count: usize| -> Vec<&str> {
-                words.iter().skip(from).take(count).map(|w| w.text.as_str()).collect()
-            };
-            let twice = [3, 2, 1].into_iter().find(|&n| next(i + 1, n) == next(i + 1 + n, n));
-            let count = twice.map_or(1, |n| n * 2);
-            for k in i + 1..(i + 1 + count).min(words.len()) {
-                set(&mut words, k, Label::Place);
-            }
+        if texts.at(i) == "CALLED" && SPOTS.contains(before) && labels.get(i + 1) == Some(&Label::Other) {
+            let count = (texts.twice(i + 1) * 2).max(1);
+            set(&mut labels, i + 1..(i + 1 + count).min(len), Label::Place);
         }
         i = end.max(i + 1);
     }
@@ -705,6 +862,8 @@ fn describe(parts: &[Part], stations: &mut [Station]) {
     // Names, places and reports say something about the sender or about whoever they are talking to.
     let mut names: Vec<Vec<Copy>> = vec![Vec::new(); stations.len()];
     let mut places = names.clone();
+    // Those that came after QTH.
+    let mut located: Vec<HashSet<String>> = vec![HashSet::new(); stations.len()];
     let mut said: HashSet<String> = HashSet::new();
     // Names that a station gave as its own.
     let mut own: Vec<HashSet<String>> = vec![HashSet::new(); stations.len()];
@@ -763,8 +922,14 @@ fn describe(parts: &[Part], stations: &mut [Station]) {
             }
             names[whose].extend(found);
         }
-        for Group { words, .. } in groups(&part.words, Label::Place, " ") {
-            places[station].extend(copies_of(&words[way_to(&words)..]).into_iter().map(unspelled));
+        for Group { words, at, .. } in groups(&part.words, Label::Place, " ") {
+            let found = copies_of(&words[way_to(&words)..]).into_iter().map(unspelled);
+            let first = part.words[..at].iter().rev().find(|w| !NEARBY.contains(w.text.as_str()));
+            if first.is_some_and(|w| w.text == "QTH") {
+                let is_far = |text: &String| text.starts_with(|c: char| c.is_ascii_digit());
+                located[station].extend(found.clone().map(|p| p.text).filter(|text| !is_far(text)));
+            }
+            places[station].extend(found);
         }
         let Some(partner) = partner else { continue };
         if let Some(report) = likeliest(&reports(&part.words), &|r| worth(is_report(r)))
@@ -812,7 +977,7 @@ fn describe(parts: &[Part], stations: &mut [Station]) {
         // Someone's name is no place.
         let is_name = |text: &str| names.iter().flatten().any(|n| n.text == text);
         let own: Vec<Copy> = places[s.id].iter().filter(|p| !is_name(&p.text)).cloned().collect();
-        s.place = likeliest(&own, &|_| 0.0).map(|c| c.text);
+        s.place = likeliest(&own, &|place| worth(located[s.id].contains(place))).map(|c| c.text);
     }
 }
 

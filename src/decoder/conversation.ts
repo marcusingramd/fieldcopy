@@ -4,6 +4,7 @@ import type { Label, Letter, Reading } from './reader'
 import { ABBREVIATIONS } from './plain'
 import { copiesOf, distance, likeliest, similar } from './repeats'
 import type { Spaced } from './spacing'
+import { isWord } from './vocabulary'
 import ordinary from './words/ordinary.txt?raw'
 
 export interface Word extends Copy {
@@ -96,7 +97,7 @@ function agreed(values: string[], valid: (v: string) => boolean = () => true): s
 const list = (words: string) => new Set(words.trim().split(/\s+/))
 
 /** Never a name or place, whatever the model makes of them. */
-const PLAIN = list('NAME OP QTH RST UR HR IS HW BT AR SK KN BK DE ES FB TU TNX R K RIG ANT WX PWR')
+const PLAIN = list('NAME OP QTH RST UR HR IS HW BT AR SK KN BK DE ES FB TU TNX R K RIG ANT WX PWR NR')
 
 /** Words that come right before someone's own name. */
 const CUES = list('NAME OP NM HANDLE')
@@ -106,6 +107,18 @@ const LINKS = list('A AN THE ON IN AT OF INTO WITH BY MY UR YOUR OUR HIS HER THI
 const ORDINARY = list(ordinary)
 
 const SPOTS = list('PLACE TOWN VILLAGE CITY SUBURB')
+/** What comes between QTH and a place. */
+const NEARBY = list('IS HR NR NEAR IN')
+/** What can be a name or a place when it comes before IS. Of anything else, as in DINNER IS RDY, it says what it is like. */
+const SUBJECTS = list('NAME OP NM HANDLE HR QTH THIS IT')
+/** Ordinary words that are also in the names of places, at the end and at the start. */
+const PARTS = list('TOWN CITY LAKE HILL HILLS RIVER PARK BEACH ISLAND VALLEY SPRINGS FALLS')
+const FIRST = list('ST SAN SANTA NEW OLD FORT PORT LOS LAS LA EL CAPE LAKE MOUNT MT NORTH SOUTH EAST WEST')
+/** Parts of the United States, as in PORTLAND OR, and those that are more often something else when sent twice. */
+const STATES = list(
+  'AL AK AZ AR CA CO CT DE FL GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY',
+)
+const UNLIKELY = list('AL AR DE GA HI IN LA ME NM OH OK')
 /** How far a place is from one that is better known, as in 15 KM N OF LAUNCESTON. */
 const FROM = /^(?:[0-9]+ )?(?:(?:KM|KMS|MI|MILES|N|S|E|W|NE|NW|SE|SW|NORTH|SOUTH|EAST|WEST) )+OF /
 
@@ -122,44 +135,103 @@ function checkLabels(letters: Letter[], readings: Reading[]): Reading[] {
     const [word] = toWords(letters.slice(i, to), readings.slice(i, to))
     words.push({ ...word, from: i, to })
   })
-  // The word before, or before that when a name is sent several times.
+  // The place of the word before, or before that when a name is sent several times.
   const before = words.map((w, i) => {
     while (i && words[i - 1].text === w.text) i--
-    return words[i - 1] as Word | undefined
+    return i - 1
   })
-  const cued = (i: number) => {
-    const word = before[i]?.text ?? ''
-    return CUES.has(word) || (word.length > 2 && !ORDINARY.has(word) && distance(word, 'NAME') < 2)
+  const textOf = (i: number) => words[i]?.text ?? ''
+  const textBefore = (i: number) => textOf(before[i])
+  const isNamed = (word: string) =>
+    CUES.has(word) || (word.length > 2 && !ORDINARY.has(word) && distance(word, 'NAME') < 2)
+  const cued = (i: number) => isNamed(textBefore(i))
+  const isKnown = (text: string) => ORDINARY.has(text) || ABBREVIATIONS.has(text) || PLAIN.has(text)
+  /** Whether IS says what something else is like, as in DINNER IS RDY. */
+  const isLike = (i: number) => {
+    const subject = textBefore(i) === 'IS' ? textOf(before[i] - 1) : ''
+    return subject.length > 1 && !SUBJECTS.has(subject) && !isNamed(subject) && (isKnown(subject) || isWord(subject))
   }
-  const given = new Set<string>()
-  words.forEach((w, i) => {
-    if (w.label === 'name' && (cued(i) || (/^(IS|HR)$/.test(before[i]?.text ?? '') && !ORDINARY.has(w.text))))
-      given.add(w.text)
-  })
-  const isGiven = (text: string) =>
-    given.has(text) || (text.length > 3 && !ORDINARY.has(text) && [...given].some((n) => distance(n, text) < 2))
 
   const checked = readings.slice()
   const set = (w: (typeof words)[number], label: Label) => {
     w.label = label
     for (let k = w.from; k < w.to; k++) checked[k] = { ...checked[k], label }
   }
+  const alike = (a: string, b: string) => a === b || (Math.min(a.length, b.length) > 3 && distance(a, b) < 2)
+  const next = (from: number, count: number) => words.slice(from, from + count).map((w) => w.text)
+  /** How many words are sent and then sent again, as names and places often are. */
+  const twice = (from: number) =>
+    [3, 2, 1].find(
+      (n) => from + 2 * n <= words.length && next(from, n).every((w, k) => alike(w, textOf(from + n + k))),
+    ) ?? 0
+  const canBePlace = (i: number) => /^[A-Z]{3,}$/.test(textOf(i)) && !isKnown(textOf(i))
+  const inTwo = (i: number) => FIRST.has(textOf(i)) && canBePlace(i + 1)
+  const startsPlace = (i: number) => canBePlace(i) || inTwo(i)
+  /** How many words belong to the place that starts here. */
+  const lengthOf = (i: number) => twice(i) * 2 || (inTwo(i) ? (PARTS.has(textOf(i + 2)) ? 3 : 2) : 1)
+
   words.forEach((w, i) => {
+    if (w.text === 'QTH') {
+      let at = i + 1
+      while (NEARBY.has(textOf(at))) at++
+      if (startsPlace(at) || STATES.has(textOf(at))) for (const x of words.slice(at, at + lengthOf(at))) set(x, 'place')
+    }
+    if (STATES.has(w.text) && w.label !== 'name' && w.label !== 'place') {
+      const pair = textOf(i + 1) === w.text && !UNLIKELY.has(w.text)
+      if (pair || (textOf(i - 1) === 'IN' && w.text !== 'DE'))
+        for (const x of words.slice(i, i + lengthOf(i))) set(x, 'place')
+    }
+    // A place can follow a name with nothing in between, as in NAME KEN KEN TOKYO TOKYO.
+    let cue = before[i]
+    while (textOf(cue) === 'IS' || textOf(cue) === 'HR') cue--
+    const named = isNamed(textOf(cue))
+    if (!named || w.label !== 'name' || textOf(i + 1) === w.text || !startsPlace(i + 1)) return
+    const again = alike(textOf(i - 1), w.text)
+    if (distance(w.text, textOf(i + 1)) < 2) return
+    const isNew =
+      words[i + 1].label === 'name' ? textOf(i + 1).slice(0, 2) !== w.text.slice(0, 2) : !isWord(textOf(i + 1))
+    if (twice(i + 1) || inTwo(i + 1) || (again && isNew))
+      for (const x of words.slice(i + 1, i + 1 + lengthOf(i + 1))) set(x, 'place')
+  })
+
+  const given = new Set<string>()
+  words.forEach((w, i) => {
+    const introduced = /^(IS|HR)$/.test(textBefore(i)) && !ORDINARY.has(w.text) && !isLike(i)
+    if (w.label === 'name' && (cued(i) || introduced)) given.add(w.text)
+  })
+  const isGiven = (text: string) =>
+    given.has(text) || (text.length > 3 && !ORDINARY.has(text) && [...given].some((n) => distance(n, text) < 2))
+
+  words.forEach((w, i) => {
+    if ((w.label === 'name' || w.label === 'place') && isLike(i) && !given.has(w.text)) return set(w, 'other')
+    // As in HR SNOWING NW.
+    const isNews = w.label === 'place' && textBefore(i) === 'HR' && textOf(before[i] - 1) !== 'QTH' && isWord(w.text)
+    if (isNews) return set(w, 'other')
     if (w.label !== 'name' || cued(i) || isGiven(w.text)) return
-    if (!ORDINARY.has(w.text) && !ABBREVIATIONS.has(w.text) && !LINKS.has(before[i]?.text ?? '')) return
-    set(w, 'other')
+    if (isKnown(w.text) || LINKS.has(textBefore(i))) set(w, 'other')
   })
   for (let i = 0; i < words.length; i++) {
     let end = i
     while (words[end]?.label === 'place') end++
-    if (end > i && words.slice(i, end).every((w) => ORDINARY.has(w.text)))
+    // As in KANSAS CITY.
+    if (end > i && words[end]?.label === 'other' && PARTS.has(textOf(end)) && textOf(end + 1) !== 'IS')
+      set(words[end++], 'place')
+    // What follows a place that was sent twice is something else, and so are ordinary words after it.
+    const count = twice(i) * 2
+    const another = twice(i + count) && (startsPlace(i + count) || STATES.has(textOf(i + count)))
+    if (count && count < end - i && !another) while (end > i + count) set(words[--end], 'other')
+    const isExtra = (word: string) => isKnown(word) && !STATES.has(word) && !PARTS.has(word)
+    while (end - i > 1 && (isExtra(textOf(end - 1)) || textOf(end) === 'IS')) set(words[--end], 'other')
+    // As in GRASS IS WET.
+    const isSubject = end - i === 1 && textOf(end) === 'IS' && isWord(textOf(i)) && !NEARBY.has(textOf(i - 1))
+    if (
+      (isSubject && textOf(i - 1) !== 'QTH') ||
+      words.slice(i, end).every((w) => ORDINARY.has(w.text) && !STATES.has(w.text))
+    )
       for (const w of words.slice(i, end)) set(w, 'other')
     // A name that follows is a place, and is often sent twice.
-    if (words[i].text === 'CALLED' && SPOTS.has(words[i - 1]?.text) && words[i + 1]?.label === 'other') {
-      const next = (from: number, count: number) => words.slice(from, from + count).map((w) => w.text)
-      const twice = [3, 2, 1].find((n) => next(i + 1, n).join() === next(i + 1 + n, n).join())
-      for (const w of words.slice(i + 1, i + 1 + (twice ? twice * 2 : 1))) set(w, 'place')
-    }
+    if (words[i].text === 'CALLED' && SPOTS.has(textOf(i - 1)) && words[i + 1]?.label === 'other')
+      for (const w of words.slice(i + 1, i + 1 + (twice(i + 1) * 2 || 1))) set(w, 'place')
     i = Math.max(i, end - 1)
   }
   return checked
@@ -489,6 +561,8 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
   // Names, places and reports say something about the sender or about whoever they are talking to.
   const names = stations.map((): Copy[] => [])
   const places = stations.map((): Copy[] => [])
+  /** Those that came after QTH. */
+  const located = stations.map(() => new Set<string>())
   const said = new Set<string>()
   /** Names that a station gave as its own. */
   const own = stations.map(() => new Set<string>())
@@ -542,14 +616,19 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
       if (introduced) found.forEach((n) => own[whose].add(n.text))
     }
     places[turn.station].push(
-      ...groups(turn.words, 'place', ' ').flatMap(({ text, words }) => {
+      ...groups(turn.words, 'place', ' ').flatMap(({ text, at, words }) => {
+        let first = at - 1
+        while (NEARBY.has(turn.words[first]?.text)) first--
         const far = FROM.exec(text)?.[0].trim().split(' ').length ?? 0
-        return copiesOf(words.slice(far)).map((p) =>
+        const found = copiesOf(words.slice(far)).map((p) =>
           // Sent slowly, as in C T.
           /^[A-Z]( [A-Z]){1,2}$/.test(p.text)
             ? { text: p.text.replaceAll(' ', ''), sure: p.sure.replace(/(.)./g, '$1') }
             : p,
         )
+        if (turn.words[first]?.text === 'QTH')
+          for (const { text } of found) if (!/^[0-9]/.test(text)) located[turn.station].add(text)
+        return found
       }),
     )
     const report = likeliest(reports(turn.words), (r) => (isReport(r) ? VALID : 0))?.text
@@ -577,7 +656,10 @@ export function converse({ letters, from }: Spaced, read: Reading[], fresh: numb
     s.name = likeliest(names[s.id], (name) => (used(name) ? VALID : 0))?.text ?? null
     // Someone's name is no place.
     s.place =
-      likeliest(places[s.id].filter((p) => !names.some((list) => list.some((n) => n.text === p.text))))?.text ?? null
+      likeliest(
+        places[s.id].filter((p) => !names.some((list) => list.some((n) => n.text === p.text))),
+        (place) => (located[s.id].has(place) ? VALID : 0),
+      )?.text ?? null
   }
 
   const named = new Set(stations.flatMap(({ name }) => (name && name.length > 2 && !ORDINARY.has(name) ? [name] : [])))
