@@ -83,14 +83,14 @@ public sealed partial class SettingsPage : Page
     {
         // The text is long, so it is only drawn where it is looked at.
         var parts = Spaces().Split(await File.ReadAllTextAsync(LicenseFile)).Where(x => x.Length > 0).ToList();
-        var list = new ListView { ItemsSource = parts, SelectionMode = ListViewSelectionMode.None, Width = 640, Height = 480 };
+        var list = new ItemsRepeater { ItemsSource = parts, Margin = new Thickness(0, 0, 16, 0) };
         list.ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
             """
             <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
                 <TextBlock Margin="0,4" FontSize="12" Text="{Binding}" TextWrapping="Wrap" />
             </DataTemplate>
             """);
-        var dialog = Dialogs.Make(this, "Licenses", list);
+        var dialog = Dialogs.Make(this, "Licenses", new ScrollViewer { Content = list, Width = 640, Height = 480 });
         dialog.Resources["ContentDialogMaxWidth"] = 720.0;
         dialog.CloseButtonText = "Close";
         await dialog.ShowAsync();

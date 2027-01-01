@@ -20,7 +20,7 @@
             <Expander x:Name="Sounds" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Sound" />
             <Expander x:Name="Keys" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Your key" />
             <controls:SettingRow Header="Experience" Hint="If you're new, Practice only uses characters you have met. If you know the alphabet, all levels are open.">
-                <ComboBox x:Name="Knows" MinWidth="200" AutomationProperties.Name="Experience" SelectionChanged="OnKnows">
+                <ComboBox x:Name="Knows" MinWidth="200" PlaceholderText="Not chosen" AutomationProperties.Name="Experience" SelectionChanged="OnKnows">
                     <x:String>New to Morse code</x:String>
                     <x:String>I know the alphabet</x:String>
                 </ComboBox>

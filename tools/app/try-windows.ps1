@@ -66,7 +66,8 @@ function Find([string]$name, [int]$wait = 15) {
   $is = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), $name
   for ($i = 0; $i -lt $wait * 4; $i++) {
     if ($app.HasExited) { Fail "It closed: $($app.ExitCode)" }
-    foreach ($found in $window.FindAll('Descendants', $is)) { if ($found.Current.IsEnabled -and $found.Current.ControlType.ProgrammaticName -ne 'ControlType.Text') { return $found } }
+    $all = try { $window.FindAll('Descendants', $is) } catch { @() }
+    foreach ($found in $all) { if ($found.Current.IsEnabled -and $found.Current.ControlType.ProgrammaticName -ne 'ControlType.Text') { return $found } }
     Start-Sleep -Milliseconds 250
   }
   Fail "Not found: $name"
