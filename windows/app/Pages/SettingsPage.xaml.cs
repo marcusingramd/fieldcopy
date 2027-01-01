@@ -93,7 +93,7 @@ public sealed partial class SettingsPage : Page
         var dialog = Dialogs.Make(this, "Licenses", new ScrollViewer { Content = list, Width = 640, Height = 480 });
         dialog.Resources["ContentDialogMaxWidth"] = 720.0;
         dialog.CloseButtonText = "Close";
-        await dialog.ShowAsync();
+        await dialog.Open();
     }
 
     [System.Text.RegularExpressions.GeneratedRegex(@"\r?\n\s*\r?\n")]

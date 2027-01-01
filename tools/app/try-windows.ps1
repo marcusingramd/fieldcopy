@@ -5,6 +5,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, Sy
 Add-Type -Namespace Try -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint how, UIntPtr more);
 [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr to, uint how);
 [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool draw);
 '@
@@ -69,7 +70,7 @@ function Find([string]$name, [int]$wait = 15) {
   for ($i = 0; $i -lt $wait * 4; $i++) {
     if ($app.HasExited) { Fail "It closed: $($app.ExitCode)" }
     $all = try { $window.FindAll('Descendants', $is) } catch { @() }
-    foreach ($found in $all) { if ($found.Current.IsEnabled -and $found.Current.ControlType.ProgrammaticName -ne 'ControlType.Text') { return $found } }
+    foreach ($found in $all) { if ($found.Current.IsEnabled -and $found.Current.ControlType.ProgrammaticName -notin 'ControlType.Text', 'ControlType.ToolTip') { return $found } }
     Start-Sleep -Milliseconds 250
   }
   Fail "Not found: $name"
@@ -94,6 +95,13 @@ function Press([string]$name) {
     }
   }
   Fail "Can't be pressed: $name"
+}
+function Type-Keys([string]$text) {
+  # Windows only lets a program change the window in front right after a key was pressed.
+  [Try.Win]::keybd_event(0x87, 0, 0, [UIntPtr]::Zero); [Try.Win]::keybd_event(0x87, 0, 2, [UIntPtr]::Zero)
+  [void][Try.Win]::SetForegroundWindow($app.MainWindowHandle)
+  Start-Sleep -Milliseconds 300
+  [Windows.Forms.SendKeys]::SendWait($text)
 }
 function Type-In([string]$name, [string]$text) {
   (Find $name).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text)
@@ -177,8 +185,7 @@ Part 'Shack' {
   Press 'Enter your station'
   Start-Sleep 1
   # The dialog starts in its box.
-  [void][Try.Win]::SetForegroundWindow($app.MainWindowHandle)
-  [Windows.Forms.SendKeys]::SendWait('london')
+  Type-Keys ('london')
   Start-Sleep 2
   Picture '27-station'
   Press 'Save'
@@ -187,8 +194,7 @@ Part 'Shack' {
   Press 'Find a place'
   Start-Sleep 1
   # The dialog starts in its box.
-  [void][Try.Win]::SetForegroundWindow($app.MainWindowHandle)
-  [Windows.Forms.SendKeys]::SendWait('tokyo')
+  Type-Keys ('tokyo')
   Start-Sleep 2
   Press 'Find'
   foreach ($i in 1..3) { Press 'Zoom in' }
@@ -206,7 +212,7 @@ Part 'Keyer' {
   Picture '12-keyer'
   Press 'Keyboard'
   (Find 'Text to send').SetFocus()
-  [Windows.Forms.SendKeys]::SendWait('CQ TEST BT K1XYZ')
+  Type-Keys ('CQ TEST BT K1XYZ')
   Start-Sleep 5
   Picture '13-keyboard'
 }

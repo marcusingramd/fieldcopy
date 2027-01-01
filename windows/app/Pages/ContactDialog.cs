@@ -20,7 +20,7 @@ internal static class ContactDialog
         dialog.DefaultButton = ContentDialogButton.Primary;
         if (draft.Existing != null) dialog.SecondaryButtonText = "Delete";
         dialog.PrimaryButtonClick += (_, e) => e.Cancel = form.Save() == null;
-        if (await dialog.ShowAsync() != ContentDialogResult.Secondary) return null;
+        if (await dialog.Open() != ContentDialogResult.Secondary) return null;
         App.Log.Delete(draft.Existing!);
         return draft.Existing;
     }

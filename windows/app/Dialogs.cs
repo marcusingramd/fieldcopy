@@ -16,11 +16,28 @@ internal static class Dialogs
         Content = content,
     };
 
+    private static bool open;
+
+    /// <summary>Windows closes the app if it shows two at once, so the second one doesn't open.</summary>
+    public static async Task<ContentDialogResult> Open(this ContentDialog dialog)
+    {
+        if (open) return ContentDialogResult.None;
+        open = true;
+        try
+        {
+            return await dialog.ShowAsync();
+        }
+        finally
+        {
+            open = false;
+        }
+    }
+
     public static async Task<bool> Ask(FrameworkElement over, string title, string text, string yes, string no = "Cancel")
     {
         var dialog = Make(over, title, new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
         (dialog.PrimaryButtonText, dialog.CloseButtonText) = (yes, no);
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        return await dialog.Open() == ContentDialogResult.Primary;
     }
 
     /// <summary>Returns the path of a file, or null.</summary>
