@@ -152,7 +152,12 @@ internal sealed partial class Reference : UserControl
     private StackPanel Translator()
     {
         var text = new TextBox { Header = "Text", TextWrapping = TextWrapping.Wrap };
-        var morse = new TextBox { Header = "Morse", TextWrapping = TextWrapping.Wrap, FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["CopyFont"] };
+        var morse = new TextBox
+        {
+            // The label has the usual lettering.
+            Header = new TextBlock { Text = "Morse", FontFamily = Microsoft.UI.Xaml.Media.FontFamily.XamlAutoFontFamily }, TextWrapping = TextWrapping.Wrap, FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["CopyFont"],
+        };
+        AutomationProperties.SetName(morse, "Morse");
         Button play = null!;
         play = Ui.Button("Play", () =>
         {

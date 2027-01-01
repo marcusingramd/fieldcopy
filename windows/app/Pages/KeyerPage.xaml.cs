@@ -166,7 +166,7 @@ public sealed partial class KeyerPage : Page
         var waiting = dark ? Color.FromArgb(255, 150, 150, 150) : Color.FromArgb(255, 115, 115, 115);
         var accent = colors.GetColorValue(dark ? UIColorType.AccentLight2 : UIColorType.AccentDark1);
         var behind = dark ? Color.FromArgb(255, 70, 70, 70) : Color.FromArgb(255, 222, 222, 222);
-        Paint(0, held.Length, x => x.BackgroundColor = Color.FromArgb(0, 0, 0, 0));
+        Paint(0, held.Length, x => x.BackgroundColor = Microsoft.UI.Text.TextConstants.AutoColor);
         Paint(0, sender.Start, x => x.ForegroundColor = plain);
         Paint(sender.Start, sender.End, x => x.ForegroundColor = accent);
         Paint(sender.End, held.Length, x => x.ForegroundColor = waiting);

@@ -53,9 +53,11 @@ $folder = "$env:LOCALAPPDATA\Programs\Fieldcopy"
 $env:FIELDCOPY_DATA = $data
 $app = Start-Process "$folder\Fieldcopy.exe" -PassThru
 function Fail([string]$why) {
+  # Windows takes a moment to write down why it closed.
+  Start-Sleep 8
   if (Test-Path "$data\error.txt") { Get-Content "$data\error.txt" }
   Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction Ignore |
-    Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Windows Error Reporting' } | Select-Object -First 4 | ForEach-Object { $_.Message }
+    Where-Object { $_.ProviderName -in '.NET Runtime', 'Application Error', 'Windows Error Reporting' } | Select-Object -First 6 | ForEach-Object { $_.Message }
   throw $why
 }
 for ($i = 0; $i -lt 60 -and $app.MainWindowHandle -eq [IntPtr]::Zero; $i++) { Start-Sleep 1; $app.Refresh(); if ($app.HasExited) { Fail "It closed: $($app.ExitCode)" } }
@@ -72,7 +74,14 @@ function Find([string]$name, [int]$wait = 15) {
   }
   Fail "Not found: $name"
 }
+# The window has a button of the same name.
+function Close-Dialog {
+  $is = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::AutomationIdProperty), 'CloseButton'
+  $found = $window.FindFirst('Descendants', $is)
+  if ($found) { $found.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1 }
+}
 function Press([string]$name) {
+  "Press $name, $(Get-Date -Format 'mm:ss')"
   $found = Find $name
   foreach ($kind in [Windows.Automation.SelectionItemPattern], [Windows.Automation.InvokePattern], [Windows.Automation.TogglePattern]) {
     $pattern = $null
@@ -151,8 +160,7 @@ Start-Sleep 4
 Picture '10-settings'
 Press 'Licenses'
 Picture '11-licenses'
-[Windows.Forms.SendKeys]::SendWait('{ESC}')
-Start-Sleep 1
+Close-Dialog
 # What goes wrong in one part doesn't keep the others from being tried.
 $wrong = @()
 function Part([string]$name, [scriptblock]$do) {
@@ -160,6 +168,7 @@ function Part([string]$name, [scriptblock]$do) {
     if ($app.HasExited) { throw }
     "Failed in ${name}: $_"
     Picture "wrong-$name"
+    Close-Dialog
     $script:wrong += $name
   }
 }
@@ -167,7 +176,8 @@ Part 'Shack' {
   Press 'Shack'
   Press 'Enter your station'
   Start-Sleep 1
-  (Find 'Town, coordinates, locator or callsign').SetFocus()
+  # The dialog starts in its box.
+  [void][Try.Win]::SetForegroundWindow($app.MainWindowHandle)
   [Windows.Forms.SendKeys]::SendWait('london')
   Start-Sleep 2
   Picture '27-station'
@@ -176,7 +186,8 @@ Part 'Shack' {
   Picture '28-shack'
   Press 'Find a place'
   Start-Sleep 1
-  (Find 'Town, coordinates, locator or callsign').SetFocus()
+  # The dialog starts in its box.
+  [void][Try.Win]::SetForegroundWindow($app.MainWindowHandle)
   [Windows.Forms.SendKeys]::SendWait('tokyo')
   Start-Sleep 2
   Press 'Find'
