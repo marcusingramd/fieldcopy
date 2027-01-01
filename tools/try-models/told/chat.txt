@@ -1,0 +1,8 @@
+Stations:
+- VK7ABC, operator Rdy
+- VK7XYZ, operator Rob
+
+Messages:
+VK7ABC: VK7XYZ this is VK7ABC OK Rob all fine here weather is hot what are you doing today? VK7XYZ this is VK7ABC over to you
+VK7XYZ: VK7ABC this is VK7XYZ received solid copy mike here been painting the shed today and too hot now 31C haha the new paddle work s excellent but my speed is slow about 14 WPM VK7ABC this is VK7XYZ over to you
+VK7ABC: Received Rob excellent paddle I need new antenna for 40M must go dinner is Rdy best regards VK7XYZ this is VK7ABC end of contact

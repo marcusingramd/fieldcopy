@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-11-arm]
-        models: [ministral-3-3b-instruct-2512, phi-4-mini, phi-3.5-mini, qwen3-4b]
+        models: [ministral-3-3b-instruct-2512, phi-4-mini, phi-3.5-mini, qwen2.5-1.5b, qwen3-4b, qwen3.5-2b-text]
     defaults:
       run:
         working-directory: tools/try-models

@@ -1,0 +1,7 @@
+Stations:
+- K7XYZ, operator Sam, is received with a signal report of 449
+- JA1ABC, operator Tokyo, is received with a signal report of 599
+
+Messages:
+K7XYZ: JA1ABC this is K7XYZ your 599 or or operator Sam how do you copy? Over to you
+JA1ABC: K7XYZ this is JA1ABC received thank you Sam your 449 static operator Ken Tokyo please confirmed via bureau best regards K7XYZ this is JA1ABC end of contact
