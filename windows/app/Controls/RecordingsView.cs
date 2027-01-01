@@ -61,6 +61,7 @@ internal sealed partial class RecordingsView : UserControl
                 Pause();
                 Seek(0);
             });
+            player.MediaFailed += (_, _) => DispatcherQueue.TryEnqueue(Pause);
             loaded = recording.Id;
         }
         if (from is { } at) Seek(at);
@@ -194,7 +195,9 @@ internal sealed partial class RecordingsView : UserControl
             (correcting, line) = (null, -1);
             Show();
         });
-        all.Children.Add(Ui.Row(12, back, Ui.Stack(0, Ui.Heading("Correct text"), Ui.Hint(Time(x)))));
+        var title = Ui.Row(12, back, Ui.Stack(0, Ui.Heading("Correct text"), Ui.Hint(Time(x))));
+        title.Margin = new Thickness(0, 0, 0, 8);
+        all.Children.Add(title);
         if (x.Passages is not { } passages) return;
         if (passages.Count == 0) all.Children.Add(Ui.Text("No text was decoded in this recording.", ink: Ink.Quiet));
         for (var i = 0; i < passages.Count; i++) all.Children.Add(Line(x, passages[i], i));
