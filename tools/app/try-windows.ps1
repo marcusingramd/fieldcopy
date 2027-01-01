@@ -176,6 +176,9 @@ Press 'Settings'
 Press 'Check for updates'
 Start-Sleep 4
 Picture '10-settings'
+Press 'Export backup'
+Picture '10a-export'
+Close-Dialog
 Press 'Licenses'
 Picture '11-licenses'
 Close-Dialog

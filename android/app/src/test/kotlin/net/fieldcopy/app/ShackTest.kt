@@ -163,8 +163,8 @@ class ShackTest {
     @Test
     fun keeping() {
         val shack = ShackSettings("FM18", Units.Miles, Source.Sota, "40 m", false, false, "15 m", ForecastMode.Ft8, 5, 7)
-        val text = backup(Settings(shack = shack), Progress(), emptyList(), emptyList())
-        assertEquals(shack, readBackup(text)!!.settings(Settings()).shack)
+        val text = backup(Settings(shack = shack), Progress(), null, null)
+        assertEquals(shack, readBackup(text)!!.settings!!(Settings()).shack)
         val contacts = listOf(Contact("1", 0, "EA8/DL1ABC", band = "40 m"), Contact("2", 0, "DL1ABC/P", band = "20 m"))
         assertEquals(mapOf("DL1ABC" to setOf("40 m", "20 m")), workedBands(contacts))
     }

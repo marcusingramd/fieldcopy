@@ -34,7 +34,9 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
+import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -48,7 +50,11 @@ import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.data.Store
 import net.fieldcopy.app.data.Updates
 import net.fieldcopy.app.data.backup
-import net.fieldcopy.app.data.readBackup
+import net.fieldcopy.app.data.openBackup
+import net.fieldcopy.app.data.writeArchive
+import net.fieldcopy.app.data.LogPart
+import net.fieldcopy.app.data.Opened
+import net.fieldcopy.app.data.Part
 import net.fieldcopy.app.decoder.Input
 import net.fieldcopy.app.decoder.Inputs
 import net.fieldcopy.app.decoder.Listener
@@ -84,6 +90,7 @@ import net.fieldcopy.app.ui.KeyerScreen
 import net.fieldcopy.app.ui.LogActions
 import net.fieldcopy.app.ui.LogbookScreen
 import net.fieldcopy.app.ui.Page
+import net.fieldcopy.app.ui.PartsDialog
 import net.fieldcopy.app.ui.RecordingActions
 import net.fieldcopy.app.ui.SettingsScreen
 import net.fieldcopy.app.ui.Sound
@@ -124,21 +131,27 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions, RecordingA
     }
     private val chooseBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) lifecycleScope.launch {
-            val found = withContext(Dispatchers.IO) {
-                runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull()?.let(::readBackup)
-            }
-            if (found == null) return@launch say("Not a valid backup file")
-            change(found.settings)
-            Study.change { before -> found.progress.let { it.copy(experience = it.experience ?: before.experience) } }
-            Log.put(found.contacts, found.activations)
-            say("Backup imported")
+            val found = withContext(Dispatchers.IO) { openBackup { contentResolver.openInputStream(uri) ?: throw IOException() } }
+            if (found == null) say("Not a valid backup file") else choosing.value = Choosing(found.parts.associateWith { part ->
+                when (part) {
+                    Part.Log -> contactsIn(found.restored.log!!.contacts.size)
+                    Part.Texts -> count(found.restored.texts!!.size, "session")
+                    Part.Recordings -> count(found.recordings, "recording")
+                    else -> null
+                }
+            }, found)
         }
     }
+
+    /** What the user is asked to choose from, for a backup. */
+    private class Choosing(val parts: Map<Part, String?>, val from: Opened? = null)
+
+    private val choosing = mutableStateOf<Choosing?>(null)
+
     private val createFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) lifecycleScope.launch(Dispatchers.IO) {
             val saved = runCatching {
-                val text = exported.readBytes()
-                contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text) }
+                contentResolver.openOutputStream(uri, "wt")!!.use { out -> exported.inputStream().use { it.copyTo(out) } }
             }
             exported.delete()
             withContext(Dispatchers.Main) { say(if (saved.isSuccess) "File saved" else "The file couldn't be saved") }
@@ -256,6 +269,11 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions, RecordingA
                         }
                     }
                 }
+                choosing.value?.let { asked ->
+                    PartsDialog(asked.parts, asked.from != null, { choosing.value = null }) { parts ->
+                        if (asked.from == null) exportBackup(parts) else importBackup(asked.from, parts)
+                    }
+                }
                 val full by Recordings.failed.collectAsStateWithLifecycle()
                 LaunchedEffect(full) { if (full) say("The recording couldn't be saved. The phone may be full.") }
                 if (settings.history == null) AskHistory { keep -> change { it.copy(history = keep) } }
@@ -350,16 +368,62 @@ class MainActivity : ComponentActivity(), DecoderActions, LogActions, RecordingA
 
     private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
+    private fun count(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
+
     override fun exportBackup() {
         val log = Log.log.value
         // Without it, the backup would look complete.
         if (!log.ready) return
-        val text = backup(Store.settings.value, Study.progress.value, log.contacts, log.activations)
-        export("fieldcopy-${LocalDate.now()}.json", text)
+        val recordings = Recordings.all.value.orEmpty()
+        val texts = History.entries.value.orEmpty()
+        choosing.value = Choosing(buildMap {
+            put(Part.Progress, null)
+            if (log.contacts.isNotEmpty()) put(Part.Log, contactsIn(log.contacts.size))
+            put(Part.Settings, null)
+            if (texts.isNotEmpty()) put(Part.Texts, count(texts.size, "session"))
+            val size = ceil(recordings.sumOf { it.file.length() } / 1e6).toInt()
+            if (recordings.isNotEmpty()) put(Part.Recordings, "${count(recordings.size, "recording")}, $size MB")
+        })
+    }
+
+    private fun exportBackup(parts: Set<Part>) {
+        val log = Log.log.value
+        val text = backup(
+            Store.settings.value.takeIf { Part.Settings in parts },
+            Study.progress.value.takeIf { Part.Progress in parts },
+            LogPart(log.contacts, log.activations).takeIf { Part.Log in parts },
+            History.entries.value?.takeIf { Part.Texts in parts },
+        )
+        val name = "fieldcopy-${LocalDate.now()}"
+        if (Part.Recordings !in parts) return export("$name.json", text)
+        lifecycleScope.launch {
+            val ready = withContext(Dispatchers.IO) {
+                runCatching { writeArchive(exported.outputStream().buffered(), text, Recordings.all.value.orEmpty()) }.isSuccess
+            }
+            if (ready) createFile.launch("$name.zip") else say("The backup couldn't be made. The phone may be full.")
+        }
+    }
+
+    private fun importBackup(from: Opened, parts: Set<Part>) {
+        val found = from.restored
+        if (Part.Settings in parts) found.settings?.let(::change)
+        if (Part.Progress in parts) found.progress?.let { new ->
+            Study.change { before -> new.copy(experience = new.experience ?: before.experience) }
+        }
+        if (Part.Log in parts) found.log?.let { Log.put(it.contacts, it.activations) }
+        lifecycleScope.launch {
+            val done = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (Part.Texts in parts) found.texts?.let(History::add)
+                    if (Part.Recordings in parts) from.addRecordings()
+                }.isSuccess
+            }
+            say(if (done) "Backup imported" else "Not everything could be imported. The phone may be full.")
+        }
     }
 
     // Phones don't always know the type of these files.
-    override fun importBackup() = chooseBackup.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
+    override fun importBackup() = chooseBackup.launch(arrayOf("application/json", "application/zip", "application/octet-stream", "text/*"))
 
     /** Android deletes all that the app has, takes back its permissions and closes it. */
     override fun deleteEverything() {

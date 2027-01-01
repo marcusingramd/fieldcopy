@@ -6,30 +6,37 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import net.fieldcopy.app.R
 import net.fieldcopy.app.data.Checked
+import net.fieldcopy.app.data.Part
 import net.fieldcopy.app.data.Settings
 import net.fieldcopy.app.data.Theme
 import net.fieldcopy.app.data.Update
@@ -129,7 +137,7 @@ private fun Options(
             }
         }
         Section("Backup") {
-            Text("Your log, progress, scores and settings in one file. The website can read it too.")
+            Text("One file with what you choose. The website and the Windows app can read it too.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(data::exportBackup) { Text("Export backup") }
                 OutlinedButton(data::importBackup) { Text("Import backup") }
@@ -165,7 +173,7 @@ private fun Options(
             if (asking) AskFirst(
                 "Delete everything?",
                 "This deletes your log, progress, scores, settings, decoded text and recordings from this phone, and " +
-                    "closes Fieldcopy. You can't undo this. To keep a copy, first export a backup and save your recordings.",
+                    "closes Fieldcopy. You can't undo this. To keep a copy, first export a backup.",
                 "Delete everything",
                 { asking = false },
                 data::deleteEverything,
@@ -174,6 +182,61 @@ private fun Options(
         Section("About") { OutlinedButton(onLicenses) { Text("Licenses") } }
     }
 }
+
+/** Which parts go into a backup, or are taken from one. */
+@Composable
+fun PartsDialog(
+    /** What can be chosen, each with how much there is of it. */
+    parts: Map<Part, String?>,
+    importing: Boolean,
+    onClose: () -> Unit,
+    onConfirm: (Set<Part>) -> Unit,
+) {
+    var chosen by rememberSaveable(stateSaver = PARTS) {
+        mutableStateOf(if (importing) parts.keys else parts.keys - Part.Recordings)
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(if (importing) "Import backup" else "Export backup") },
+        text = {
+            PartsList(parts, chosen, importing) { chosen = it }
+        },
+        confirmButton = {
+            TextButton({
+                onClose()
+                onConfirm(chosen)
+            }, enabled = chosen.isNotEmpty()) { Text(if (importing) "Import" else "Export") }
+        },
+        dismissButton = { TextButton(onClose) { Text("Cancel") } },
+    )
+}
+
+@Composable
+internal fun PartsList(parts: Map<Part, String?>, chosen: Set<Part>, importing: Boolean, onChange: (Set<Part>) -> Unit) =
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        for ((part, about) in parts) Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .toggleable(part in chosen, role = Role.Checkbox) { on -> onChange(if (on) chosen + part else chosen - part) },
+            Arrangement.spacedBy(16.dp),
+            Alignment.CenterVertically,
+        ) {
+            Checkbox(part in chosen, null)
+            Column {
+                Text(part.label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
+                if (about != null) Text(about)
+            }
+        }
+        if (importing) when {
+            Part.Progress in chosen && Part.Settings in chosen -> "Your progress and settings here are replaced."
+            Part.Progress in chosen -> "Your progress here is replaced."
+            Part.Settings in chosen -> "Your settings here are replaced."
+            else -> null
+        }?.let { Text(it, Modifier.padding(top = 8.dp)) }
+    }
+
+private val PARTS = listSaver<Set<Part>, String>({ x -> x.map(Part::name) }, { x -> x.mapTo(LinkedHashSet(), Part::valueOf) })
 
 @Composable
 private fun NanoSettings(

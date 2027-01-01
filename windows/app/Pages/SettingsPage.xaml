@@ -30,7 +30,7 @@
             </controls:SettingRow>
 
             <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Backup" />
-            <controls:SettingRow x:Name="Copies" Header="Backup" Hint="Your log, progress, scores and settings in one file. The website can read it too.">
+            <controls:SettingRow x:Name="Copies" Header="Backup" Hint="One file with what you choose. The website and the Android app can read it too.">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Click="OnExport" Content="Export backup" />
                     <Button Click="OnImport" Content="Import backup" />

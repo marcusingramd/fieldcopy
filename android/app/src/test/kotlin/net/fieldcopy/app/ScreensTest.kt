@@ -98,7 +98,10 @@ import net.fieldcopy.app.ui.HistoryScreen
 import net.fieldcopy.app.ui.KeyerScreen
 import net.fieldcopy.app.ui.LogActions
 import net.fieldcopy.app.ui.LogbookScreen
+import net.fieldcopy.app.data.Part as Kept
 import net.fieldcopy.app.ui.Page
+import net.fieldcopy.app.ui.PartsDialog
+import net.fieldcopy.app.ui.PartsList
 import net.fieldcopy.app.ui.RecordingActions
 import net.fieldcopy.app.ui.SettingsScreen
 import net.fieldcopy.app.ui.Sound
@@ -464,6 +467,22 @@ class ScreensTest {
         rule.onNodeWithText("Licenses").performClick()
         rule.waitUntil(5000) { rule.onAllNodesWithText("MIT License").fetchSemanticsNodes().isNotEmpty() }
         save("licenses")
+    }
+
+    @Test
+    fun parts() {
+        val parts = mapOf(Kept.Progress to null, Kept.Log to "42 contacts", Kept.Settings to null, Kept.Texts to "7 sessions", Kept.Recordings to "3 recordings, 12 MB")
+        var chosen: Set<Kept>? = null
+        rule.setContent { FieldcopyTheme(Theme.Light, Settings().seed) { PartsDialog(parts, true, {}) { chosen = it } } }
+        rule.onNodeWithText("Recordings").performClick()
+        rule.onNodeWithText("Import").performClick()
+        assertEquals(parts.keys - Kept.Recordings, chosen)
+    }
+
+    @Test
+    fun partsList() {
+        sheet { Box(Modifier.padding(24.dp)) { PartsList(mapOf(Kept.Progress to null, Kept.Log to "42 contacts", Kept.Recordings to "3 recordings, 12 MB"), setOf(Kept.Progress, Kept.Log), true) {} } }
+        save("import")
     }
 
     @Test

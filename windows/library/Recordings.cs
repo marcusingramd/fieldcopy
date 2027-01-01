@@ -332,15 +332,47 @@ public sealed partial class Recordings : IDisposable
     /// <summary>Writes the file with the text that was checked. Returns whether that worked.</summary>
     public static bool Write(Recording recording, string path) => Try(() =>
     {
+        using var file = File.Create(path);
+        Write(recording, file);
+    });
+
+    internal static void Write(Recording recording, Stream to)
+    {
         var (sound, text) = RecordingFile.Read(recording.File);
         var right = (recording.Passages ?? []).Where(x => x.Checked).Select(x => new Correction(x.From, x.To, x.Decoded, x.Text.Trim())).ToList();
         var end = RecordingFile.Part(right.Count == 0 ? text : text with { Corrected = right });
         var all = File.ReadAllBytes(recording.File).AsSpan(RecordingFile.Header, sound);
-        using var file = File.Create(path);
-        file.Write(RecordingFile.Head(sound, end.Length));
-        file.Write(all);
-        file.Write(end);
-    });
+        to.Write(RecordingFile.Head(sound, end.Length));
+        to.Write(all);
+        to.Write(end);
+    }
+
+    /// <summary>Adds one from a backup, unless it is here already. Waits until it is saved, and returns whether it is.</summary>
+    internal bool Add(long id, Stream content, string? passages)
+    {
+        var done = false;
+        worker.Run(() => done = Try(() =>
+        {
+            var (file, part) = (Path.Combine(folder, $"{id}.wav"), Path.Combine(folder, $"{id}.part"));
+            if (File.Exists(file)) return;
+            try
+            {
+                using (var to = File.Create(part)) content.CopyTo(to);
+                // Fails if it is not a recording.
+                RecordingFile.Read(part);
+                // Damaged corrections are left out.
+                if (passages != null && Json.Try<List<Passage>>(passages) is { } all) File.WriteAllText(Corrections(id), Json.Write(all));
+                File.Move(part, file);
+            }
+            finally
+            {
+                File.Delete(part);
+            }
+            Load();
+        }));
+        worker.Flush();
+        return done;
+    }
 
     /// <summary>Waits until all is saved.</summary>
     public void Dispose() => worker.Dispose();
