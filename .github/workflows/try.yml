@@ -18,6 +18,7 @@ jobs:
         include:
           - { arch: x64, os: windows-latest }
           - { arch: arm64, os: windows-11-arm }
+          - { arch: arm64, os: windows-11-arm, again: 2 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
