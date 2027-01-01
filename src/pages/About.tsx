@@ -5,12 +5,12 @@ import { Button, COMPACT, Confirm, Link, Message, Text, color, makeStyles, shape
 /** The latest release of the apps, for which tools/app/notes.md has the same list. */
 const RELEASE = '0.5.0'
 const APPS = [
-  { name: 'Windows', needs: 'Windows 10 or 11, Intel or AMD', file: 'windows_x64.exe', size: 79 },
+  { name: 'Windows', needs: 'Windows 10 or 11, Intel or AMD', file: 'windows_x64.exe', size: 110 },
   {
     name: 'Windows on ARM',
     needs: 'Windows 11, such as Snapdragon',
     file: 'windows_arm64.exe',
-    size: 74,
+    size: 104,
   },
   { name: 'Android', needs: 'Android 8 or later, 64-bit', file: 'android.apk', size: 56 },
   { name: 'Raspberry Pi', needs: 'Pi 4 or 5, 64-bit', file: 'arm64.deb', size: 29 },
