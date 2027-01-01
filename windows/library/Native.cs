@@ -24,6 +24,12 @@ internal static partial class Native
     [LibraryImport(Library)] private static partial IntPtr fc_talk_memory(IntPtr handle);
     [LibraryImport(Library)] private static partial void fc_talk_forget(IntPtr handle);
 
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)] private static partial ulong fc_play(string plans);
+    [LibraryImport(Library)] private static partial void fc_tone_down(ulong id, int on);
+    [LibraryImport(Library)] private static partial void fc_tone_pulse(ulong id, double seconds);
+    [LibraryImport(Library)] private static partial void fc_tone_cut(ulong id);
+    [LibraryImport(Library)] private static partial int fc_tone_playing(ulong id);
+
     private static string? Take(IntPtr text)
     {
         if (text == IntPtr.Zero) return null;
@@ -88,7 +94,29 @@ internal static partial class Native
 
         public void Forget() => fc_talk_forget(handle);
     }
+
+    /// <summary>A tone that sounds. Nothing happens if it has ended.</summary>
+    public sealed class Voice(ulong id) : ITone
+    {
+        /// <summary>Starts them together.</summary>
+        public static IReadOnlyList<Voice> Play(params IReadOnlyList<Plan> plans)
+        {
+            var first = fc_play(Json.Write(plans));
+            return first == 0 ? [] : [.. plans.Select((_, i) => new Voice(first + (ulong)i))];
+        }
+
+        public bool Playing => fc_tone_playing(id) != 0;
+
+        public void Down(bool on) => fc_tone_down(id, on ? 1 : 0);
+
+        public void Pulse(double seconds) => fc_tone_pulse(id, seconds);
+
+        public void Cut() => fc_tone_cut(id);
+    }
 }
+
+/// <summary>As Plan in windows/core/src/tone.rs. Without spans it follows a key until it is cut.</summary>
+internal sealed record Plan(ToneKind Kind, double Pitch, double Level, IReadOnlyList<Span>? Spans = null);
 
 public sealed record Input(string Id, string Name);
 

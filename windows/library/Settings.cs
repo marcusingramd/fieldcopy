@@ -37,6 +37,10 @@ public sealed record Settings
     public bool Plain { get; init; } = true;
     public LogSettings Log { get; init; } = new();
 
+    /// <summary>How Morse is played in Practice.</summary>
+    public SoundSettings Sound { get; init; } = new();
+    public KeyingSettings Keying { get; init; } = new();
+
     /// <summary>Empty for the default microphone.</summary>
     public string Input { get; init; } = "";
 

@@ -4,6 +4,7 @@
 
 mod sound;
 mod talk;
+mod tone;
 
 use std::ffi::{CStr, CString, c_char};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -138,4 +139,32 @@ pub extern "C" fn fc_picture(handle: *mut Core, out: *mut f32, size: i32) -> i32
     // SAFETY: There are at most as many as fit.
     unsafe { std::ptr::copy_nonoverlapping(columns.as_ptr(), out, columns.len()) };
     (columns.len() / ROWS) as i32
+}
+
+/// Starts tones together. Returns the number of the first, or 0 if they can't be read.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_play(plans: *const c_char) -> u64 {
+    parse(plans).map_or(0, tone::play)
+}
+
+/// Presses or lets go of a tone that follows a key.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_tone_down(id: u64, on: i32) {
+    tone::down(id, on != 0);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_tone_pulse(id: u64, seconds: f64) {
+    tone::pulse(id, seconds);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_tone_cut(id: u64) {
+    tone::cut(id);
+}
+
+/// Whether it still sounds or waits to.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_tone_playing(id: u64) -> i32 {
+    tone::playing(id) as i32
 }
