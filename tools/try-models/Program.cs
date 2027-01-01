@@ -27,12 +27,12 @@ if (args is not ["list"])
             await model.LoadAsync();
             Console.WriteLine($"loaded in {watch.Elapsed.TotalSeconds:0.0} s");
             var chat = await model.GetChatClientAsync();
-            (chat.Settings.Temperature, chat.Settings.MaxTokens) = (0, 300);
+            (chat.Settings.Temperature, chat.Settings.MaxTokens) = (0, 500);
             foreach (var (name, prompt) in prompts)
             {
                 watch.Restart();
                 var text = "";
-                await foreach (var part in chat.CompleteChatStreamingAsync([ChatMessage.FromUser(prompt)], CancellationToken.None))
+                await foreach (var part in chat.CompleteChatStreamingAsync([ChatMessage.FromUser(alias.StartsWith("phi") || alias.StartsWith("mini") ? prompt : prompt + " /no_think")], CancellationToken.None))
                     text += part.Choices?.FirstOrDefault()?.Message?.Content;
                 Console.WriteLine($"-- {name}, {watch.Elapsed.TotalSeconds:0.0} s, {Process.GetCurrentProcess().WorkingSet64 / 1_000_000} MB\n{text}");
             }

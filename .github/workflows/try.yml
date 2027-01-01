@@ -10,26 +10,6 @@ permissions:
   actions: read
 
 jobs:
-  try:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { arch: x64, os: windows-latest }
-          - { arch: arm64, os: windows-11-arm }
-          - { arch: arm64, os: windows-11-arm, again: 2 }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: windows-${{ matrix.arch }}
-          path: files
-          run-id: 53070427069
-          github-token: ${{ github.token }}
-      - run: ./tools/app/try-windows.ps1 -Setup (Get-Item files/*.exe).FullName -Out screens
-        shell: powershell
-  # The catalog first. Small models then answer the two prompts.
   models:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -45,6 +25,5 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet build -o out
-      - run: ./out/try-models.exe list
-      - run: ./out/try-models.exe qwen2.5-0.5b qwen2.5-1.5b qwen3-0.6b qwen3-1.7b phi-4-mini phi-3.5-mini
+      - run: ./out/try-models.exe qwen3-1.7b qwen3-4b qwen3.5-2b-text smollm3-3b qwen3.5-4b ministral-3-3b-instruct-2512
         timeout-minutes: 30
