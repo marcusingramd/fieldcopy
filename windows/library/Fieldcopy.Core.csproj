@@ -9,6 +9,10 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <EmbeddedResource Include="../../src/shack/entities.ts" LogicalName="entities" />
+    <EmbeddedResource Include="../../src/shack/city-table.ts" LogicalName="cities" />
+    <EmbeddedResource Include="../../src/shack/land.ts" LogicalName="land" />
+    <EmbeddedResource Include="../../src/shack/land-fine.ts" LogicalName="land-fine" />
+    <EmbeddedResource Include="../../src/shack/forecast/month*.bin" LogicalName="%(Filename)" />
     <EmbeddedResource Include="../../src/lib/words.ts" LogicalName="words" />
     <EmbeddedResource Include="../../src/lib/codes.ts" LogicalName="codes" />
   </ItemGroup>

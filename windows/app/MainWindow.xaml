@@ -35,6 +35,11 @@
                         <FontIcon Glyph="&#xE82D;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="Shack" Tag="Shack">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE774;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="Keyer" Tag="Keyer">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE765;" />
@@ -52,7 +57,7 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <Grid>
-                <Frame x:Name="Pages" CacheSize="7" />
+                <Frame x:Name="Pages" CacheSize="8" />
                 <Button
                     x:Name="Back"
                     Height="40"

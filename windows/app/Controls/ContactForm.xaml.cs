@@ -50,13 +50,13 @@ public sealed partial class ContactForm : UserControl
         Sent.Text = c?.Sent ?? next.Sent ?? Contacts.UsualReport(mode);
         Received.Text = c?.Received ?? next.Received ?? Contacts.UsualReport(mode);
         // One that is known only by its band, as in a file from elsewhere, keeps it.
-        Mhz.Text = c == null ? defaults.Frequency : c.Khz is { } khz ? Contacts.ShowFrequency(khz) : "";
+        Mhz.Text = (c?.Khz ?? next.Khz) is { } khz ? Contacts.ShowFrequency(khz) : c == null ? defaults.Frequency : "";
         var band = c?.Band ?? "";
         Band.ItemsSource = band.Length == 0 || Contacts.Bands.Contains(band) ? Contacts.Bands : [band, .. Contacts.Bands];
         Band.SelectedItem = band.Length == 0 ? null : band;
         Called.Text = c?.Name ?? next.Name;
         Place.Text = c?.Place ?? next.Place;
-        Reference.Text = c?.Reference ?? "";
+        Reference.Text = c?.Reference ?? next.Reference;
         Notes.Text = c?.Notes ?? "";
         SetTime(c?.Time ?? next.Time);
         Now.IsChecked = (c?.Time ?? next.Time) == null;

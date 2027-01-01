@@ -332,11 +332,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "fieldcopy-forecast"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "fieldcopy-windows-core"
 version = "0.1.0"
 dependencies = [
  "cpal",
  "fieldcopy-decoder",
+ "fieldcopy-forecast",
  "serde",
  "serde_json",
 ]

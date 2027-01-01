@@ -45,6 +45,7 @@ public partial class App : Application
     /// <summary>What the user has learned.</summary>
     public static Study Study { get; private set; } = null!;
     public static Speaker Speaker { get; private set; } = null!;
+    public static Feeds Feeds { get; private set; } = null!;
     public static Clock Clock { get; private set; } = null!;
 
     /// <summary>A new version, once one was found.</summary>
@@ -104,6 +105,7 @@ public partial class App : Application
         Listener.Load(Store.Current.Mode);
 
         Study = new Study(Folder);
+        Feeds = new Feeds(Folder);
         var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
         Speaker = new Speaker(x => queue.TryEnqueue(() => x()));
         Clock = new Clock(x => queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.High, () => x()));

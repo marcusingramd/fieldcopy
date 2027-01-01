@@ -168,3 +168,36 @@ pub extern "C" fn fc_tone_cut(id: u64) {
 pub extern "C" fn fc_tone_playing(id: u64) -> i32 {
     tone::playing(id) as i32
 }
+
+/// Takes what tools/forecast/data.mjs made for a month from 1 to 12, unpacked. Returns whether that worked.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_forecast_load(month: i32, data: *const u8, size: i32) -> i32 {
+    // SAFETY: The app passes so many bytes, which stay until the call returns.
+    fieldcopy_forecast::fill(month, unsafe { std::slice::from_raw_parts(data, size as usize) }) as i32
+}
+
+/// What a forecast depends on.
+#[repr(C)]
+pub struct Conditions {
+    sunspots: i32,
+    hour: i32,
+    power: f64,
+    needed: f64,
+    lat: f64,
+    lon: f64,
+    mhz: f64,
+}
+
+/// Puts in `out` the percent of days on which a signal gets through to each of `count` places, given as latitudes and
+/// longitudes in turn. Returns 0 if no month is loaded.
+#[unsafe(no_mangle)]
+pub extern "C" fn fc_forecast(c: &Conditions, places: *const [f32; 2], count: i32, out: *mut f32) -> i32 {
+    // SAFETY: The app passes so many places, and room for as many values.
+    let places = unsafe { std::slice::from_raw_parts(places, count as usize) };
+    let found = fieldcopy_forecast::chances(c.sunspots, c.power, c.needed, [c.lat, c.lon], places, c.hour, c.mhz);
+    found.map_or(0, |found| {
+        // SAFETY: as above.
+        unsafe { std::ptr::copy_nonoverlapping(found.as_ptr(), out, found.len()) };
+        1
+    })
+}

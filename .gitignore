@@ -12,3 +12,5 @@ obj
 windows/publish
 windows/out
 windows/app/Assets/licenses.txt
+tools/forecast/target
+tools/forecast/Cargo.lock

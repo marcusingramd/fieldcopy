@@ -1,18 +1,23 @@
 // A small way into ITU-R P.533 for the browser and the apps: one path, hour and frequency at a time.
-// The ITU's source is included as one file, as its headers define variables. See build.sh and android/core/build.rs.
+// The ITU's source is included as one file, as its headers define variables. See build.sh and build.rs.
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
 #ifndef __EMSCRIPTEN__
 // Only the browser's version has files, and a library must not take the place of these for the rest of the app.
-#include <dlfcn.h>
-#include <stdio.h>
 #define dlopen forecast_open
 #define dlsym forecast_symbol
 #define fopen forecast_file
+#define fgets forecast_line
+#define fclose forecast_close
+#define RTLD_NOW 2
 void *forecast_open(const char *name, int flags);
 void *forecast_symbol(void *library, const char *name);
 FILE *forecast_file(const char *name, const char *mode);
+char *forecast_line(char *line, int size, FILE *file);
+int forecast_close(FILE *file);
 #endif
-#include <stdlib.h>
-#include <string.h>
 
 #include "Noise.h"
 #include "InitializeNoise.c"
@@ -54,21 +59,35 @@ void *dlsym(void *library, const char *name) {
 }
 
 #ifndef __EMSCRIPTEN__
-static struct {
-  char *text;
-  size_t size;
-} noise, deciles;
+struct text {
+  const char *at, *end;
+};
+static struct text noise, deciles;
 
 /** Sets what is read as the month's noise and as the decile factors. */
-void forecast_texts(char *a, size_t sizeA, char *b, size_t sizeB) {
-  noise.text = a;
-  noise.size = sizeA;
-  deciles.text = b;
-  deciles.size = sizeB;
+void forecast_texts(const char *a, size_t sizeA, const char *b, size_t sizeB) {
+  noise = (struct text){a, a + sizeA};
+  deciles = (struct text){b, b + sizeB};
 }
 
 FILE *forecast_file(const char *name, const char *mode) {
-  return strstr(name, "COEFF") ? fmemopen(noise.text, noise.size, "r") : fmemopen(deciles.text, deciles.size, "r");
+  return (FILE *)(strstr(name, "COEFF") ? &noise : &deciles);
+}
+
+char *forecast_line(char *line, int size, FILE *file) {
+  struct text *from = (struct text *)file;
+  int i = 0;
+  while (i < size - 1 && from->at < from->end) {
+    line[i++] = *from->at;
+    if (*from->at++ == '\n') break;
+  }
+  if (!i) return NULL;
+  line[i] = 0;
+  return line;
+}
+
+int forecast_close(FILE *file) {
+  return 0;
 }
 #endif
 

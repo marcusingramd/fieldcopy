@@ -125,7 +125,7 @@ androidComponents {
             sources.from(
                 fileTree("../core") { exclude("target") },
                 fileTree("../../src-tauri/decoder"),
-                fileTree("../../tools/forecast") { include("forecast.c", "itu/*") },
+                fileTree("../../tools/forecast") { include("*.toml", "*.rs", "src/*", "forecast.c", "itu/*") },
                 fileTree("../../src/decoder") { include("*.onnx", "words/*.txt") },
             )
             ndk = androidComponents.sdkComponents.ndkDirectory

@@ -141,6 +141,30 @@ Picture '10-settings'
 Press 'Licenses'
 Picture '11-licenses'
 Press 'Close'
+Press 'Shack'
+Press 'Enter your station'
+Start-Sleep 1
+(Find 'Town, coordinates, locator or callsign').SetFocus()
+[Windows.Forms.SendKeys]::SendWait('london')
+Start-Sleep 2
+Picture '27-station'
+Press 'Save'
+Start-Sleep 20
+Picture '28-shack'
+Press 'Find a place'
+Start-Sleep 1
+(Find 'Town, coordinates, locator or callsign').SetFocus()
+[Windows.Forms.SendKeys]::SendWait('tokyo')
+Start-Sleep 2
+Press 'Find'
+foreach ($i in 1..3) { Press 'Zoom in' }
+Start-Sleep 4
+Picture '29-place'
+Press 'Space weather'
+Press 'Full screen'
+Start-Sleep 3
+Picture '30-full'
+Press 'Exit full screen'
 Press 'Keyer'
 foreach ($i in 1..3) { Press 'Key'; Start-Sleep -Milliseconds 300 }
 Picture '12-keyer'

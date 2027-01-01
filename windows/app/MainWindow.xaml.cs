@@ -41,6 +41,16 @@ public sealed partial class MainWindow : Window
         };
     }
 
+    /// <summary>Gives the page the whole screen.</summary>
+    public void Fill(bool on)
+    {
+        AppWindow.SetPresenter(on ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Default);
+        Bar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        Navigation.IsPaneVisible = !on;
+        filled = on;
+        ShowBack();
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         var scale = Root.XamlRoot.RasterizationScale;
@@ -57,9 +67,11 @@ public sealed partial class MainWindow : Window
         App.Talker.Keep(keep);
     }
 
+    private bool filled;
+
     /// <summary>While the decoder listens, the other pages have a button to go back to it.</summary>
     private void ShowBack() =>
-        Back.Visibility = App.Listener.Current.Status == Status.Listening && Navigation.SelectedItem != Navigation.MenuItems[0]
+        Back.Visibility = App.Listener.Current.Status == Status.Listening && !filled && Navigation.SelectedItem != Navigation.MenuItems[0]
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -70,6 +82,7 @@ public sealed partial class MainWindow : Window
         var page = e.IsSettingsSelected ? typeof(SettingsPage) : ((NavigationViewItem)e.SelectedItem).Tag switch
         {
             "Logbook" => typeof(LogbookPage),
+            "Shack" => typeof(ShackPage),
             "Keyer" => typeof(KeyerPage),
             "Practice" => typeof(PracticePage),
             "History" => typeof(HistoryPage),

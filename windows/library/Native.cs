@@ -30,6 +30,30 @@ internal static partial class Native
     [LibraryImport(Library)] private static partial void fc_tone_cut(ulong id);
     [LibraryImport(Library)] private static partial int fc_tone_playing(ulong id);
 
+    [LibraryImport(Library)] private static unsafe partial int fc_forecast_load(int month, byte* data, int size);
+    [LibraryImport(Library)] private static unsafe partial int fc_forecast(in Conditions c, float* places, int count, float* percents);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Conditions
+    {
+        public int Sunspots, Hour;
+        public double Power, Needed, Lat, Lon, Mhz;
+    }
+
+    public static unsafe bool LoadForecast(int month, byte[] data)
+    {
+        fixed (byte* first = data) return fc_forecast_load(month, first, data.Length) != 0;
+    }
+
+    /// <summary>Takes latitudes and longitudes in turn.</summary>
+    public static unsafe float[] Forecast(Conditions c, float[] places)
+    {
+        var found = new float[places.Length / 2];
+        // All stay zero if no month is loaded.
+        fixed (float* from = places, to = found) fc_forecast(c, from, found.Length, to);
+        return found;
+    }
+
     private static string? Take(IntPtr text)
     {
         if (text == IntPtr.Zero) return null;

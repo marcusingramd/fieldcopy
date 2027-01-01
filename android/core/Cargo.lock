@@ -236,8 +236,8 @@ dependencies = [
 name = "fieldcopy-core"
 version = "0.1.0"
 dependencies = [
- "cc",
  "fieldcopy-decoder",
+ "fieldcopy-forecast",
  "jni",
  "serde",
  "serde_json",
@@ -250,6 +250,13 @@ dependencies = [
  "realfft",
  "serde",
  "tract-onnx",
+]
+
+[[package]]
+name = "fieldcopy-forecast"
+version = "0.1.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]

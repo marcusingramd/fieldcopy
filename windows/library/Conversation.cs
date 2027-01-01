@@ -79,6 +79,8 @@ public sealed record Draft
     public string Call { get; init; } = "";
     public string Name { get; init; } = "";
     public string Place { get; init; } = "";
+    public double? Khz { get; init; }
+    public string Reference { get; init; } = "";
     public string? Mode { get; init; }
     public string? Sent { get; init; }
     public string? Received { get; init; }

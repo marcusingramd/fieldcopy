@@ -90,6 +90,10 @@ public static partial class Contacts
 
     public static readonly IReadOnlyList<string> Bands = [.. Limits.Select(x => x.Band)];
 
+    /// <summary>The bands that each station was worked on.</summary>
+    public static Dictionary<string, HashSet<string>> WorkedBands(IEnumerable<Contact> contacts) =>
+        contacts.GroupBy(x => BaseCall(x.Call)).ToDictionary(x => x.Key, x => x.Select(c => c.Band).ToHashSet());
+
     public static string NewId() => Guid.NewGuid().ToString();
 
     public static string BandFor(double khz) => Limits.FirstOrDefault(x => khz >= x.From && khz <= x.To).Band ?? "";
