@@ -208,7 +208,7 @@ public sealed partial class LogbookPage : Page
         (dialog.PrimaryButtonText, dialog.CloseButtonText, dialog.DefaultButton) = ("Save", "Cancel", ContentDialogButton.Primary);
         box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = Contacts.IsCallsign(box.Text.Trim());
         dialog.IsPrimaryButtonEnabled = box.Text.Length > 0;
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary) App.Store.Change(x => x with { Log = x.Log with { Call = box.Text.Trim() } });
+        if (await dialog.Open() == ContentDialogResult.Primary) App.Store.Change(x => x with { Log = x.Log with { Call = box.Text.Trim() } });
     }
 
     private async void OnImport(object sender, RoutedEventArgs e)
@@ -251,6 +251,6 @@ public sealed partial class LogbookPage : Page
         var dialog = Dialogs.Make(this, activation == null ? "Start an activation" : "Edit activation", form);
         (dialog.PrimaryButtonText, dialog.CloseButtonText, dialog.DefaultButton) = (activation == null ? "Start" : "Save", "Cancel", ContentDialogButton.Primary);
         dialog.PrimaryButtonClick += (_, e) => e.Cancel = !form.Save();
-        await dialog.ShowAsync();
+        await dialog.Open();
     }
 }

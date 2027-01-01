@@ -106,7 +106,14 @@ internal sealed partial class WorldMap : Grid
 
     private View Now => place.View(ActualWidth / Math.Max(1, ActualHeight));
 
-    public void ZoomBy(double by) => Position = Now.Zoom(by);
+    /// <summary>`about` stays where it is, if it can be seen.</summary>
+    public void ZoomBy(double by, Point? about)
+    {
+        var view = Now;
+        var at = about is { } p ? On(p) : new(-1, -1);
+        var seen = at.X >= 0 && at.X <= ActualWidth && at.Y >= 0 && at.Y <= ActualHeight;
+        Position = seen ? view.Zoom(by, view.Left + (at.X / Degree), view.Top + (at.Y / Degree)) : view.Zoom(by);
+    }
 
     /// <summary>Pixels in a degree.</summary>
     private double Degree => ActualWidth / Now.Width;

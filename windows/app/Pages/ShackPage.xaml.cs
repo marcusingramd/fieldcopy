@@ -587,9 +587,9 @@ public sealed partial class ShackPage : Page
         if (!height.Equals(map.Height)) map.Height = height;
     }
 
-    private void OnLess(object sender, RoutedEventArgs e) => map.ZoomBy(1 / 1.6);
+    private void OnLess(object sender, RoutedEventArgs e) => map.ZoomBy(1 / 1.6, target?.Found.At);
 
-    private void OnGreater(object sender, RoutedEventArgs e) => map.ZoomBy(1.6);
+    private void OnGreater(object sender, RoutedEventArgs e) => map.ZoomBy(1.6, target?.Found.At);
 
     private void ShowZoom()
     {

@@ -23,7 +23,7 @@ internal static class PlaceDialog
         var error = Practice.Ui.Text("", "Caption", Practice.Ink.Wrong);
         error.Visibility = Visibility.Collapsed;
         void Say(string text) => (error.Text, error.Visibility) = (text, text.Length > 0 ? Visibility.Visible : Visibility.Collapsed);
-        var box = new AutoSuggestBox { Header = "Town, coordinates, locator or callsign", Text = start, Width = 400 };
+        var box = new AutoSuggestBox { Header = "Town, coordinates, locator or callsign", Text = start };
         Row? town = null;
         box.TextChanged += async (_, e) =>
         {
@@ -37,6 +37,7 @@ internal static class PlaceDialog
         };
         box.SuggestionChosen += (_, e) => town = e.SelectedItem as Row;
         var content = Practice.Ui.Stack(12, box, error);
+        content.Width = 400;
         var dialog = Dialogs.Make(over, title, content);
         async Task<bool> Read()
         {
@@ -74,7 +75,7 @@ internal static class PlaceDialog
             e.Cancel = !await Read();
             wait.Complete();
         };
-        await dialog.ShowAsync();
+        await dialog.Open();
         return chosen;
     }
 }
