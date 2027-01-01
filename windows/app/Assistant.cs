@@ -8,7 +8,7 @@ namespace Fieldcopy;
 
 /// <summary>A language model that can be downloaded.</summary>
 /// <param name="Size">In gigabytes, about.</param>
-internal sealed record Model(string Id, string Name, double Size, string License)
+internal sealed record Model(string Id, string Name, double Size)
 {
     public override string ToString() => $"{Name}, {Size:0.0} GB";
 }
@@ -21,8 +21,8 @@ internal sealed class Assistant(string folder) : IDisposable
 {
     public static readonly IReadOnlyList<Model> Models =
     [
-        new("qwen2.5-1.5b", "Qwen2.5 1.5B", 1.2, "Apache 2.0"),
-        new("phi-4-mini", "Phi-4 mini", 3.6, "MIT"),
+        new("ministral-3-3b-instruct-2512", "Ministral 3 3B", 4.7),
+        new("phi-3.5-mini", "Phi-3.5 mini", 2.6),
     ];
 
     /// <summary>The model takes a lot of memory, so it isn't kept there for longer than this.</summary>

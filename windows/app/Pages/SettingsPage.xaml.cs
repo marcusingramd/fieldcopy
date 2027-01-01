@@ -37,7 +37,7 @@ public sealed partial class SettingsPage : Page
 
     private void ShowWriter(string? problem = null)
     {
-        Writer.Hint = problem ?? "Runs on this computer, also offline. It can make mistakes.";
+        Writer.Hint = problem ?? "Runs on this computer, also offline, and needs 3 to 5 GB of memory. The larger one is better and slower. Both can make mistakes.";
         Writers.IsEnabled = Assistant.Chosen == null && downloading == null;
         Download.Content = downloading != null ? "Cancel" : Assistant.Chosen != null ? "Delete" : "Download";
         AutomationProperties.SetName(Download, $"{Download.Content} model");
