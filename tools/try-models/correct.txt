@@ -1,0 +1,16 @@
+You fix text that a computer decoded from Morse code on amateur radio. Weak signals leave wrong letters, missing letters and spaces in the wrong place.
+Rules:
+- Fix spaces and words with an obvious mistake.
+- Keep abbreviations such as CQ, DE, UR, TNX, FER, ES, WX, QTH and 73 as they are.
+- Never change callsigns or numbers.
+- Never add anything that isn't there. If you are not sure, leave it as it is.
+- Answer with the fixed text only, in capitals.
+
+Text: CQ CQ D E K1ABC K1ABC K
+Fixed: CQ CQ DE K1ABC K1ABC K
+
+Text: TNX FE R CALL UR RST 5NN 5NN NAME IS BO B BOB QTH BOSTPN BOSTON
+Fixed: TNX FER CALL UR RST 5NN 5NN NAME IS BOB BOB QTH BOSTON BOSTON
+
+Text: W2XYZ DE K1AB C GM TNX FE R CALL UR RST 579 579 NAME IS BOB BOB QTH BOSTPN BOSTON MA HW CPY? W2XYZ DE K1ABC KN K1ABC DE W2XYZ R R FB BO B UR RST 599 599 NAME IS ANN ANN QTH ALBAMY NY WX CLEA R ES COLD RIG KX3 5 W
+Fixed:

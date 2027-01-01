@@ -1,0 +1,7 @@
+Below is a contact on amateur radio, decoded from Morse code. It may have mistakes. "A DE B" means that B is sending to A. After RST comes a signal report, after NAME or OP a name, after QTH a place. 5NN means 599.
+Write a summary in plain English, in at most four short sentences: which stations talk, their names and places, the reports, and what they talk about.
+Only write what the text says. Leave out what it doesn't say, and don't guess.
+
+Text: CQ CQ DE K1ABC K1ABC K K1ABC DE W2XYZ W2XYZ KN W2XYZ DE K1ABC GM TNX FER CALL UR RST 579 579 NAME IS BOB BOB QTH BOSTON BOSTON MA HW CPY? W2XYZ DE K1ABC KN K1ABC DE W2XYZ R R FB BOB UR RST 599 599 NAME IS ANN ANN QTH ALBANY NY WX CLEAR ES COLD RIG KX3 5 W K1ABC DE W2XYZ KN
+
+Summary:
