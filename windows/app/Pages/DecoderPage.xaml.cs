@@ -1,3 +1,4 @@
+using Fieldcopy.Controls;
 using Fieldcopy.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -78,6 +79,9 @@ public sealed partial class DecoderPage : Page
         Slow.Visibility = Slow.IsOpen ? Visibility.Visible : Visibility.Collapsed;
         Slow.Message = $"{App.Store.Current.Mode} mode is slow on this computer, so the text may fall behind.";
         CopyButton.IsEnabled = ClearButton.IsEnabled = now.Text.Length > 0 || (Talking && App.Talker.Current.Messages.Count > 0);
+        var writes = Assistant.Chosen != null && (Talking ? App.Talker.Current.Messages.Count > 0 : now.Text.Length > 0);
+        Write.Visibility = writes ? Visibility.Visible : Visibility.Collapsed;
+        if (writes) Write.Content = Talking ? "Summarize" : "Correct";
         Sound.Show(listening, App.Store.Current.Decoder.Hz ?? (now.Hz is { } hz ? (int)Math.Round(hz) : null));
         ShowSignal();
     }
@@ -160,6 +164,12 @@ public sealed partial class DecoderPage : Page
         var text = App.Listener.Current.Text;
         var talk = App.Talker.Current;
         Dialogs.Copy(Talking && talk.Messages.Count > 0 ? $"{talk.AsText()}{Environment.NewLine}{Environment.NewLine}Decoded text: {text}" : text);
+    }
+
+    private async void OnWrite(object sender, RoutedEventArgs e)
+    {
+        if (Assistant.Chosen is { } model)
+            await AnswerDialog.Show(this, model, Talking ? Writing.Told(App.Talker.Current) : App.Listener.Current.Text, !Talking);
     }
 
     private void OnClear(object sender, RoutedEventArgs e) => App.Listener.Clear();

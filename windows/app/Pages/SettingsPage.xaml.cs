@@ -1,6 +1,7 @@
 using Fieldcopy.Core;
 using Fieldcopy.Practice;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Fieldcopy.Pages;
@@ -10,6 +11,9 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
+        Writers.ItemsSource = Assistant.Models;
+        Writers.SelectedItem = Assistant.Chosen ?? Assistant.Models[0];
+        ShowWriter();
         Theme.ItemsSource = Enum.GetValues<Look>();
         Sounds.Content = new SoundOptions();
         Keys.Content = new KeyOptions();
@@ -26,6 +30,65 @@ public sealed partial class SettingsPage : Page
         Keep.IsOn = App.Store.Current.History == true;
         Theme.SelectedItem = App.Store.Current.Theme;
         Knows.SelectedIndex = App.Study.Current.Experience switch { Experience.New => 0, Experience.Alphabet => 1, _ => -1 };
+    }
+
+    /// <summary>Set while a model is downloaded.</summary>
+    private CancellationTokenSource? downloading;
+
+    private void ShowWriter(string? problem = null)
+    {
+        Writer.Hint = problem ?? "Runs on this computer, also offline. It can make mistakes.";
+        Writers.IsEnabled = Assistant.Chosen == null && downloading == null;
+        Download.Content = downloading != null ? "Cancel" : Assistant.Chosen != null ? "Delete" : "Download";
+        AutomationProperties.SetName(Download, $"{Download.Content} model");
+    }
+
+    private async void OnDownload(object sender, RoutedEventArgs e)
+    {
+        if (downloading != null)
+        {
+            downloading.Cancel();
+            return;
+        }
+        if (Writers.SelectedItem is not Model model) return;
+        string? problem = null;
+        if (Assistant.Chosen != null)
+        {
+            Download.IsEnabled = false;
+            App.Store.Change(x => x with { Model = "" });
+            try
+            {
+                await App.Assistant.Delete(model);
+            }
+            catch (Exception)
+            {
+                problem = "The files of the model couldn't be deleted. Delete everything removes them too.";
+            }
+            Download.IsEnabled = true;
+            ShowWriter(problem);
+            return;
+        }
+        using var stop = downloading = new CancellationTokenSource();
+        ShowWriter("Downloading");
+        try
+        {
+            await App.Assistant.Download(model, x => DispatcherQueue.TryEnqueue(() =>
+            {
+                if (downloading == stop) Writer.Hint = $"Downloading, {x:0} %";
+            }), stop.Token);
+            App.Store.Change(x => x with { Model = model.Id });
+        }
+        catch (OperationCanceledException)
+        {
+            // By the user.
+        }
+        // The library has errors of its own.
+        catch (Exception)
+        {
+            problem = stop.IsCancellationRequested ? null : "The model couldn't be downloaded. Check the connection and the free space.";
+        }
+        downloading = null;
+        ShowWriter(problem);
     }
 
     private void OnKnows(object sender, SelectionChangedEventArgs e)

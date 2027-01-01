@@ -16,6 +16,14 @@
                 <Button Click="OnDelete" Content="Delete" />
             </controls:SettingRow>
 
+            <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Language model" />
+            <controls:SettingRow x:Name="Writer" Header="Correct and summarize text">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox x:Name="Writers" MinWidth="200" AutomationProperties.Name="Language model" />
+                    <Button x:Name="Download" Click="OnDownload" Content="Download" />
+                </StackPanel>
+            </controls:SettingRow>
+
             <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Practice" />
             <Expander x:Name="Sounds" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Sound" />
             <Expander x:Name="Keys" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Header="Your key" />
@@ -49,7 +57,7 @@
 
             <TextBlock Margin="0,20,0,4" Style="{StaticResource BodyStrongTextBlockStyle}" Text="Privacy" />
             <Grid Padding="16" Style="{StaticResource Card}">
-                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Sound is decoded on this computer and never uploaded. Decoded text, recordings, your log, progress and settings stay here. There is no account. Fieldcopy asks GitHub for new versions once a day. GitHub can see your IP address, as any site can." />
+                <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="Sound is decoded on this computer and never uploaded. Decoded text, recordings, your log, progress and settings stay here. There is no account. Fieldcopy asks GitHub for new versions once a day. GitHub can see your IP address, as any site can. Language models run on this computer and your text is not sent anywhere. They come from Microsoft and run with its Foundry Local. Once you download one, Foundry Local connects to Microsoft for its list of models, and may report that it is running. Without a model it isn't used." />
             </Grid>
             <controls:SettingRow Header="Delete everything" Hint="Your log, progress, scores, settings, decoded text and recordings.">
                 <Button Click="OnDeleteAll" Content="Delete everything" />

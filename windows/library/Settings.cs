@@ -82,6 +82,9 @@ public sealed record Settings
     public bool? History { get; init; }
     public Look Theme { get; init; }
 
+    /// <summary>The language model that was downloaded, or empty.</summary>
+    public string Model { get; init; } = "";
+
     /// <summary>When this last looked for a new version.</summary>
     public DateTime CheckedAt { get; init; }
 }
