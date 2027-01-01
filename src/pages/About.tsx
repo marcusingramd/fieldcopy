@@ -3,7 +3,7 @@ import { DELETED, deleteEverything } from '../lib/forget'
 import { Button, COMPACT, Confirm, Link, Message, Text, color, makeStyles, shape } from '../ui'
 
 /** The latest release of the apps, for which tools/app/notes.md has the same list. */
-const RELEASE = '0.4.0'
+const RELEASE = '0.5.0'
 const APPS = [
   { name: 'Windows', needs: 'Windows 10 or 11, Intel or AMD', file: 'windows_x64.exe', size: 79 },
   {
@@ -159,9 +159,9 @@ export function About() {
 
       <Section title="Download the app">
         <Part>
-          Version {RELEASE} is an early version. The Android app has all of Fieldcopy. The Windows and Raspberry Pi apps
-          have the decoder and the logbook so far. To move your log, export it from the logbook here and import it in
-          the app.
+          Version {RELEASE} is an early version. The Android and Windows apps have all of Fieldcopy. The Raspberry Pi
+          app has the decoder and the logbook so far. To move your log and progress, export a backup in{' '}
+          <Link href="#options">Settings</Link> here and import it in the app.
         </Part>
         <Downloads />
         <Part title="Windows">
@@ -250,7 +250,9 @@ export function About() {
         </Part>
         <Part title="Downloaded apps">
           The apps for Android and Windows keep everything on your device too. They ask GitHub once a day if there is a
-          newer version, so GitHub can see your IP address. Nothing about you is sent.
+          newer version, so GitHub can see your IP address. Nothing about you is sent. The Windows app can download a
+          language model from Microsoft. It runs on your computer and your text is not sent anywhere, but it connects to
+          Microsoft for a list of models, and may report that it is running.
         </Part>
         <Part title="Hosting">
           The app is hosted on GitHub Pages. GitHub can log the IP addresses of visitors for security, as its{' '}
